@@ -17,8 +17,8 @@
   FM.Game = class {
     constructor(saved = {}) {
       this.hud = new FM.HUD($('hud')); this.snd = new FM.Sound(); this.input = new FM.Input(); this.build();
-      this.paused = false; this.wipe = 0; this.cur = 0; this.cup = this.run = this.deep = null; this.saved = FM.readDay(saved); this.card = FM.readCard();
-      FM.shirt = this.card.shirt; FM.beard = this.card.beard; this.listen(); this.showCard(); this.enter('cover');
+      this.paused = false; this.wipe = 0; this.cur = 0; this.cup = this.run = this.deep = null; this.saved = FM.readDay(saved); this.card = FM.openCard();
+      this.dress(); this.listen(); this.showCard(); this.enter('cover');
       if (this.saved) $('start').textContent = this.saved.deep ? 'Continue Disc 2' : 'Continue the day';
     }
 
@@ -62,7 +62,7 @@
     }
 
     // ---------- The cover ----------
-    enter_cover() { this.size(370, 415); this.leapT = .33; this.hud.quiet(); this.snd.music(null); for (const l of ['sea', 'reel', 'engine']) this.snd.level(l, 0); }
+    enter_cover() { this.size(370, 415); this.leapT = .33; this.hud.quiet(); this.snd.music(null); this.snd.sing(null); for (const l of ['sea', 'reel', 'engine']) this.snd.level(l, 0); }
     step_cover(dt) {
       const w = this.world, was = this.leapT;
       this.leapT = (was + dt / 8) % 1;
@@ -95,8 +95,13 @@
       const { mode, place, run, clock, cup } = this; if (mode === 'cover') return this.saved || {}; if (this.deep) return copy({ deep: this.deep }); if (!run || ['boot', 'film', 'title'].includes(mode)) return {};
       return copy({ mode: mode === 'count' && this.count.done === 'win' ? 'photo' : mode, place, run, clock, cup }); // after the third beat he is landed, photographed or not
     }
-    // On the memory card, a day off, the cup and Disc 2 have a place each, so none writes over another.
-    keep() { const now = this.snapshot(); if (now.deep && this.deep) this.card.deep = now.deep; if (now.run && (now.cup || !now.run.over)) this.card[now.cup ? 'weekend' : 'now'] = now; this.store(); }
+    // On the memory card, a day off, the cup and Disc 2 have a place each, so none writes over another. A game that has
+    // not moved since the last time is not put there again: another page may have gone on with it.
+    keep() {
+      const now = this.snapshot(), text = JSON.stringify(now);
+      if (text !== this.kept) { this.kept = text; if (now.deep && this.deep) this.card.deep = now.deep; if (now.run && (now.cup || !now.run.over)) this.card[now.cup ? 'weekend' : 'now'] = now; }
+      this.store();
+    }
     // At every fish, landed or lost. The last one ends the day, which counts once, and at once, in case the page goes away.
     settle() {
       const { run: r, card, cup } = this;
@@ -380,6 +385,11 @@
     label(act, words) { for (const b of document.querySelectorAll(`[data-act=${act}]`)) b.textContent = words; }
     mute() { this.quietPlease = !this.quietPlease; this.snd.mute(this.quietPlease || this.paused); this.label('mute', this.quietPlease ? 'Unmute' : 'Mute'); }
     store() { FM.writeCard(this.card); }
+    dress() { FM.shirt = this.card.shirt; FM.beard = this.card.beard; }
+    look() { // another page has written on the card
+      FM.lookAgain(this.card); if (this.mode === 'cover') { this.dress(); this.showCard(); }
+      if (this.mode === 'title' && this.choices().map(r => r[0]).join() !== this.rows.map(r => r[0]).join()) this.enter('title');
+    }
     showCard() {
       const c = this.card, cup = c.weekend?.cup, rows = Object.keys(NAMES).filter(k => c.fish[k]).map(k => [NAMES[k], `${c.fish[k].toLocaleString('en-US')} lb`]);
       const list = $('card'); list.textContent = '';
@@ -409,11 +419,12 @@
       $('screen').addEventListener('pointerdown', e => { if (this.mode === 'cover' || this.paused) return; const b = $('screen').getBoundingClientRect(); this.snd.wake(); inp.point((e.clientX - b.left) / b.width * 320, (e.clientY - b.top) / b.height * 240); });
       inp.changed = () => { for (const b of pads) b.classList.toggle('down', inp.held(b.dataset.key)); };
       // Nothing is lost by looking away from a menu, so only the rest of the game stops for it. A hidden page always stops.
-      const away = gone => { inp.forget(); if (gone) this.keep(); if (gone || !['boot', 'title', 'harbor', 'pau', 'photo', 'insert', 'chapter', 'guests', 'trophy', 'bill', 'box'].includes(this.mode)) this.pause(true); };
+      const away = gone => { inp.forget(); this.keep(); if (gone || !['boot', 'title', 'harbor', 'pau', 'photo', 'insert', 'chapter', 'guests', 'trophy', 'bill'].includes(this.mode)) this.pause(true); };
       addEventListener('blur', () => away(false)); document.addEventListener('visibilitychange', () => { if (document.hidden) away(true); }); addEventListener('pagehide', () => away(true)); // older Safaris only say the second
+      addEventListener('storage', () => this.look());
       // Without its graphics the game stands still, and it waits for the player before it goes on.
       $('gl').addEventListener('webglcontextlost', e => { e.preventDefault(); this.pause(true); this.dark = true; this.tell('The picture went out. The game is paused.'); });
-      $('gl').addEventListener('webglcontextrestored', () => { this.build(); FM.fillStills(this); this.tell('The picture is back. The game is paused.'); });
+      $('gl').addEventListener('webglcontextrestored', () => { this.build(); FM.fillStills(this); if (this.mode === 'cover') this.showCard(); this.tell('The picture is back. The game is paused.'); });
     }
   };
 

@@ -11,6 +11,9 @@ export const chrome = async ({ fonts = false } = {}) => {
   const bin = find(); if (!bin) return null;
   const home = mkdtempSync(path.join(tmpdir(), 'fm-'));
   const p = spawn(bin, ['--remote-debugging-port=0', '--headless', '--no-sandbox', '--password-store=basic', '--use-mock-keychain', '--hide-scrollbars', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--user-data-dir=' + home, 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
+  // It goes when the script goes, however that ends, and takes its folder with it.
+  const sweep = () => { try { rmSync(home, { recursive: true, force: true, maxRetries: 5 }); } catch (e) { /* somebody is still writing in it */ } }, gone = new Promise(r => p.once('exit', () => { sweep(); r(); }));
+  process.once('exit', () => { if (p.exitCode === null && p.signalCode === null) { p.kill('SIGKILL'); sweep(); } }); for (const s of ['SIGINT', 'SIGTERM']) process.once(s, () => process.exit(1));
   const url = await new Promise((ok, no) => { let b = ''; p.stderr.on('data', d => { b += d; const m = /DevTools listening on (ws:\S+)/.exec(b); if (m) ok(m[1]); }); setTimeout(() => no(new Error('The browser did not start: ' + b.slice(-400))), 15000); });
   const ws = new WebSocket(url); await new Promise(r => ws.onopen = r);
   const wait = new Map(), log = []; let id = 0, session;
@@ -45,6 +48,6 @@ export const chrome = async ({ fonts = false } = {}) => {
     key: (type, code, key = code) => cdp('Input.dispatchKeyEvent', { type, code, key, windowsVirtualKeyCode: { ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40, Space: 32, KeyP: 80 }[code] || 0 }),
     touch: (type, ...points) => cdp('Input.dispatchTouchEvent', { type, touchPoints: points.map(([x, y], i) => ({ x, y, id: i + 1 })) }),
     click: async (x, y) => { for (const type of ['mousePressed', 'mouseReleased']) await cdp('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 }); },
-    close: () => { p.kill(); ws.close(); setTimeout(() => rmSync(home, { recursive: true, force: true }), 400); },
+    close: () => { ws.close(); p.kill(); return gone; },
   };
 };

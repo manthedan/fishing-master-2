@@ -51,7 +51,7 @@
     enter_insert() { this.hush(); this.asked = this.swapAt = this.heard = 0; $('swap').classList.remove('going'); this.tell('Please insert Disc 2.'); },
     swap() { if (this.mode !== 'insert' || this.swapAt || this.paused) return; this.swapAt = this.t || .01; $('swap').classList.add('going'); this.snd.wake(); this.snd.fxPlay('lid'); },
     step_insert(dt, i) {
-      if (!this.swapAt) { if (i.tap && this.t > .4) { if (++this.asked > 2) this.swap(); else { this.snd.fxPlay('rude'); this.tell(FM.INSERT[this.asked]); } } return; }
+      if (!this.swapAt) { if (i.go && this.t > .4) { if (++this.asked > 2) this.swap(); else { this.snd.fxPlay('rude'); this.tell(FM.INSERT[this.asked]); } } return; }
       const q = this.t - this.swapAt, due = (n, at) => this.heard === n && q > at && ++this.heard;
       if (due(0, 1.4)) this.snd.fxPlay('lid'); if (due(1, 1.7)) this.snd.fxPlay('spin');
       if (due(2, 1.9)) { const { deep } = this.world; for (let no = 0; no * 44 < WAY.end; no++) deep.chunk(no); } // while it says so on the screen

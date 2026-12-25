@@ -63,7 +63,7 @@
       if (e.type === 'dinner') { this.say('dinner', 2); this.chat('dinner', true); this.quiet = 9; snd.fxPlay('bell'); }
       if (e.type === 'spent') { this.bowTo = 0; says('dinner'); }
       if (e.type === 'close') { this.say('seesBoat', 1.3); snd.fxPlay('splash', 1); }
-      if (e.type === 'over') { snd.level('reel', 0); this.enter('kickout'); }
+      if (e.type === 'over') { snd.level('reel', 0); this.passed('count', { p4: c.pearls, sport: c.pearls, kicks: 0, man: 204 + Math.round(this.deep.bottles / 4) }); this.enter('kickout'); } // one pound for every four bottles
     },
     above(s) { return FM.leap(FM.coverCam(M.move(0, .1, 0)), s, 1.9, { dist: 5.2, sx: 1.55, high: 3.35 }); },
     man() { const c = this.hook, a = c.x * .42, A = a * .8, D = 3.4 + c.line * .06, x = Math.sin(a) * D, z = 2.4 + Math.cos(a) * D; return { x, z, a, A, off: Math.sin(a - A) * D, top: seaH(x, z, this.world.t) }; }, // where he is, when he is not in the air. A: where the camera stands
@@ -91,26 +91,26 @@
     },
 
     // ---------- The count, from underneath ----------
-    enter_kickout() { this.ups = []; this.hud.quiet(); this.snd.music(null); this.snd.level('engine', .12, .5); this.down(); },
-    down() { this.kick = new FM.Kick(this.ups.length); this.wait = 0; this.chat('down2', true); this.snd.fxPlay('splash', .8); this.world.splash([-.4, .1, 5.1], .8, 40); this.tell(`He is down, ${this.ups.length ? 'again' : 'and the turtle is counting'}. Press the reel before the third slap. The later the better.`); },
+    part_count() { this.hush(); this.enter('kickout'); }, // each shoulder is written down as it comes up
+    enter_kickout() { this.hud.quiet(); this.snd.music(null); this.snd.level('engine', .12, .5); this.down(); },
+    down() { const n = this.deep.kicks; this.kick = new FM.Kick(n); this.wait = 0; this.even = false; this.chat('down2', true); this.snd.fxPlay('splash', .8); this.world.splash([-.4, .1, 5.1], .8, 40); this.tell(`He is down, ${n ? 'again' : 'and the turtle is counting'}. Press the reel before the third slap. The later the better.`); },
     step_kickout(dt, i) {
-      const k = this.kick, w = this.world, { snd, ups } = this; if (k.done) this.wait += dt; else k.step(dt, i); if (Math.random() < dt * 4) w.splash([-.9 + Math.random(), .1, 5.2], .25, 5);
+      const k = this.kick, w = this.world, { snd, deep } = this; if (k.done) this.wait += dt; else k.step(dt, i); if (Math.random() < dt * 4) w.splash([-.9 + Math.random(), .1, 5.2], .25, 5);
       for (const e of k.events.splice(0)) {
         if (e.type === 'knock') snd.fxPlay('clap'); if (e.type === 'slap') { snd.fxPlay('slap'); w.splash([2.4, .1, 5.8], .35, 14); this.tell(String(e.n)); }
-        if (e.type === 'kick') { ups.push(e.at); snd.fxPlay('kick'); w.splash([-.4, .1, 5.1], .8, 50); this.say('up', 1.4); this.tell(`Up at ${e.at.toFixed(1)}.`); if (ups.length === 3) this.landed(); }
-        if (e.type === 'three') { snd.fxPlay('bell'); this.say('caught', 2.6); this.landed(); }
+        if (e.type === 'kick') { const kicks = deep.kicks + 1; this.passed(kicks > 2 ? 'home' : 'count', { kicks, p4: deep.p4 + FM.Kick.pearls(e.at) }); snd.fxPlay('kick'); w.splash([-.4, .1, 5.1], .8, 50); this.say('up', 1.4); this.tell(`Up at ${e.at.toFixed(1)}.`); }
+        if (e.type === 'three') { this.passed('home'); snd.fxPlay('bell'); this.say('caught', 2.6); }
       }
-      if (k.done === 'kick' && ups.length < 3 && this.wait > 1.9) this.down(); if (k.done === 'kick' && ups.length === 3 && this.wait > 1.7 && !this.even) { this.even = true; this.say('drawn', 2.4); snd.fxPlay('bell'); }
-      if ((k.done === 'three' || ups.length === 3) && (this.wait > 4.4 || this.wait > 2 && i.go && (this.even || k.done === 'three'))) this.go();
+      if (k.done === 'kick' && deep.kicks < 3 && this.wait > 1.9) this.down(); if (k.done === 'kick' && deep.kicks > 2 && this.wait > 1.7 && !this.even) { this.even = true; this.say('drawn', 2.4); snd.fxPlay('bell'); }
+      if ((k.done === 'three' || deep.kicks > 2) && (this.wait > 4.4 || this.wait > 2 && i.go && (this.even || k.done === 'three'))) this.go();
     },
-    landed() { const c = this.hook, { ups, deep } = this; this.even = false; this.passed('home', { p4: c.pearls + ups.reduce((a, q) => a + FM.Kick.pearls(q), 0), sport: c.pearls, kicks: ups.length, man: 204 + Math.round(deep.bottles / 4) }); }, // one pound for every four bottles
     draw_kickout(dt) {
-      const w = this.world, k = this.kick, { t } = w, light = FM.light(17.95), boat = w.pose(0, 0, 0), h = seaH(-.4, 5.1, t), up = k.done === 'kick' ? smooth(this.wait, 0, .16) * (1 - (this.ups.length < 3 ? smooth(this.wait, 1.6, 1.9) : 0)) : 0, bob = Math.sin(t * 2.6) * .05;
+      const w = this.world, k = this.kick, { t } = w, light = FM.light(17.95), boat = w.pose(0, 0, 0), h = seaH(-.4, 5.1, t), up = k.done === 'kick' ? smooth(this.wait, 0, .16) * (1 - (this.deep.kicks < 3 ? smooth(this.wait, 1.6, 1.9) : 0)) : 0, bob = Math.sin(t * 2.6) * .05;
       w.flow = [0, -t]; w.begin({ eye: [1.4, 2.2, 10.3], to: [.3, .36, 3.6], fov: 44 }, light); w.sea(); w.drift(boat, .5); w.drawRings(); w.drawBoat(boat);
       const m = M.mul(M.move(-.15 - up * .1, h + mix(.34, -.12, up) + Math.sin(up * PI) * .5, 5.15), M.ry(1.05 - up * .75), M.rz(bob), M.rx(-mix(1.42, .12, up))), hold = M.at(m, [0, .98, .36]); seated(w, m, { ...(up > .5 ? { left: [.3, .9, .2], right: [-.3, .9, .2], look: 'fierce' } : { left: [.24, .5, .3], right: [-.05, .34, .34], look: 'shut' }) });
       if (up < .5) ball(w, hold, 2); const rod = angler(w, boat, { L: 2.8, turn: -.8, lift: .9, swing: -.15, load: .4, crank: 0, pull: hold, bow: .15 }); w.line(rod.tip, hold, .3);
       const beat = k.when(clamp(k.next, 0, 2)) - k.t, arm = k.done ? (this.wait < .12 ? -.35 : .25) : clamp(1 - beat / (k.iv * .8)) * 1.35 * (beat > .05 ? 1 : 0) - .2; w.honu.draw(M.mul(M.move(1.55, seaH(1.55, 5.7, t) + .12, 5.7), M.ry(.12), M.rx(-.18)), arm, FM.T.honu);
-      w.drawSpray(V.lerp([1, 1, 1], light.hor, .3)); this.hud.shoulders(k, this.ups, this.wait, t); this.hud.captions(dt, k.done === 'kick' ? 36 : 84);
+      w.drawSpray(V.lerp([1, 1, 1], light.hor, .3)); this.hud.shoulders(k, this.wait); this.hud.captions(dt, k.done === 'kick' ? 36 : 84);
     },
 
     // ---------- Weighed, and photographed ----------
@@ -136,8 +136,10 @@
     checkout() { this.enter('film', { list: LEAVING, skip: 'shot', end: () => this.chapter('home', () => { this.snd.music('later'); this.snd.level('sea', .2); this.enter('film', { list: LATER(), skip: 'shot', end: () => this.enter('box') }); }) }); },
 
     // ---------- The box ----------
-    enter_box() { this.cur = 0; this.hud.quiet(); this.tell('There is the box. Open it, or open it later. Up and down to choose, reel to pick.'); },
-    step_box(dt, i) { const k = this.t > .5 ? this.pick(i, BOX, { x: 104, y: 172, w: 124, gap: 18 }) : -1; if (k >= 0) { this.snd.fxPlay('start'); this.openIt(k); } },
+    enter_box() { this.cur = this.alone = 0; this.hud.quiet(); this.tell('There is the box. Open it, or open it later. Up and down to choose, reel to pick.'); },
+    step_box(dt, i) { // left alone, that is LATER too
+      const k = this.t > .5 ? this.pick(i, BOX, { x: 104, y: 172, w: 124, gap: 18 }) : -1; this.alone = i.y || i.at ? 0 : this.alone + dt; if (k >= 0) this.snd.fxPlay('start'); if (k >= 0 || this.alone > 45) this.openIt(k < 0 || k);
+    },
     draw_box() { this.boxed(0); const h = this.hud; h.fill('#000', 0, 0, 320, 22); h.fill('#000', 0, 218, 320, 22); h.mincho(FM.HOME.box[0], 160, 148, 26, { edge: 5 }); h.menu(BOX, this.cur, 122, 176, 18, 124); },
     boxed(sat, look) { // the pier in 2298, the box on its crate, and a turtle who has seen this before
       const w = this.world, { t } = w; later(this, w, { eye: [2.15, 1.98, 9.0], to: [.18, 1.42, 4.4], fov: 37 }); w.chairAt(0, 4.15, 0); w.free(0, 4.15, 0, { ...SAT, nod: .24, ...look }); w.R.draw(w.shore.crate, { m: M.move(0, 1, 5.55) }); if (sat < .9) w.R.draw(w.deep.box, { m: M.mul(M.move(0, 1.44, 5.55), M.ry(.15), M.scale(1.25, 1.25 * (1 - sat * .7), 1.25)) });
@@ -200,7 +202,7 @@
     g.lineWidth = 3; g.strokeStyle = now ? '#ffd84a' : '#fff'; g.beginPath(); g.arc(X, Y, off < 0 ? r : 17, 0, 7); g.stroke(); g.lineWidth = 2; g.strokeStyle = '#d8331c'; g.beginPath(); g.arc(X, Y, 17, 0, 7); g.stroke();
     this.big('決', X, Y + 1, now ? 24 : 19, { fill: now ? ['#fff', '#ffd23a', '#ff5a3c'] : ['#fff', '#cfe6ff', '#8ab8f0'] }); this.text(now ? 'POSE!' : 'WAIT...', X, Y + 60, { align: 'center', s: 2, col: now ? '#ffd84a' : '#fff' });
   };
-  H.shoulders = function (k, ups, wait, t) {
+  H.shoulders = function (k, wait) {
     const n = Math.min(3, Math.floor(k.count + 1e-6)), at = k.done === 'kick' ? k.at : Math.min(2.9, Math.floor(k.count * 10) / 10); if (k.done !== 'kick') for (let i = 0; i < 3; i++) this.big(String(i + 1), 36 + i * 48, 32, i < n ? 42 : 30, { fill: i < n ? undefined : ['#8a94b8', '#5a648c', '#3a4468'] });
     if (k.done === 'kick') { this.big(at.toFixed(1), 232, 128, 38 + 14 * Math.exp(-wait * 6)); this.text(`+${FM.Kick.pearls(at)} PEARLS`, 232, 154, { align: 'center', col: '#ffef9a' }); }
     else if (!k.done) { if (at > 0) this.big(at.toFixed(1), 232, 128, 32, { fill: at >= 2.4 ? ['#fff', '#ffd23a', '#ff5a3c'] : ['#f2fbff', '#8fd3ff', '#2a6fe0'] }); this.text(`PRESS ${FM.KEY.reel} TO GET A SHOULDER UP BEFORE THREE`, 160, 197, { align: 'center', col: '#ffef9a' }); this.text('THE LATER, THE BETTER', 160, 209, { align: 'center', col: '#ffef9a' }); }

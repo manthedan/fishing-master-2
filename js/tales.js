@@ -22,7 +22,7 @@
   };
 
   // What it says when he presses the reel instead of changing the disc. The third time, the turtle does it.
-  FM.INSERT = Object.assign(['THE DISC IS UNDER THE PICTURE. PRESS IT', 'THIS IS STILL DISC 1.', 'THIS IS STILL DISC 1. THE TURTLE IS LOOKING AT IT.'], { shy: ['YOU HAVE NOT FINISHED DISC 1.', 'WE WILL NOT TELL ANYONE.'] });
+  FM.INSERT = Object.assign(['IT IS RIGHT THERE. PRESS IT', 'THIS IS STILL DISC 1.', 'THIS IS STILL DISC 1. THE TURTLE IS LOOKING AT IT.'], { shy: ['YOU HAVE NOT FINISHED DISC 1.', 'WE WILL NOT TELL ANYONE.'] });
 
   // Who he meets on the way down: Hawaiian name, English name, one thing worth knowing.
   FM.MEET = {

@@ -124,12 +124,18 @@
   const SHOTS = [ // the intro, one for each line, and the bow
     t => ({ eye: [mix(-2.6, .4, smooth(t, 0, 6)), 2.3, 7.6 - t * .12], to: [0, 1.25, -2.6], fov: 40 }), t => ({ eye: [1.25 - t * .03, 1.6, .7], to: [.1, 1.42, -2.55], fov: 33 }), null, t => ({ eye: [.42, 1.72, -.75 - t * .03], to: [0, 1.62, -2.55], fov: 25 }), t => ({ eye: [-1.45 + t * .08, 2.0, -4.0], to: [.35, 1.15, 2.6], fov: 46 }), t => ({ eye: [0, 1.9, 6.4 + t * .1], to: [0, 1.35, -2.6], fov: 37 }),
   ];
+  // The song for somebody who only listens. Before each line: what it says, and which of its words are shaken. Then the moment for that.
+  const CUES = SONG.lines.flatMap(({ from, en, words }, n) => {
+    const end = words.length - 1, long = words.flatMap((w, i) => w.long ? [i === end ? 'the last' : ['the first', 'the second', 'the third'][i]] : []), before = n ? SONG.lines[n - 1].words : [];
+    return [[Math.max(from - 3, (before[before.length - 1]?.long || 0) + .5), `${end + 1} words, shake ${long.join(' and ')}. ${en.toLowerCase().replace(/^\w|(?<=\. )\w|k(?=ona)/g, s => s.toUpperCase())}.`], ...words.filter(w => w.long).map((w, i) => [w.long - .1, i ? 'And shake it.' : 'Shake it.'])];
+  });
   Object.assign(FM.Game.prototype, {
-    enter_song() { this.sing = new FM.Karaoke(); this.scored = null; this.fist = 0; this.hud.quiet(); this.snd.level('sea', 0); this.snd.music('jihanki'); this.tell('Karaoke. Longing for a Vending Machine. Hold the reel for as long as each word is sung, and let go to breathe. On a long word, press left and right to shake the note.'); },
+    enter_song() { this.sing = new FM.Karaoke(); this.scored = null; this.fist = this.led = this.cued = 0; this.hud.quiet(); this.snd.level('sea', 0); this.snd.music('jihanki'); this.tell('Karaoke. A whistle plays him the tune. Hold the reel while it sounds, and let go when it stops. Where it shakes, press left and right by turns.'); },
     step_song(dt, i) {
       const k = this.sing, { snd } = this; if (this.scored) return this.applause(dt, i);
       const real = snd.where(); if (real > 0 && Math.abs(real - k.t) < 1) dt = Math.max(0, dt + clamp((real - k.t) * .12, -dt * .5, dt * .5)); // the picture follows the band
       k.step(dt, i); this.fist = ease(this.fist, k.wave / 4, 8, dt); const m = k.mora; snd.sing(m?.note, m?.say, k.on && !!m, k.wave);
+      for (let q; (q = SONG.morae[this.led]) && q.at < k.t + .12; this.led++) snd.guide(q.note, q.at - k.t, q.len, q.long && SONG.beat * .7); while (CUES[this.cued]?.[0] < k.t) this.tell(CUES[this.cued++][1]);
       for (const e of k.events.splice(0)) {
         if (e.type === 'sour') snd.fxPlay('rude'); if (e.type === 'shake') snd.fxPlay('good', Math.min(3, e.n)); if (e.type === 'over') { snd.sing(null); snd.fxPlay('roll'); this.scored = { n: k.score, t: 0 }; this.passed('tsuri', { song: k.score, p3: Math.round(k.score * .4) }); }
       }
@@ -161,7 +167,7 @@
     // The tune, going by.
     const X = 20, W = 280, Y = 56, from = l.from - .4, span = l.to - l.from + .8, px = s => X + (s - from) / span * W; this.fill('rgba(10,12,40,.62)', X - 8, 17, W + 16, 46); for (let i = 1; i < 4; i++) this.fill('rgba(255,255,255,.10)', X - 8, 17 + i * 11, W + 16, 1);
     for (const w of l.words) for (const m of w.morae) { const y = Y - (step(m.note) - step('E3')) * 2.45, a = px(m.at), b = px(m.at + m.len) - 1.5, got = clamp((T - m.at) / m.len) * (b - a), here = w.n === k.k && k.on; this.fill('#0c1638', a - 1, y - 1, b - a + 2, 6); this.fill(w.n < k.k ? k.marks[w.n] > .7 ? '#ffd84a' : '#7a86b4' : '#cfe0ff', a, y, b - a, 4); if (w.n === k.k && got > 0) this.fill(here ? '#ff5aa0' : '#8a94b8', a, y, got, 4); }
-    if (T > from) { this.fill('#fff', px(T), 18, 1, 44); if (k.on) { g.fillStyle = '#ff5aa0'; g.beginPath(); g.arc(px(T), k.mora ? Y - (step(k.mora.note) - step('E3')) * 2.45 + 2 : 60, 4, 0, 7); g.fill(); } } else { const c = Math.ceil((from - T) / SONG.beat); if (c < 5) for (let i = 0; i < c; i++) { g.fillStyle = '#ffd84a'; g.beginPath(); g.arc(X + 4 + i * 12, 74, 4, 0, 7); g.fill(); } }
+    if (T > from) { this.fill('#fff', px(T), 18, 1, 44); if (k.on) { g.fillStyle = '#ff5aa0'; g.beginPath(); g.arc(px(T), k.mora ? Y - (step(k.mora.note) - step('E3')) * 2.45 + 2 : 60, 4, 0, 7); g.fill(); } } else { const c = Math.ceil((from - T) / SONG.beat); if (c < 5) for (let i = 0; i < c; i++) { g.fillStyle = '#ffd84a'; g.beginPath(); g.arc(X + 4 + i * 12, 88, 4, 0, 7); g.fill(); } }
     // The words, coloured in as they are sung.
     const gap = 9, total = l.jp.reduce((a, s) => a + [...s].length, 0), size = Math.min(27, (300 - gap * (l.jp.length - 1)) / total); let x = 160 - (total * size + gap * (l.jp.length - 1)) / 2;
     l.words.forEach((w, i) => { const wide = [...l.jp[i]].length * size, q = clamp((T - w.at) / (w.end - w.at)), mid = x + wide / 2; g.lineJoin = 'round'; for (const [col, a, b] of [['#fff', q, 1], ['#ff5aa0', 0, q]]) if (b > a) { g.save(); g.beginPath(); g.rect(x - 3 + (wide + 6) * a, 168, (wide + 6) * (b - a), 40); g.clip(); this.mincho(l.jp[i], mid, 188, size, { col, edge: 5 }); g.restore(); } this.text(l.sung[i], mid, 206, { align: 'center', col: w.n === k.k ? '#ffd84a' : '#fff' }); x += wide + gap; });

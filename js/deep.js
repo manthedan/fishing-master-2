@@ -9,7 +9,7 @@
   /* The parts, in order. The memory card keeps the part he is in, and what each one before
      it was worth, so that doing a part again never counts it twice. p1 to p4 are pearls:
      for the ride, the cards, the song and the fishing. */
-  FM.PARTS = ['change', 'ride', 'hotel', 'cards', 'song', 'tsuri', 'home'];
+  FM.PARTS = ['change', 'ride', 'hotel', 'cards', 'song', 'tsuri', 'count', 'home'];
   FM.PURSE = { p1: 400, p2: 200, p3: 100, p4: 200, bottles: 200, lent: 99, gates: 27, round: 3, cards: 3, song: 100, sport: 90, kicks: 3, man: 999 }; // and the most there can be of each
   FM.purse = d => (d.p1 || 0) + (d.p2 || 0) + (d.p3 || 0) + (d.p4 || 0);
 

@@ -83,7 +83,7 @@
 
     // ---------- Title ----------
     enter_title() {
-      this.cup = this.run = this.deep = null; FM.beard = this.card.beard; this.idle = 0; this.cur = 0; this.leapT = this.sure = 0; this.rows = this.choices(); this.hud.quiet(); this.snd.music('title'); this.snd.level('sea', .2); this.snd.level('engine', 0); this.snd.level('reel', 0);
+      this.cup = this.run = this.deep = null; this.kept = ''; FM.lookAgain(this.card); this.dress(); this.idle = 0; this.cur = 0; this.leapT = this.sure = 0; this.rows = this.choices(); this.hud.quiet(); this.snd.music('title'); this.snd.level('sea', .2); this.snd.level('engine', 0); this.snd.level('reel', 0);
       this.tell(`Fishing Master II. Up and down to choose, reel to pick. ${this.rows.map(r => r[0]).join('. ')}`);
     },
     choices() {

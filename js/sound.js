@@ -78,7 +78,7 @@
       ['steel', 'E5:3 . . D5 C5:2 . B4 .|B4:3 . . C5 A4:4 . . .|' + rests(2) + '|E5:3 . . C5 B4:3 . . .|' + rests(2) + '|E5:7 . . . . . . .|' + rests(5) + '|. . . . . . . .|A4:6 . . . . . . .|' + rests(5), .1],
       ['brass', rests(7) + '|G#3+B3+D4:7 . . . . . . .|A3+C4+E4:6 . . . . . . .|' + rests(2) + '|A3+C4+E4:2 . . . A3+D4+F4:2 . . .|G#3+B3+D4:3 . . . . . A3+C4+E4:6 .|' + rests(7), .05], ['don', 'x . . . x . . .', .16], ['hat', '. . x . . . x .', .05]] },
     // Being fished for, and three hundred years later.
-    caught: { bpm: 146, shift: 5, parts: SONGS.fight.parts }, later: { bpm: 60, parts: [['keys', TUNE, .2], ['uke', pick(...DOWN), .14]] },
+    caught: { bpm: 146, shift: 5, parts: SONGS.fight.parts }, later: { bpm: 60, parts: [['keys', TUNE, .6], ['uke', pick(...DOWN), .4]] },
   });
   const MOUTH = { a: [730, 1090, 2440], i: [280, 2200, 2900], u: [320, 900, 2240], e: [530, 1800, 2480], o: [500, 840, 2400], n: [260, 980, 2200] }; // vowels, as three resonances
 
@@ -232,6 +232,13 @@
       const f = freq(note), shape = MOUTH[/[aiueo]$/.exec(say)?.[0] || 'n']; for (const { o, m } of saws) o.frequency.setTargetAtTime(f * m, t, was ? .04 : .015); q.forEach((x, i) => x.frequency.setTargetAtTime(shape[i], t, .03));
       a.gain.cancelScheduledValues(t); a.gain.setTargetAtTime(shake ? f * .05 : 0, t, .03); if (!shake) a.gain.setTargetAtTime(f * .014, t + .35, .2); g.gain.setTargetAtTime(say === 'n' ? .2 : .42, t, .03);
       if (/^[ksthjg]/.test(say) && (was || '').split(' ')[1] !== say) this.hiss(t, .05, .09, 'bandpass', say[0] === 's' ? 5200 : 2600, this.out);
+    }
+
+    // The tune as it should go, whistled softly an octave above him. It shakes where he has to.
+    guide(note, wait, len, shake) {
+      if (!this.ctx) return; const c = this.ctx, t = c.currentTime + Math.max(.005, wait), f = freq(note) * 2, g = c.createGain(), o = this.osc('triangle', f, t, len, g); g.connect(this.band);
+      g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(.2, t + .03); g.gain.setValueAtTime(.2, t + len - .1); g.gain.linearRampToValueAtTime(.0001, t + len - .03);
+      if (shake) { const v = c.createOscillator(), a = c.createGain(); v.frequency.value = 4.4; a.gain.value = f * .05; v.connect(a); a.connect(o.frequency); v.start(t + shake); v.stop(t + len + .1); }
     }
 
     // ---------- Effects ----------

@@ -1,5 +1,5 @@
 /* Plays the whole game with the real keys: three people, three days each, all the
-   way to the end of the Aloha Cup. Each plays in a process of their own.
+   way to the end of the Aloha Cup, and then Disc 2. Each plays in a process of their own.
    Run: node tests/play.js [seed] */
 'use strict';
 const path = require('path'), { fork } = require('child_process'), { open, rng } = require('./stand-in'), { PEOPLE, robot } = require('./players');
@@ -30,6 +30,10 @@ const play = async () => {
       if (m === 'title' && days || days === 6) break; // the end, or three goes at Sunday
     }
     out.unshift(`${me}: ${((g.seconds - start) / 60).toFixed(0)} min, ${G.card.champ ? 'won the Aloha Cup' : 'did not win'}. Seconds in each part: ${Object.entries(secs).map(([a, b]) => `${a} ${Math.round(b)}`).join(', ')}`);
+    if (g.mode() === 'title') { // and down to the hotel, in the shirt if it was won
+      const down = robot(g, PEOPLE[me], r, { slow, title: 'DISC 2' }), from = g.seconds, before = JSON.stringify([G.card.days, G.card.fish, G.card.champ]); let deep = null; for (let n = 0; n < 60 * 60 * 25 && !(G.card.palace && g.mode() === 'title'); n++) { down(); deep = G.deep || deep; }
+      if (!G.card.palace) note(`Disc 2 did not end, and stands in ${g.mode()}`); if (JSON.stringify([G.card.days, G.card.fish, G.card.champ]) !== before) note('Disc 2 changed what Disc 1 had written down'); out.push(`  Disc 2: ${((g.seconds - from) / 60).toFixed(1)} min, ${G.card.pearls} pearls, ${FM.palaceRank(G.card.pearls).en}, cards ${deep.cards} of 3, song ${deep.song}, sport ${deep.sport}, shoulders up ${deep.kicks}, ${G.card.man} lb`);
+    }
     if (slow) { // the title, left alone, plays the film again. Then a day off
       if (g.mode() !== 'title') note('the end did not lead to the title, but to ' + g.mode());
       for (const k of ['Space', 'ArrowUp', 'ArrowDown']) g.key(k, false); g.step(60 * 27); if (g.mode() !== 'film') note('nobody was there, and the film did not start'); g.step(60); g.tap('Space'); g.step(30); if (g.mode() !== 'title') note('the film could not be skipped');

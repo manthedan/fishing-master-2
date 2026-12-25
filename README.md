@@ -18,7 +18,7 @@ libraries. The lettering comes from Google Fonts, and the game runs without it.
 | `js/fight.js` | The rules at sea, with no drawing in them |
 | `js/cup.js` | The rules of the cup: days, rivals, shop, exercises |
 | `js/deep.js` | The rules of Disc 2: the ride, the cards, the song, the fishing, the bill |
-| `js/memory.js` | Reads and writes the memory card, which is `localStorage` |
+| `js/memory.js` | Reads and writes the memory card, which is `localStorage`, also when the game is open twice |
 | `js/lines.js`, `js/tales.js` | Every word the game says, on Disc 1 and on Disc 2 |
 | `js/hud.js`, `js/cards.js` | Everything drawn over the 3D picture, and the flat screens |
 | `js/sound.js` | Music and effects, all synthesised |
