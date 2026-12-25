@@ -44,31 +44,31 @@
   ];
 
   FM.Cup = class {
-    constructor(saved) { Object.assign(this, { day: 0, days: [], money: 0, items: [], stamps: [], evening: false, tries: 0 }, saved && JSON.parse(JSON.stringify(saved))); }
+    constructor(saved) { Object.assign(this, { day: 0, days: [], money: 0, items: [], stamps: [], evening: false, tries: 0, machine: false, won: false }, saved && JSON.parse(JSON.stringify(saved))); }
     get today() { return FM.DAYS[this.day]; }
     get last() { return this.day === FM.DAYS.length - 1; }
     get total() { return this.days.reduce((a, b) => a + b, 0) + this.extras().reduce((a, b) => a + b[1], 0); }
     has(id) { return this.items.includes(id); }
-    gear() { return { wear: this.has('line') ? .7 : 1, reel: this.has('reel') ? 1.18 : 1, lean: this.has('geta') ? 1.35 : 1, spirit: this.has('ice') ? 60 : 25 }; }
+    gear() { return { wear: this.has('line') ? .7 : 1, reel: this.has('reel') ? 1.18 : 1, lean: this.has('geta') ? 1.35 : 1, spirit: this.has('ice') ? 60 : this.stamps[this.day] >= 7 ? 40 : 25 }; } // a stamp for the exercises helps a little
 
     // Added on the last evening only.
     extras() {
       if (!this.last || this.days.length < FM.DAYS.length) return [];
       return [this.stamps.filter(n => n >= 7).length === FM.DAYS.length && ['PERFECT ATTENDANCE', 1000], this.has('gift') && ['GIFT FOR THE OFFICE', 1000]].filter(Boolean);
     }
-    endDay(points, money) { this.days[this.day] = points; this.money += money; this.evening = true; }
+    endDay(points, money) { this.days[this.day] = points; this.money += money; this.evening = true; this.items = this.items.filter(id => id !== 'ice'); } // it has melted
     buy(item) {
       if (item.id === 'shirt') return 'shirt';
       if (this.has(item.id)) return 'have';
       if (this.money < item.price) return 'poor';
       this.money -= item.price; this.items.push(item.id); return 'got';
     }
-    nextDay() { this.items = this.items.filter(id => id !== 'ice' || !this.iced); this.day++; this.evening = false; }
+    nextDay() { this.day++; this.evening = false; }
     again() { this.days.length = this.day; this.evening = false; this.tries++; } // Auntie winds the clock back
 
-    // Rivals fish at the player's pace, down to half speed, so the last day always matters.
+    // Rivals fish at the player's pace, down to half speed, so the last day always matters. They ease off if it has to be fished again.
     table() {
-      const n = this.day + 1, pace = clamp(this.days.reduce((a, b) => a + b, 0) / n / FM.PACE, .5, 1);
+      const n = this.day + 1, pace = clamp(this.days.reduce((a, b) => a + b, 0) / n / FM.PACE, .5, 1) * .94 ** this.tries;
       const rows = FM.RIVALS.map(r => ({ name: r.name, points: Math.round(r.at[this.day] * pace / 10) * 10, say: r.say[this.day] }));
       rows.push({ name: 'THE MASTER', points: this.total, me: true });
       return rows.sort((a, b) => b.points - a.points || (b.me ? 1 : 0)).map((r, i) => ({ ...r, rank: FM.BANZUKE[i] }));
@@ -79,7 +79,7 @@
   // ---------- Morning exercises: the radio calls a move, he does it on the beat ----------
   FM.Exercises = class {
     constructor(rand = Math.random) {
-      Object.assign(this, { t: 0, k: 0, iv: 1.15, lead: 2.6, slop: .27, hits: 0, was: null, moves: [], events: [], done: false });
+      Object.assign(this, { t: 0, k: 0, iv: 1.15, lead: 2.42, slop: .27, hits: 0, was: null, moves: [], marks: [], events: [], done: false, bars: 0 });
       const all = ['up', 'down', 'left', 'right'];
       while (this.moves.length < 10) { const m = all[rand() * 4 | 0]; if (m !== this.moves[this.moves.length - 1]) this.moves.push(m); }
     }
@@ -87,12 +87,13 @@
     step(dt, input) {
       if (this.done) return;
       this.t += dt;
+      while (this.bars < this.moves.length + 2 && this.t >= this.when(this.bars - 2)) this.events.push({ type: 'bar', n: this.bars++ }); // two bars of piano, then a bar to a move
       const dir = input.x < 0 ? 'left' : input.x > 0 ? 'right' : input.y < 0 ? 'up' : input.y > 0 ? 'down' : null, press = dir && dir !== this.was, off = this.t - this.when(this.k);
       this.was = dir;
       if (press && Math.abs(off) <= this.slop) this.next(dir === this.moves[this.k]); else if (off > this.slop) this.next(false);
     }
     next(hit) {
-      if (hit) this.hits++;
+      this.marks.push(hit); if (hit) this.hits++;
       this.events.push({ type: 'move', dir: this.moves[this.k], hit });
       if (++this.k === this.moves.length) { this.done = true; this.events.push({ type: 'over' }); }
     }

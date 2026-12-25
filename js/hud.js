@@ -202,7 +202,7 @@
       this.text(c.sp.name, 160, 43, { align: 'center' });
       this.big(`${n(c.lb)} LB`, 238, 140, 30, { max: 140 });
       this.text(`${c.metres.toFixed(2)} METERS`, 238, 159, { align: 'center' });
-      const rows = [['FISH', c.score.fish], ['GOOD MANNERS', c.score.bows], ['CLEAN THREE-COUNT', c.score.clean], ['PERFECT TIMING', c.score.just], ['LOOSE CHANGE', c.score.change], ['KONA RECORD!', c.score.record]].filter(r => r[1]);
+      const rows = [['FISH', c.score.fish], ['GOOD MANNERS', c.score.bows], ['CLEAN THREE-COUNT', c.score.clean], ['PERFECT TIMING', c.score.just], ['LOOSE CHANGE', c.score.change], ['KONA RECORD!', c.score.record], ['FISH MARKET', c.money && `$${c.money.toFixed(2)}`]].filter(r => r[1]);
       rows.forEach(([k, v], i) => { if (t > 1.2 + i * .25) { this.text(k, 172, 170 + i * 9, { col: k === 'KONA RECORD!' ? '#ff9a7a' : '#fff' }); this.text(v.toLocaleString('en-US'), 303, 170 + i * 9, { align: 'right', col: '#ffd84a' }); } });
       this.text(c.date, 20, 203, { col: '#ff8a2a', edge: '#6a1c08' });
       g.fillStyle = 'rgba(8,14,40,.78)'; g.fillRect(9, 215, 302, 16); this.text(FM.CAUGHT[c.kind], 160, 220, { align: 'center', col: '#ffef9a', edge: null });

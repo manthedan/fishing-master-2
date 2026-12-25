@@ -210,9 +210,9 @@
       if (model === 'mola') { swim *= .4; speed *= .35; } // nor, really, does he
       this.R.draw(this.fish[model], { m, tex: FM.T[model], bend: [.09 * swim, 5, this.t * speed, arch], tint });
     }
-    // Any catch at p, facing `head`, L long. The machine stays upright, whatever happens to it.
-    drawCatch(model, p, head, L, { roll = 0, ...o } = {}) {
-      const t = this.t, m = model === 'vend' ? M.mul(M.move(p[0], p[1] + L * .2, p[2]), M.ry(Math.atan2(head[0], head[2])), M.rz(roll * .4 + Math.sin(t * 1.7) * .07), M.rx(Math.sin(t * 1.3) * .05), M.scale(L)) : this.fishAt(p, head, L, roll);
+    // Any catch at p, facing `head`, L long. The machine stays upright, whatever happens to it. still: it is on dry land.
+    drawCatch(model, p, head, L, { roll = 0, still, ...o } = {}) {
+      const t = still ? 0 : this.t, m = model === 'vend' ? M.mul(M.move(p[0], p[1] + L * .2, p[2]), M.ry(Math.atan2(head[0], head[2])), M.rz(roll * .4 + Math.sin(t * 1.7) * .07), M.rx(Math.sin(t * 1.3) * .05), M.scale(L)) : this.fishAt(p, head, L, roll);
       this.drawFish(model, m, o); return m;
     }
     drawLei(fishM, model) {
@@ -226,6 +226,12 @@
       let p = a;
       for (let i = 1; i <= N; i++) { const t = i / N, q = V.lerp(a, b, t); q[1] -= sag * 4 * t * (1 - t); d.line(p, q, c); p = q; }
       this.R.flush(d, { lines: true, kind: 2, aff: 0 });
+    }
+    glow(x, z) { // something under the water that is switched on
+      const d = this.dyn, t = this.t, on = FM.calm || Math.sin(t * 31) + Math.sin(t * 7.3) > -1.6 ? 1 : .35, y = seaH(x, z, t) + .08;
+      for (const [r, c] of [[5.5, [.42, .06, .05]], [2.6, [.75, .55, .45]]]) d.quad([x - r, y, z - r], [x + r, y, z - r], [x + r, y, z + r], [x - r, y, z + r], [.02, .02, .48, .48], V.mul(c, on * (.85 + .15 * Math.sin(t * 2))));
+      this.R.flush(d, { tex: FM.T.spray, kind: 2, blend: 2, depth: false, aff: 0 });
+      if (Math.random() < .08) this.spray([x + (Math.random() - .5) * 2, y, z + (Math.random() - .5) * 2], [0, .7, 0], .3, 1, .8, .2);
     }
     birds(x, z, seed, n = 7) {
       const d = this.dyn, t = this.t;

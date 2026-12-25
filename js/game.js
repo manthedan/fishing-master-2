@@ -1,5 +1,6 @@
 /* game.js: runs the day. Each part of the game is a mode with enter_, step_ and
-   draw_ methods: cover, troll, strike, fight, count, photo, lost, pau. */
+   draw_ methods. Out at sea: troll, strike, fight, count, photo, lost, pau. The
+   cover is here too. film.js and shore.js add what happens before and after. */
 (FM => {
   'use strict';
   const { V, M, clamp, mix, ease, seaH } = FM;
@@ -8,23 +9,26 @@
   // The cover: deep summer blue, hard sun, the marlin hanging clear of the rod.
   const COVER_LIGHT = { top: [.08, .13, .44], mid: [.16, .27, .66], hor: [.50, .66, .92], sunC: [.98, .88, .72], amb: [.47, .48, .58], sea: [.74, .80, .95] };
   const COVER_LEAP = { dist: 15, sx: 2.2, high: 5.4, lift: .5 };
-  const NAMES = { mahi: 'Mahimahi', ono: 'Ono', ahi: 'ʻAhi', marlin: 'Aʻu, blue marlin', yokozuna: 'The Yokozuna' };
+  const NAMES = FM.NAMES = { mahi: 'Mahimahi', ono: 'Ono', ahi: 'ʻAhi', ulua: 'Ulua', marlin: 'Aʻu, blue marlin', mola: 'Mola, unaware', vend: 'Vending machine', komusubi: 'Shiomusubi, komusubi', ozeki: 'Honmaguro, ōzeki', yokozuna: 'Konafuji, yokozuna' };
   const SUNSET = 2.8; // seconds to look at it before the points come up
-  const SAVE = 'fishing-master-2', calm = FM.calm;
+  const SAVE = 'fishing-master-2', calm = FM.calm, copy = o => JSON.parse(JSON.stringify(o));
+  const CUT = ['cover', 'boot', 'film', 'card', 'vs', 'ending']; // these start with a hard cut, the rest with a wipe
 
   FM.Game = class {
     constructor(saved = {}) {
       this.hud = new FM.HUD($('hud')); this.snd = new FM.Sound(); this.input = new FM.Input(); this.build();
-      this.paused = false; this.wipe = 0; this.saved = saved.run ? saved : null;
-      this.card = { best: 0, days: 0, fish: {} };
+      this.paused = false; this.wipe = 0; this.cur = 0; this.cup = this.run = null; this.saved = saved.run ? saved : null;
+      // now: a day that was left half way. cup: the cup as it stood when the last day ended.
+      this.card = { best: 0, days: 0, fish: {}, when: {}, seen: {}, now: null, cup: null, champ: 0, shirt: false };
       try { Object.assign(this.card, JSON.parse(localStorage.getItem(SAVE)) || {}); } catch (e) { /* no memory card */ }
-      this.listen(); this.showCard(); this.enter('cover');
+      FM.shirt = this.card.shirt; this.listen(); this.showCard(); this.enter('cover');
       if (this.saved) $('start').textContent = 'Continue the day';
     }
 
     // The renderer and every model in it. Done again if the graphics are lost and come back.
     build() { const t = this.world?.t || 0; this.R = new FM.Renderer($('gl')); this.R.snap = calm ? 0 : 1; this.world = new FM.World(this.R); this.world.t = t; this.dark = false; }
-    enter(mode, o = {}) { this.mode = mode; this.t = 0; this.done = false; this.wipe = calm ? 0 : 1; (this['enter_' + mode] || (() => {})).call(this, o); }
+    enter(mode, o = {}) { this.mode = mode; this.t = 0; this.done = false; this.wipe = calm || CUT.includes(mode) ? 0 : 1; (this['enter_' + mode] || (() => {})).call(this, o); }
+    get day() { return this.cup ? this.cup.today : FM.DAY_OFF; }
     size(w, h) { this.R.size(w, h); this.hud.size(w, h); }
 
     frame(dt) {
@@ -41,7 +45,7 @@
       this.hud.clear();
       this['draw_' + this.mode](this.paused ? 0 : dt);
       const g = this.hud.g, W = this.hud.canvas.width, H = this.hud.canvas.height;
-      if (this.wipe > 0 && this.mode !== 'cover') { // venetian wipe between scenes
+      if (this.wipe > 0) { // venetian wipe between scenes
         g.fillStyle = '#0c1638'; for (let y = 0; y < H; y += 16) g.fillRect(0, y, W, 16 * clamp(this.wipe));
       }
       if (this.paused) { g.fillStyle = 'rgba(8,14,40,.6)'; g.fillRect(0, 0, W, H); this.hud.big('休憩中', W / 2, 104, 44); this.hud.text('PAUSED. ' + FM.KEY.resume, W / 2, 138, { align: 'center' }); }
@@ -51,9 +55,16 @@
     // The same cues in words on the page, for a screen reader.
     tell(words) { const c = $('cue'); if (words && c.textContent !== words) c.textContent = words; }
     chat(name, always) { if (always || !this.hud.note) this.hud.comment(name); }
+    // A list on the screen: up and down, then the reel, or a finger on the row. Gives the row chosen, or -1.
+    pick(i, rows, { x, y, w, gap, twice = false }) {
+      const n = rows.length, was = this.cur, k = i.at && i.at[0] > x && i.at[0] < x + w ? Math.floor((i.at[1] - y) / gap) : -1, on = k >= 0 && k < n;
+      this.cur = on ? k : (this.cur + i.hit.down - i.hit.up + n) % n;
+      if (this.cur !== was) { this.snd.fxPlay('ui'); this.tell(rows[this.cur]); }
+      return i.tap || on && (!twice || k === was) ? this.cur : -1;
+    }
 
     // ---------- The cover ----------
-    enter_cover() { this.size(370, 415); this.leapT = .33; this.hud.call = this.hud.note = null; this.snd.music(null); for (const l of ['sea', 'reel', 'engine']) this.snd.level(l, 0); }
+    enter_cover() { this.size(370, 415); this.leapT = .33; this.hud.quiet(); this.snd.music(null); for (const l of ['sea', 'reel', 'engine']) this.snd.level(l, 0); }
     step_cover(dt) {
       const w = this.world, was = this.leapT;
       this.leapT = (was + dt / 8) % 1;
@@ -74,23 +85,38 @@
       const mouth = V.mad(at.p, at.head, 1.35), k = Math.sin(w.t * 1.3), lift = .4 + k * .02, swing = .9;
       const hips = M.mul(boat, M.move(...FM.HIPS)), along = M.dir(hips, [Math.sin(swing) * Math.cos(lift), Math.sin(lift), Math.cos(swing) * Math.cos(lift)]);
       const rightHand = V.mad(M.at(hips, [0, .07, .19]), along, .1); // on the grip, so that the reel shows
-      const m = w.drawMaster(boat, { lift, swing, twist: -.25, turn: .22, nod: -.1, lean: .02 + k * .015, load: .5, crank: 2.2, rightHand, pull: this.leapT < .84 ? mouth : at.foot });
+      const m = w.drawMaster(boat, { shirt: false, lift, swing, twist: -.25, turn: .22, nod: -.1, lean: .02 + k * .015, load: .5, crank: 2.2, rightHand, pull: this.leapT < .84 ? mouth : at.foot });
       w.line(m.tip, this.leapT < .84 ? mouth : at.foot, .25); w.drawSpray();
     }
 
+    // ---------- Days ----------
+    dawn(cup) { this.cup = cup; this.run = { points: 0, money: 0, catches: [], lost: 0 }; this.clock = 7; this.troll = null; this.enter('card'); }
+    gear() { return { ...this.cup?.gear(), ...this.run.coffee && { spirit: 100 } }; }
+    // What it takes to come back to this moment: after a new version of the page, an ejected disc, or a phone that ran out of memory.
+    snapshot() { return this.mode === 'cover' ? this.saved || {} : this.run && !['boot', 'film', 'title', 'ending'].includes(this.mode) ? copy({ mode: this.mode, run: this.run, clock: this.clock, cup: this.cup }) : {}; }
+    keep() { const now = this.snapshot(); if (!now.run || now.run.over || now.cup?.evening || !now.cup && this.card.now?.cup) return; this.card.now = now; this.store(); } // a day off does not write over a cup
+    resume({ mode, run, clock = 7, cup }) {
+      this.cup = cup ? new FM.Cup(cup) : null; this.run = { points: 0, money: 0, catches: [], lost: 0, ...run }; this.clock = clock; this.troll = null;
+      this.enter(mode === 'harbor' ? mode : mode === 'card' || mode === 'taiso' ? 'card' : this.run.over ? 'pau' : 'troll');
+    }
+
     // ---------- Trolling ----------
-    snapshot() { return this.mode === 'cover' ? this.saved || {} : this.run ? { run: this.run, clock: this.clock } : {}; }
-    newDay() { this.run = { points: 0, catches: [], lost: 0 }; this.clock = 7; this.troll = null; this.enter('troll'); this.say('aloha', 2.4); }
     enter_troll() {
-      this.troll ||= new FM.Troll(); this.troll.events.length = 0; this.trail = []; this.camHead = this.troll.head; this.talk = 5; this.pod = null;
+      if (!this.troll) { this.troll = new FM.Troll(Math.random, this.day.waters); if (this.clock === 7) this.say('aloha', 2.4); }
+      this.troll.events.length = 0; this.trail = []; this.camHead = this.troll.head; this.talk = 5; this.pod = null; this.keep();
       this.snd.music(this.troll.big ? 'strike' : 'aloha'); this.snd.level('sea', .22); this.snd.level('reel', 0);
+      if (this.run.coffee === 1) { this.run.coffee = 2; this.say('coffee', 2.8); this.snd.fxPlay('can'); }
     }
     step_troll(dt, i) {
-      const tr = this.troll, w = this.world; tr.step(dt, i);
-      const before = this.clock; this.clock = Math.min(this.clock + dt / 15, tr.big ? 17.5 : 24);
-      if (!tr.big && this.clock > 16.6) { tr.callYokozuna(); this.say('yokozuna', 2.8); this.chat('yokozuna', true); this.snd.music('strike'); this.snd.fxPlay('clap'); }
-      for (const h of [9.4, 13.2]) if (before < h && this.clock >= h) { this.pod = { t: 0, side: Math.random() < .5 ? -1 : 1 }; this.chat('dolphins', true); }
-      if (before < 15.2 && this.clock >= 15.2) this.chat('rainbow', true);
+      const tr = this.troll, w = this.world, { day, run } = this; tr.step(dt, i);
+      const before = this.clock, c = this.clock = Math.min(before + dt / FM.HOUR, tr.big ? 17.5 : 24), past = h => before < h && c >= h;
+      if (!tr.big && c > 16.6) { tr.callBoss(day.boss); this.say(day.boss, 2.8); this.chat(day.boss, true); this.snd.music('strike'); this.snd.fxPlay('clap'); }
+      if (!tr.big && !run.found && c > day.find && !tr.schools.some(s => s.kind === 'vend')) { // it waits for him, all day if it has to
+        tr.spawn(0, 'vend'); if (!run.told) { run.told = true; this.say('vend', 2.6, true); this.chat('vend', true); }
+      }
+      if (past(9) || past(12.6)) { this.pod = { t: 0, side: Math.random() < .5 ? -1 : 1 }; this.chat('dolphins', true); }
+      if (past(day.rain)) { this.say('fox', 3, true); this.chat('fox', true); }
+      if (past(this.bowAt - .5)) this.chat('rainbow', true);
       if ((this.talk -= dt) < 0) { this.talk = 9 + Math.random() * 5; this.chat(tr.big ? 'sunset' : 'troll'); }
       this.camHead = ease(this.camHead, tr.head, 2.2, dt); this.snd.level('engine', .5 + tr.speed * .03, .7 + tr.speed * .05);
       const [dx, dz] = tr.dir(), sx = tr.x - dx * 2.7, sz = tr.z - dz * 2.7;
@@ -103,15 +129,19 @@
         if (e.type === 'bite') { this.enter('strike', e); return; }
       }
     }
+    get bowAt() { return this.day.rain ? this.day.rain + 1.9 : 15.7; } // when the rainbow is brightest
     draw_troll(dt) {
-      const w = this.world, tr = this.troll, L = FM.light(this.clock), [cx, cz] = tr.dir(this.camHead), boat = w.pose(tr.x, tr.z, tr.head);
-      const cam = { eye: [tr.x - cx * 13.5, 6.1, tr.z - cz * 13.5], to: [tr.x + cx * 9, 2.6, tr.z + cz * 9], fov: 52, rainbow: Math.exp(-(((this.clock - 15.7) / .7) ** 2)) };
+      const w = this.world, tr = this.troll, L = FM.light(this.clock), [cx, cz] = tr.dir(this.camHead), boat = w.pose(tr.x, tr.z, tr.head), { rain } = this.day;
+      const cam = { eye: [tr.x - cx * 13.5, 6.1, tr.z - cz * 13.5], to: [tr.x + cx * 9, 2.6, tr.z + cz * 9], fov: 52, rainbow: Math.exp(-(((this.clock - this.bowAt) / .7) ** 2)) };
       w.flow = [0, 0]; w.begin(cam, L); w.sea();
       const last = this.trail.length, head = { x: M.at(boat, [0, 0, 2.6])[0], z: M.at(boat, [0, 0, 2.6])[2], d: this.dist };
       if (last > 1) w.wake([head, ...this.trail].map((p, i) => ({ x: p.x, z: p.z, w: 1 + i * .13, k: .85 * (1 - i / last), v: p.d })));
       w.drawRings();
-      for (const s of tr.schools) if (s.kind === 'marlin' || s.kind === 'yokozuna') {
-        const a = s.turn, p = [s.x + Math.cos(a) * 6, 0, s.z + Math.sin(a) * 6], big = FM.fishLength(s.kind, s.kind === 'yokozuna' ? 1250 : 400) * 1.3; p[1] = seaH(p[0], p[2], w.t) - big * .1;
+      for (const s of tr.schools) {
+        const sp = FM.SPECIES[s.kind];
+        if (s.kind === 'vend') w.glow(s.x, s.z);
+        if (sp.model !== 'marlin') continue;
+        const a = s.turn, p = [s.x + Math.cos(a) * 6, 0, s.z + Math.sin(a) * 6], big = FM.fishLength(s.kind, sp.boss ? sp.lb[1] * .86 : 400) * 1.3; p[1] = seaH(p[0], p[2], w.t) - big * .1;
         w.drawFish('marlin', w.fishAt(p, [-Math.sin(a), 0, Math.cos(a)], big));
       }
       if (this.pod) for (let i = 0; i < 4; i++) {
@@ -121,14 +151,15 @@
       w.drawBoat(boat);
       const [lx, lz] = tr.lure(), m = w.drawMaster(boat, { lift: .75, load: .2, pull: [lx, 0, lz] });
       w.line(m.tip, [lx, seaH(lx, lz, w.t), lz], .4);
-      for (const s of tr.schools) w.birds(s.x, s.z, s.turn * .1, s.kind === 'yokozuna' ? 18 : s.kind === 'marlin' ? 11 : 7);
-      w.drawSpray(V.lerp([1, 1, 1], L.hor, .3)); this.hud.troll(tr, this.clock, this.run.points, w.t);
+      for (const s of tr.schools) if (s.kind !== 'vend') w.birds(s.x, s.z, s.turn * .1, FM.SPECIES[s.kind].boss ? 18 : s.kind === 'marlin' ? 11 : 7);
+      w.drawSpray(V.lerp([1, 1, 1], L.hor, .3)); if (rain) w.rain(clamp((this.clock - rain) * 8) * clamp((rain + 1.2 - this.clock) * 8));
+      this.hud.troll(tr, this.clock, this.run.points, w.t, this.cup?.has('finder'));
       if (this.clock < 8 && !tr.big && !this.run.catches.length && !this.run.lost) this.hud.text(`STEER TO THE BIRDS. HOLD ${FM.KEY.reel} FOR SPEED`, 160, 206, { align: 'center', col: '#ffef9a' });
       this.hud.captions(dt, 104);
     }
 
     // ---------- Under water, watching the lure ----------
-    enter_strike(e) { this.strike = new FM.Strike(e.kind); this.lb = FM.rollWeight(e.kind, Math.random); this.wait = 0; this.snd.music('strike'); this.snd.level('engine', .25, .8); this.say('raised', 1.3, true); this.chat('strike', true); }
+    enter_strike(e) { this.strike = new FM.Strike(e.kind); this.lb = FM.rollWeight(e.kind, Math.random, this.cup?.has('lure')); this.wait = 0; this.snd.music('strike'); this.snd.level('engine', .25, .8); this.say('raised', 1.3, true); this.chat('strike', true); }
     step_strike(dt, i) {
       const s = this.strike, w = this.world; s.step(dt, i);
       if (Math.random() < dt * 26) w.spray([(Math.random() - .5) * .3, .1, .35], [0, .7 + Math.random() * .6, 1.6 + Math.random()], .12 + Math.random() * .16, 1, 1.4, -.5);
@@ -139,8 +170,9 @@
         if (e.type === 'gone') { this.say('gone', 2, true); this.chat('gone', true); this.snd.fxPlay('lost'); this.done = true; }
       }
       if (this.done && (this.wait += dt) > (s.done === 'hooked' ? .85 : 2)) {
-        if (s.done === 'hooked') this.enter('fight', { kind: s.kind, lb: this.lb, perfect: s.perfect });
-        else if (s.kind === 'yokozuna') { this.troll.callYokozuna(); this.enter('troll'); } else this.enter('troll');
+        const { boss } = FM.SPECIES[s.kind];
+        if (s.done === 'hooked') this.enter(boss || !this.card.seen[s.kind] ? 'vs' : 'fight', { kind: s.kind, lb: this.lb, perfect: s.perfect });
+        else { if (boss) this.troll.callBoss(s.kind); this.enter('troll'); }
       }
     }
     draw_strike(dt) {
@@ -157,17 +189,19 @@
       if (!(this.done && s.done === 'hooked')) R.draw(w.lure, { m: M.mul(M.move(0, Math.sin(t * 5) * .05, 0), M.ry(Math.PI), M.rz(t * 3), M.scale(.55)) });
       w.line([0, 0, -.2], [-.4, 1.6, -9], 0);
       const pull = this.done && s.done === 'hooked' ? this.wait * 6 : 0;
-      w.drawFish(sp.model, w.fishAt([-.05 + pull * .3, wob - pull * .15, gap + pull], this.done && s.done === 'gone' ? [-.6, -.3, 1] : pull ? [.5, -.1, 1] : [0, .04 * Math.sin(t * 2), -1], len), { speed: 7 + c * 9 });
+      w.drawCatch(sp.model, [-.05 + pull * .3, wob - pull * .15, gap + pull], s.kind === 'vend' ? [1, 0, -.3] : this.done && s.done === 'gone' ? [-.6, -.3, 1] : pull ? [.5, -.1, 1] : [0, .04 * Math.sin(t * 2), -1], len, { speed: 7 + c * 9 });
       w.drawSpray([.7, .95, 1]);
       this.hud.text(s.chances > 1 ? 'WAIT FOR THE BITE' : 'LAST CHANCE', 160, 12, { align: 'center', s: 2, col: s.chances > 1 ? '#fff' : '#ff9a7a' }); this.hud.text(`THEN PRESS ${FM.KEY.reel}`, 160, 32, { align: 'center', col: '#a8e4ff' }); this.hud.captions(dt, 176);
     }
 
     // ---------- The fight ----------
     enter_fight(o) {
-      if (o.kind) { this.fight = new FM.Fight(o.kind, o.lb, Math.random, o.perfect); this.fishHead = [0, 0, 1]; }
-      this.bow = 0; this.bowTo = 0; this.crank = 0; this.quiet = 0; this.snd.music(this.fight.kind === 'yokozuna' ? 'yokozuna' : 'fight'); this.snd.level('engine', .16, .6); this.snd.level('sea', .26);
+      if (o.kind) { this.fight = new FM.Fight(o.kind, o.lb, Math.random, o.perfect, this.gear()); this.fishHead = [0, 0, 1]; }
+      this.bow = 0; this.bowTo = 0; this.crank = 0; this.quiet = 0; this.cut = null;
+      const { sp } = this.fight; this.snd.music(sp.boss ? 'yokozuna' : sp.shy ? 'pau' : 'fight'); // softly, for the one who has not noticed this.snd.level('engine', .16, .6); this.snd.level('sea', .26);
     }
     step_fight(dt, i) {
+      if (this.cut) return this.stepCut(dt);
       const f = this.fight, w = this.world, drag = clamp(f.drag + i.more - i.less, 1, 5); f.step(dt, i);
       if (drag !== f.drag) { f.drag = drag; this.snd.fxPlay('ui'); this.tell(`Drag ${drag} of 5`); }
       if (i.reel) this.crank += dt * 12;
@@ -180,25 +214,30 @@
     }
     fightEvent(e, f, w) {
       const talk = n => { if (this.quiet < 0) { this.quiet = 5; this.chat(n, true); } };
-      if (e.type === 'run' || e.type === 'surge' || e.type === 'rest') { talk(e.type); this.tell(e.type === 'rest' ? 'He is resting. Reel!' : `He pulls ${f.phase.dir < 0 ? 'left. Lean right' : 'right. Lean left'}${e.type === 'run' ? ', and do not reel.' : '.'}`); }
+      if (e.type === 'rest' && f.sp.calm) { talk(f.sp.shy ? 'mola' : 'machine'); this.tell(f.sp.shy ? 'He has not noticed. Reel a little, then rest.' : 'It is not fighting. Reel.'); }
+      else if (e.type === 'run' || e.type === 'surge' || e.type === 'rest') { talk(e.type); this.tell(e.type === 'rest' ? 'He is resting. Reel!' : `He pulls ${f.phase.dir < 0 ? 'left. Lean right' : 'right. Lean left'}${e.type === 'run' ? ', and do not reel.' : '.'}`); }
+      if (e.type === 'henka') { this.say('henka', 1.3, true); this.chat('henka', true); this.quiet = 5; this.snd.fxPlay('clap'); this.tell(`He sidestepped. Lean ${f.phase.dir < 0 ? 'right' : 'left'}.`); }
       if (e.type === 'dive') { this.say('dive', 1.2, true); talk('dive'); }
       if (e.type === 'jump') { this.say('warn', .9, true); this.chat('warn', true); this.quiet = 5; }
       if (e.type === 'leap') { this.wipe = 0; this.snd.fxPlay('splash', 1.3); w.splash(this.stage(0).back, 1.2, 80); }
       if (e.type === 'bow') {
-        const back = e.deg === 45 && (f.kind === 'yokozuna' || Math.random() < .3), n = 'bow' + e.deg; this.nod = back;
+        const back = e.deg === 45 && (f.sp.boss || Math.random() < .3), n = 'bow' + e.deg; this.nod = back;
         this.say(n, 1.3, e.deg === 15); this.chat(back ? 'returned' : f.points === 1500 ? 'enough' : n, true); this.quiet = 5; this.snd.fxPlay(e.deg ? 'bow' : 'rude'); this.bowTo = e.deg / 45;
       }
-      if (e.type === 'kiai') { this.say('kiai', 1.4); this.chat('kiai', true); this.snd.fxPlay('kiai'); }
+      if (e.type === 'kiai') { this.say('kiai', 1.1); this.chat('kiai', true); this.snd.fxPlay('kiai'); this.cut = { who: 'him', t: 0 }; }
       if (e.type === 'seesBoat') { this.say('seesBoat', 1.3); this.chat('seesBoat', true); this.quiet = 5; }
       if (e.type === 'over') { this.snd.level('reel', 0); if (e.how === 'alongside') this.enter('count'); else this.enter('lost', e); }
     }
     leaping() { const p = this.fight.phase; return p.name === 'jump' && p.age > WARN - .05; }
     stage(s) { const L = FM.fishLength(this.fight.kind, this.fight.lb), dist = 5.5 + L * 1.25; return FM.leap(FM.coverCam(M.move(0, .1, 0)), s, L, { dist, sx: dist * .275, high: 1.7 + L * .55, nod: this.nod ? Math.exp(-(((s - .62) / .13) ** 2)) * .9 : 0 }); }
     fishSpot() { // where the fish is when it is not in the air
-      const f = this.fight, a = f.x * .62, D = f.line + 3.5, x = -Math.sin(a) * D, z = 2 + Math.cos(a) * D, top = seaH(x, z, this.world.t), y = -clamp(f.depth * .17, .12, 7);
+      const f = this.fight, a = f.x * .62, D = f.line + 3.5, x = -Math.sin(a) * D, z = 2 + Math.cos(a) * D, top = seaH(x, z, this.world.t), y = f.sp.calm ? -.1 : -clamp(f.depth * .17, .12, 7);
       return { p: [x, top + y, z], y, top, a };
     }
+    // Where the hook is. In the machine it is in the coin slot.
+    mouth(p, head, len) { return this.fight.kind === 'vend' ? V.add(p, [head[0] * len * .22, len * .34, head[2] * len * .22]) : V.mad(p, head, len * .33); }
     draw_fight(dt) {
+      if (this.cut) return this.drawCut(dt);
       const w = this.world, f = this.fight, p = f.phase, L = FM.light(this.clock), len = FM.fishLength(f.kind, f.lb), t = w.t;
       w.flow = [0, -t * 1.8];
       if (this.leaping()) { // cut to the cover shot, so he can bow properly
@@ -218,12 +257,11 @@
         const want = { run: [-p.dir * .8, 0, .7], surge: [-p.dir, 0, .25], dive: [0, -.7, .7], rest: [Math.sin(t * .7) * .6, 0, -.8], jump: [-.4, .5, .3] }[p.name];
         this.fishHead = V.norm(V.lerp(this.fishHead, want, clamp(dt * 3)));
         w.begin(cam, L); w.sea(); w.drift(boat, 1.3);
-        const m0 = w.fishAt(at.p, this.fishHead, len); w.drawRings();
-        w.drawFish(f.sp.model, m0, { speed: 6 + f.pullNow * 9 }); w.drawBoat(boat, { cabin: false });
-        const mouth = V.mad(at.p, this.fishHead, len * .33), m = w.drawMaster(boat, { lift: mix(.2, 1.12, (f.rod + 1) / 2), swing: -f.swing * .55, lean: .02 + f.rod * .2, turn: -at.a * .6, nod: .05 - f.rod * .1, load: f.load * .85, crank: this.crank, pull: mouth });
+        w.drawRings(); w.drawCatch(f.sp.model, at.p, this.fishHead, len, { speed: 6 + f.pullNow * 9 }); w.drawBoat(boat, { cabin: false });
+        const mouth = this.mouth(at.p, this.fishHead, len), m = w.drawMaster(boat, { lift: mix(.2, 1.12, (f.rod + 1) / 2), swing: -f.swing * .55, lean: .02 + f.rod * .2, turn: -at.a * .6, nod: .05 - f.rod * .1, load: f.load * .85, crank: this.crank, pull: mouth });
         w.line(m.tip, mouth, clamp(.7 - f.load)); w.drawSpray(V.lerp([1, 1, 1], L.hor, .35));
         const novice = this.run.catches.length + this.run.lost < 2;
-        this.hud.fight(f, t, novice ? { run: 'LET HIM RUN. DO NOT REEL', dive: 'LET HIM RUN. DO NOT REEL', rest: FM.KEY.hold, surge: 'LEAN AWAY FROM HIM', jump: FM.KEY.bow }[p.name] : '');
+        this.hud.fight(f, t, f.sp.shy ? FM.KEY.soft : novice ? { run: 'LET HIM RUN. DO NOT REEL', dive: 'LET HIM RUN. DO NOT REEL', rest: FM.KEY.hold, surge: 'LEAN AWAY FROM HIM', jump: FM.KEY.bow }[p.name] : '');
       }
       if (this.leaping()) this.hud.captions(dt, 40, 108); else this.hud.captions(dt, 104);
     }
@@ -249,8 +287,8 @@
       const kick = c.done === 'kick' ? this.wait : 0, h = seaH(-.4, 5.1, t), flop = Math.sin(t * 11) * .12;
       w.flow = [0, -t]; w.begin({ eye: [1.5, 2.2, 10.2], to: [.2, .75, 3.6], fov: 46 }, L); w.sea(); w.drift(boat, .5); w.drawRings(); w.drawBoat(boat);
       const p = [-.7 - kick * 2, h + .06 + Math.sin(Math.min(kick * 2, 3.14)) * 1.6, 5.1 + kick * 1.5], head = V.norm([-1, .08 + kick * .3, .25]);
-      w.drawFish(f.sp.model, w.fishAt(p, head, len, 1.05 + flop + kick * 5), { swim: .8 + kick, speed: 10 });
-      const mouth = V.mad(p, head, len * .33), m = w.drawMaster(boat, { lift: .8, swing: -.15, lean: -.3, nod: .3, load: .45, crank: 0, pull: mouth }); w.line(m.tip, mouth, .1);
+      w.drawCatch(f.sp.model, p, f.kind === 'vend' ? [.35, 0, 1] : head, len, { roll: 1.05 + flop + kick * 5, swim: .8 + kick, speed: 10 });
+      const mouth = this.mouth(p, head, len), m = w.drawMaster(boat, { lift: .8, swing: -.15, lean: -.3, nod: .3, load: .45, crank: 0, pull: mouth }); w.line(m.tip, mouth, .1);
       const beat = c.when(clamp(c.next, 0, 2)) - c.t, up = c.done ? (this.wait < .12 ? -.35 : .25) : clamp(1 - beat / (c.iv * .8)) * 1.35 * (beat > .05 ? 1 : 0) - .2;
       w.honu.draw(M.mul(M.move(1.45, seaH(1.45, 5.7, t) + .12, 5.7), M.ry(.12), M.rx(-.18)), up, FM.T.honu);
       w.drawSpray(V.lerp([1, 1, 1], L.hor, .3)); if (!c.done) this.hud.count(c, t); this.hud.captions(dt, 84);
@@ -258,15 +296,15 @@
 
     // ---------- The commemorative photograph ----------
     enter_photo() {
-      const f = this.fight, s = FM.scoreCatch(f, this.count);
-      this.shot = { kind: f.kind, sp: f.sp, lb: f.lb, metres: FM.fishLength(f.kind, f.lb), score: s };
-      this.run.points += s.total; this.run.catches.push({ kind: f.kind, lb: f.lb }); this.run.over = f.kind === 'yokozuna';
+      const f = this.fight, { run } = this, s = FM.scoreCatch(f, this.count), money = this.cup ? f.lb * (FM.MARKET[f.kind] || 0) : 0;
+      this.shot = { kind: f.kind, sp: f.sp, lb: f.lb, metres: FM.fishLength(f.kind, f.lb), score: s, money, date: this.day.date };
+      run.points += s.total; run.money += money; run.catches.push({ kind: f.kind, lb: f.lb }); run.over = !!f.sp.boss; if (f.kind === 'vend') { run.found = true; run.coffee = 1; if (this.cup) this.cup.machine = true; }
       this.tell(`${f.sp.name}, ${f.lb} pounds, ${s.total} points. ${FM.CAUGHT[f.kind]}`);
-      this.card.fish[f.kind] = Math.max(this.card.fish[f.kind] || 0, f.lb); this.store();
-      this.wipe = 0; this.snd.fxPlay('shutter'); this.snd.music('aloha'); this.snd.level('engine', 0); this.hud.call = null; this.hud.note = null;
+      if (f.lb > (this.card.fish[f.kind] || 0)) { this.card.fish[f.kind] = f.lb; this.card.when[f.kind] = this.day.kanji; } this.store();
+      this.wipe = 0; this.snd.fxPlay('shutter'); this.snd.music('aloha'); this.snd.level('engine', 0); this.hud.quiet();
     }
-    step_photo(dt, i) { if (Math.random() < dt * 9) this.world.spray([(Math.random() - .3) * 4, 3.4, .9 + Math.random()], [.3, -.5, 0], .07, 3, 4, .12); if (i.tap && this.t > 1.8) this.afterFish(); }
-    afterFish() { this.fight.kind === 'yokozuna' ? this.enter('pau') : (this.clock += .5, this.enter('troll')); }
+    step_photo(dt, i) { if (Math.random() < dt * 9) this.world.spray([(Math.random() - .3) * 4, 3.4, .9 + Math.random()], [.3, -.5, 0], .07, 3, 4, .12); if (i.go && this.t > 1.8) this.afterFish(); }
+    afterFish() { this.fight.sp.boss ? this.enter('pau') : (this.clock += .5, this.enter('troll')); }
     draw_photo() {
       const w = this.world, c = this.shot, t = w.t, L = FM.light(11), boat = M.move(0, .06, 0), d = w.dyn;
       w.flow = [0, -t]; w.begin({ eye: [.55, 1.95, 3.9], to: [.55, 1.86, 0], fov: 45, sun: [.4, .7, .8] }, L); w.sea(); w.drawBoat(boat, { cabin: false });
@@ -275,20 +313,21 @@
         d.quad(q(i, j), q(i + 1, j), q(i + 1, j + 1), q(i, j + 1), [i / 10, j / 3, (i + 1) / 10, (j + 1) / 3], [k, k, k]);
       }
       this.R.flush(d, { tex: FM.T.flag, kind: 2 });
-      const len = clamp(c.metres, 1.25, 2.3), m = w.fishAt([.9, 2.2, .85], [1, .05, .14], len, Math.sin(t * 1.4) * .1); w.drawFish(c.sp.model, m, { swim: .25, speed: 3 }); w.drawLei(m, c.sp.model);
+      const stands = c.kind === 'vend', len = clamp(c.metres, 1.25, c.kind === 'mola' ? 1.4 : 2.3); // the machine is on the deck beside him
+      const m = w.drawCatch(c.sp.model, stands ? [1.3, FM.DECK + .06 + len * .3, 1] : [.9, 2.2, .85], stands ? [-.22, 0, 1] : [1, .05, .14], len, { roll: stands ? 0 : Math.sin(t * 1.4) * .1, swim: .25, speed: 3, still: true }); w.drawLei(m, c.sp.model);
       w.drawMaster(boat, { lift: 1.22, swing: -.55, twist: .1, turn: .06, lean: .06, load: 0, crank: 1, lei: true, pull: [-3, 6, 3] }); w.drawSpray();
       this.hud.photo(c, this.t);
       const g = this.hud.g, k = calm ? 0 : 1 - this.t * 2.6; if (k > 0) { g.fillStyle = `rgba(255,255,255,${k})`; g.fillRect(0, 0, 320, 240); }
-      if (this.t > 2.6 && (this.t * 2 | 0) % 2) this.hud.text(`PRESS ${FM.KEY.reel}`, 160, 232, { align: 'center', col: '#0c1638', edge: null });
+      if (this.t > 2.6 && FM.blink(this.t, 2)) this.hud.text(`PRESS ${FM.KEY.reel}`, 160, 232, { align: 'center', col: '#0c1638', edge: null });
     }
 
     // ---------- The one that got away ----------
-    enter_lost(e) { this.run.lost++; this.run.over = this.fight.kind === 'yokozuna'; this.say(e.how, 2.6, true); this.chat(e.how, true); this.snd.music(null); this.snd.fxPlay('snap'); this.snd.fxPlay('lost'); this.lies = FM.LOST(this.fight.lb); }
-    step_lost(dt, i) { if (this.t > 1.8 && i.tap || this.t > 6) this.afterFish(); }
+    enter_lost(e) { this.run.lost++; this.run.over = !!this.fight.sp.boss; this.say(e.how, 2.6, true); this.chat(e.how, true); this.snd.music(null); this.snd.fxPlay('snap'); this.snd.fxPlay('lost'); this.lies = FM.LOST(this.fight.lb); }
+    step_lost(dt, i) { if (this.t > 1.8 && i.go || this.t > 6) this.afterFish(); }
     draw_lost(dt) {
       const w = this.world, L = FM.light(this.clock), boat = w.pose(0, 0, 0), y = boat[13], s = (this.t * .45) % 1, len = FM.fishLength(this.fight.kind, this.fight.lb);
       w.begin({ eye: [.78, 2.62 + y, -1.85], to: [-.3, 1.35 + y, 5], fov: 54 }, L); w.sea(); w.drift(boat, .4); w.drawRings();
-      if (this.t < 2.2) { const a = s * Math.PI; w.drawFish(this.fight.sp.model, w.fishAt([2 + s * 7, Math.sin(a) * 2.6 - .5, 26 + s * 9], [.6, Math.cos(a) * .9, .7], len)); }
+      if (this.t < 2.2) { const a = s * Math.PI; w.drawCatch(this.fight.sp.model, [2 + s * 7, Math.sin(a) * 2.6 - .5, 26 + s * 9], [.6, Math.cos(a) * .9, .7], len); }
       w.drawBoat(boat, { cabin: false }); w.drawMaster(boat, { lift: .5, lean: -.12, nod: .2, load: 0, crank: this.crank, pull: [0, 0, 4] }); w.drawSpray();
       if (this.t > 1.3) { this.hud.text(this.lies[0], 160, 162, { align: 'center' }); if (this.t > 2.3) this.hud.text(this.lies[1], 160, 176, { align: 'center', s: 1, col: '#ffd84a' }); }
       this.hud.captions(dt, 96);
@@ -296,16 +335,19 @@
 
     // ---------- Pau hana ----------
     enter_pau() {
-      const r = this.run;
-      if (r.best === undefined) { r.best = this.card.best; this.card.best = Math.max(r.best, r.points); this.card.days++; this.store(); } // a day counts once, even if the page reloads on this screen
-      this.snd.music('pau'); this.snd.level('engine', 0); this.snd.level('sea', .3); this.stamped = false; this.hud.note = null; this.say('pau', SUNSET);
-      this.tell(`The day is done. ${r.points} points. ${FM.rankFor(r.points).en}. Press ${FM.KEY.reel.toLowerCase()} for another day.`);
+      const { run: r, card, cup } = this;
+      if (r.best === undefined) { // a day counts once, even if the page reloads on this screen
+        r.best = card.best; card.best = Math.max(r.best, r.points); card.days++;
+        if (cup) { cup.endDay(r.points, r.money); card.cup = copy(cup); } if (cup || !card.now?.cup) card.now = null; this.store();
+      }
+      this.next = cup ? 'TO GO ASHORE' : 'WHEN READY'; this.snd.music('pau'); this.snd.level('engine', 0); this.snd.level('sea', .3); this.stamped = false; this.hud.note = null; this.say('pau', SUNSET);
+      this.tell(`The day is done. ${r.points} points. ${FM.rankFor(r.points).en}. Press ${FM.KEY.reel} ${this.next}.`.toLowerCase());
     }
-    step_pau(dt, i) { const t = this.t - SUNSET; if (!this.stamped && t > 1.72) { this.stamped = true; this.snd.fxPlay('stamp'); } if (i.tap && t > 2.4) { this.snd.fxPlay('start'); this.newDay(); } }
+    step_pau(dt, i) { const t = this.t - SUNSET; if (!this.stamped && t > 1.72) { this.stamped = true; this.snd.fxPlay('stamp'); } if (i.go && t > 2.4) { this.snd.fxPlay('start'); this.enter(this.cup ? 'harbor' : 'title'); } }
     draw_pau(dt) {
       const w = this.world, L = FM.light(17.9), boat = w.pose(0, 0, .5); w.flow = [0, 0];
       w.begin({ eye: [3.5, 2.6, -19], to: [-1.4, 3.6, 0], fov: 46 }, L); w.sea(); w.drawBoat(boat); w.drawMaster(boat, { lift: .8, load: 0, lei: true, pull: [0, 3, 9] }); w.birds(-6, 14, 1, 5);
-      if (this.t < SUNSET) this.hud.captions(dt, 52); else this.hud.results(this.run, this.run.best, this.t - SUNSET);
+      if (this.t < SUNSET) this.hud.captions(dt, 52); else this.hud.results(this.run, this.run.best, this.t - SUNSET, this.next);
     }
 
     // ---------- Buttons, keys and the page round the picture ----------
@@ -316,10 +358,10 @@
       const b = s.getBoundingClientRect();
       if (!calm && s.animate) s.animate([{ transformOrigin: '0 0', transform: `translate(${a.left - b.left}px,${a.top - b.top}px) scale(${a.width / b.width},${a.height / b.height})` }, { transformOrigin: '0 0', transform: 'none' }], { duration: 700, easing: 'cubic-bezier(.2,.8,.2,1)' });
       this.snd.start(); this.snd.fxPlay('start'); this.size(320, 240);
-      if (this.saved) { this.run = this.saved.run; this.clock = this.saved.clock; this.troll = null; this.saved = null; this.enter(this.run.over ? 'pau' : 'troll'); } else this.newDay();
+      const { saved } = this; this.saved = null; saved ? this.resume(saved) : this.enter('boot');
       window.scrollTo(0, 0); s.focus({ preventScroll: true });
     }
-    eject() { document.body.classList.remove('playing'); $('art').prepend($('screen')); this.hold(false); $('start').textContent = 'Start fishing'; this.showCard(); this.enter('cover'); $('start').focus(); }
+    eject() { this.keep(); this.cup = this.run = null; document.body.classList.remove('playing'); $('art').prepend($('screen')); this.hold(false); $('start').textContent = 'Start fishing'; this.showCard(); this.enter('cover'); $('start').focus(); }
     pause(on = !this.paused) { if (this.mode === 'cover' || this.dark && !on) return; this.hold(on); this.tell(on ? 'Paused' : 'Playing'); }
     hold(on) { this.paused = on; this.input.rest(); this.snd.mute(on || this.quietPlease); if (!on) this.snd.wake(); this.label('pause', on ? 'Resume' : 'Pause'); }
     label(act, words) { for (const b of document.querySelectorAll(`[data-act=${act}]`)) b.textContent = words; }
@@ -330,10 +372,11 @@
       const list = $('card'); list.textContent = '';
       const add = (k, v) => { const a = document.createElement('dt'), b = document.createElement('dd'); a.textContent = k; b.textContent = v; list.append(a, b); };
       add('Best day', c.best ? `${c.best.toLocaleString('en-US')} points` : 'No full day yet');
-      rows.forEach(r => add(...r));
+      if (c.champ) add('Aloha Cup', c.champ > 1 ? `Won ${c.champ} times` : 'Won'); else if (c.cup) add('Aloha Cup', `${FM.DAYS[c.cup.day].en[0]}${FM.DAYS[c.cup.day].en.slice(1).toLowerCase()} ${c.cup.evening ? 'evening' : 'morning'}`);
+      rows.forEach(r => add(...r)); FM.showPrints(c.fish, c.when);
     }
     listen() {
-      const act = { start: () => this.start(), eject: () => this.eject(), mute: () => this.mute(), pause: () => this.pause() }, inp = this.input;
+      const act = { start: () => this.start(), eject: () => this.eject(), mute: () => this.mute(), pause: () => this.pause(), turn: () => FM.turnCase(this), save: () => FM.savePrint(), shut: () => $('print').close() }, inp = this.input;
       document.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (b) { act[b.dataset.act](); if (this.mode !== 'cover') b.blur(); } });
       addEventListener('keydown', e => {
         const k = FM.KEYS[e.code]; if (!k || this.mode === 'cover' || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -349,9 +392,11 @@
         for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(n, e => inp.release('touch ' + e.pointerId));
         b.addEventListener('contextmenu', e => e.preventDefault());
       }
+      $('screen').addEventListener('pointerdown', e => { if (this.mode === 'cover' || this.paused) return; const b = $('screen').getBoundingClientRect(); this.snd.wake(); inp.point((e.clientX - b.left) / b.width * 320, (e.clientY - b.top) / b.height * 240); });
       inp.changed = () => { for (const b of pads) b.classList.toggle('down', inp.held(b.dataset.key)); };
-      const away = () => { inp.forget(); if (!['cover', 'pau', 'photo'].includes(this.mode)) this.pause(true); };
-      addEventListener('blur', away); document.addEventListener('visibilitychange', () => { if (document.hidden) away(); });
+      // Nothing is lost by looking away from a menu, so only the rest of the game stops for it. A hidden page always stops.
+      const away = gone => { inp.forget(); if (gone) this.keep(); if (gone || !['boot', 'title', 'harbor', 'pau', 'photo'].includes(this.mode)) this.pause(true); };
+      addEventListener('blur', () => away(false)); document.addEventListener('visibilitychange', () => { if (document.hidden) away(true); });
       // Without its graphics the game stands still, and it waits for the player before it goes on.
       $('gl').addEventListener('webglcontextlost', e => { e.preventDefault(); this.pause(true); this.dark = true; this.tell('The picture went out. The game is paused.'); });
       $('gl').addEventListener('webglcontextrestored', () => { this.build(); this.tell('The picture is back. The game is paused.'); });
@@ -360,9 +405,10 @@
 
   // ---------- Boot ----------
   FM.boot = async saved => {
-    const letters = '停電' + Object.values(FM.CALLS).map(c => c[0]).join('') + Object.values(FM.SPECIES).map(s => s.jp).join('') + FM.RANKS.map(r => r.jp + r.stamp).join('') + 'アロハ丸大漁解説気合礼休憩中0123456789LB,';
+    const letters = FM.LETTERS.poster;
     let late = false; // wait a moment for the lettering, then start without it
     const faces = Promise.resolve(FM.fonts).then(() => Promise.all([document.fonts.load(`30px ${FM.JPFONT}`, letters), document.fonts.load('italic 700 12px Jost')])).catch(() => 0);
+    Promise.resolve(FM.fonts).then(() => { document.fonts.load(`900 30px ${FM.MINCHO}`, FM.LETTERS.film); document.fonts.load(`30px ${FM.BRUSH}`, FM.LETTERS.brush); document.fonts.load('900 30px Cinzel'); }).catch(() => 0); // wanted a little later
     await Promise.race([faces, new Promise(r => setTimeout(() => { late = true; r(); }, 2500))]);
     try {
       const game = FM.game = new FM.Game(saved || {});

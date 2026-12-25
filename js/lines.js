@@ -49,7 +49,7 @@
     wore: ['着た!!', 'HE PUT IT ON'],
     stood: ['立った!!', 'THE MASTER STOOD UP'],
     banzai: ['万歳!', 'BANZAI!'],
-    later: ['いただきます', 'IT IS LATER'],
+    later: ['いただきます', 'HE BOWS TO THE RICE BALL'],
   };
   FM.ANALYSIS = {
     troll: ['BIRDS MEAN BAIT. BAIT MEANS FISH.', 'THE MASTER HAS NOT SPOKEN SINCE TUESDAY.', 'HE DID NOT PACK A SHIRT. HE NEVER PACKS A SHIRT.',
@@ -113,6 +113,21 @@
     { no: '最終日', jp: 'コナの中心で礼をした名人', en: ['LAST DAY', 'THE MASTER WHO BOWED AT THE CENTER OF KONA'] },
   ];
   FM.TITLE_OFF = { no: '番外', jp: '休日', en: ['DAY OFF', 'HE GOES FISHING'] };
+  FM.TITLE_AGAIN = { no: '最終日', jp: 'もう一度、日曜日', en: ['LAST DAY', 'AUNTIE WOUND THE CLOCK BACK'] };
+
+  // Captions for the films, first the opening, then the end.
+  FM.OPENING = [['一九九八年、夏。', 'SUMMER, 1998.'], ['海は、広い。', 'THE SEA IS WIDE.'], ['男は、無口。', 'THE MAN IS QUIET.'], ['魚は、でかい。', 'THE FISH IS LARGE.'], ['シャツは、ない。', 'THERE IS NO SHIRT.']];
+  FM.ENDING = { hush: ['……', 'HE LOOKS AT THE SHIRT.'], night: ['その夜、みんなで踊った。', 'THAT NIGHT, EVERYBODY DANCED.'], later: ['「後で」が、来た。', 'IT IS LATER.'], smile: ['名人は、笑った。見たのは亀だけ。', 'THE MASTER SMILED. ONLY THE TURTLE SAW IT.'], end: ['終', 'THE END'] };
+
+  // Auntie Momi, who runs the shop, the Cup and the harbor clock.
+  FM.AUNTIE = {
+    hello: ['E KOMO MAI! YOU ARE THE ONE WITH NO SHIRT. I SELL SHIRTS. I SELL OTHER THINGS TOO, IF YOU ARE SHY.', 'BACK AGAIN. STILL NO SHIRT, I SEE. LOOK AROUND, TAKE YOUR TIME. THE FISH ARE ASLEEP.', 'BUY SOMETHING BEFORE I WIND THE CLOCK BACK. IT IS NOT GOOD FOR THE CLOCK.'],
+    poor: ['YOU ARE A LITTLE SHORT. SO WAS MY FIRST HUSBAND.', 'I TAKE MONEY AND I TAKE FISH. I DO NOT TAKE THAT FACE.'],
+    have: ['YOU HAVE ONE ALREADY. IT MISSES YOU.'], bye: 'GOOD NIGHT, AUNTIE', sleep: 'A HUI HOU! EXERCISES ARE AT SIX THIRTY. YES, ALSO FOR YOU.',
+    print: { mahi: 'FIRST THE INK, THEN THE PAPER, THEN THE SOY SAUCE.', marlin: 'HE HELD STILL FOR THE PRINT. THEN HE SWAM HOME, BLACK ON ONE SIDE.', mola: 'HE HAS NOT NOTICED THE INK EITHER.', vend: 'IT USED UP ALL MY INK. THEN IT GAVE ME CHANGE.' },
+    zannen: ['THE MASTER DID NOT WIN. HE HAS NOT MOVED. HE IS TAKING IT VERY HARD.', 'LISTEN. THE HARBOR CLOCK IS MINE. I WIND IT BACK, AND IT IS SUNDAY MORNING AGAIN. NOBODY LOOKS AT IT ANYWAY.'],
+    prize: ['THE ALOHA CUP GOES TO THE ONE WHO NEVER GOT UP FROM HIS CHAIR.', 'THERE IS NO CUP. THE PRIZE IS THE SHIRT. IT WAS ALWAYS GOING TO BE THE SHIRT.'],
+  };
 
   FM.CREDITS = [
     ['THE MASTER', 'HIMSELF'], ['MARLIN', 'HIMSELF'], ['SUNFISH', 'UNAWARE HE WAS FILMED'], ['VENDING MACHINE', 'A VENDING MACHINE'], ['REFEREE', 'HONU'], ['SKIPPER', 'STILL ON THE BOAT'],
@@ -120,4 +135,12 @@
     ['CHAIR', 'CARRIED BY KENJI AND BOB'], ['CATERING', 'ONE RICE BALL'], ['VOLCANOES', 'MAUNA LOA, MAUNA KEA, HUALĀLAI'], ['TECHNICAL ADVISER', 'THE PROFESSOR. WE DID NOT ASK.'],
     ['', 'NO MARLIN WERE HARMED.'], ['', 'SEVERAL WERE OFFENDED.'], ['', ''], ['MAHALO', 'FOR PLAYING'],
   ];
+
+  // Every Japanese letter that gets painted, by typeface. The page asks for only these.
+  const all = o => typeof o === 'string' ? o : Object.values(o).map(all).join(''), jp = s => [...new Set(s)].filter(c => c > '\u2000').sort().join('');
+  FM.LETTERS = {
+    poster: jp(all(FM.CALLS) + all(FM.RANKS) + Object.values(FM.SPECIES).map(s => s.jp).join('') + '停電アロハ丸大漁解説実況気合礼休憩中名人モミ商店いちにさんしラジオ体操出席カード金土日よくできましたざんねん氷祭コナ・コーヒーあったか〜いつめた〜い大当たり') + ' !,-.0123456789?BILSV…',
+    film: jp(all(FM.OPENING) + all(FM.ENDING) + all(FM.TITLES) + all(FM.TITLE_OFF) + all(FM.TITLE_AGAIN) + '「」'),
+    brush: jp(all(FM.BANZUKE) + Object.values(FM.SPECIES).map(s => s.jp).join('') + all([...FM.DAYS, FM.DAY_OFF].map(d => d.kanji)) + '蒙御免魚拓重量全長貫封度米十百千〇一二三四五六七八九点場所ハワイ島コナ沖釣人名人立会人海亀現役・拓之印') + ' ',
+  };
 })(globalThis.FM ??= {});
