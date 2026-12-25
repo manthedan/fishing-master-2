@@ -13,7 +13,8 @@
   };
 
   const bell = (x, w) => Math.exp(-(x * x) / (w * w));
-  const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+  // Kept in the computer's own memory. The graphics card is slow to start, and slow at a thousand little dots.
+  const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d', { willReadFrequently: true }); return c; };
 
   // Paint a canvas one pixel at a time. fn(u, v, x, y) returns [r, g, b, a] from 0 to 1.
   function paint(w, h, fn) {

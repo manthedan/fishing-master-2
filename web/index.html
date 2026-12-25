@@ -320,8 +320,8 @@ dialog { width: min(100% - 32px, 760px); max-height: calc(100% - 32px); padding:
 // The aloha shirt under the case: hibiscus over seigaiha, the overlapping waves
 // of Japanese cloth. The first aloha shirts were sewn from kimono fabric.
 (() => {
-  const css = getComputedStyle(document.documentElement), S = 420, c = document.createElement('canvas'), g = c.getContext('2d');
-  c.width = c.height = S; g.fillStyle = css.getPropertyValue('--cloth'); g.fillRect(0, 0, S, S);
+  const css = getComputedStyle(document.documentElement), S = 420, c = FM.canvas(S, S), g = c.getContext('2d');
+  g.fillStyle = css.getPropertyValue('--cloth'); g.fillRect(0, 0, S, S);
   const print = css.getPropertyValue('--print'); g.strokeStyle = print; g.lineWidth = 2.5;
   for (let j = 0; j < 14; j++) for (let i = -1; i < 8; i++) for (const r of [28, 19, 10]) { g.beginPath(); g.arc(i * 60 + (j % 2) * 30 + 30, j * 30 + 30, r, Math.PI, 0); g.stroke(); }
   const flower = (x, y, r, a) => { for (const ox of [-S, 0, S]) for (const oy of [-S, 0, S]) {
