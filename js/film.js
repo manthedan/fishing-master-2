@@ -22,7 +22,7 @@
     slap(u) { FM.SCENES.run(u); u.fight.sp = FM.SPECIES.marlin; u.enter('count'); u.count.t = u.count.when(1) - .2; u.count.next = 1; u.count.beat = 1; u.count.hits = [.03]; return {}; },
     vend(u) { u.enter('fight', { kind: 'vend', lb: 880 }); Object.assign(u.fight, { line: 17, x: -.15, load: .74, pullNow: .8, t: 12, kiai: 30 }); return { reel: true }; },
     taiso(u) { u.cup = new FM.Cup(); u.enter('taiso'); u.t = 9; u.tick = u.ex.t = u.ex.when(3) + .06; u.ex.k = 3; u.ex.moves[2] = 'left'; u.ex.moves[3] = 'up'; u.ex.marks = [true, true, true]; u.mine = { dir: 'up', t: .12 }; return {}; },
-    photo(u) { u.enter('fight', { kind: 'marlin', lb: 612 }); u.fight.points = 900; u.count = { hits: [.03, .05, .1] }; u.enter('photo'); u.t = 4; return {}; },
+    photo(u) { u.enter('fight', { kind: 'marlin', lb: 612 }); u.fight.points = 900; u.count = { hits: [.03, .05, .1] }; u.land(); u.enter('photo'); u.t = 4; return {}; },
   };
   FM.playScene = (u, name) => { u.hands = { ...NO_HANDS, ...FM.SCENES[name](u) }; return u; };
   FM.stepScene = (u, dt) => { u.t += dt; u['step_' + u.mode](dt, u.hands); };

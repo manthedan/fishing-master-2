@@ -9,7 +9,7 @@
   const readCup = saved => {
     const c = box(saved), day = whole(c.day), evening = !!c.evening; if (c !== saved || !FM.DAYS[day]) return null;
     return {
-      day, evening, days: Array.from({ length: day + evening }, (_, i) => whole(list(c.days)[i])), stamps: Array.from(list(c.stamps).slice(0, FM.DAYS.length), n => whole(n, 10)),
+      day, evening, days: Array.from({ length: day + evening }, (_, i) => whole(list(c.days)[i])), stamps: Array.from(list(c.stamps).slice(0, day + 1), n => whole(n, 10)),
       money: FM.cents(num(c.money)), items: [...new Set(list(c.items))].filter(id => id !== 'shirt' && FM.SHOP.some(q => q.id === id)), tries: whole(c.tries, 99), machine: !!c.machine, won: !!c.won,
     };
   };
@@ -17,12 +17,12 @@
   // One day, as snapshot() in game.js wrote it, or nothing.
   FM.readDay = saved => {
     const { mode, place, run: r, clock, cup: c } = box(saved), cup = readCup(c); if (box(r) !== r || c && !cup) return null;
-    const catches = list(r.catches).filter(q => FM.SPECIES[box(q).kind]?.lb && weight(q.lb)).map(q => ({ kind: q.kind, lb: weight(q.lb) }));
+    const catches = list(r.catches).filter(q => Object.keys(FM.SPECIES).includes(box(q).kind) && weight(q.lb)).map(q => ({ kind: q.kind, lb: weight(q.lb) }));
     const run = { points: whole(r.points), money: num(r.money), catches, lost: whole(r.lost), over: cup ? cup.evening : !!r.over };
     for (const k of ['told', 'found']) if (r[k]) run[k] = true;
     for (const k of ['till', 'coffee']) if (num(r[k])) run[k] = num(r[k], 24);
     if (run.over && (cup || typeof r.best === 'number')) run.best = whole(r.best); // there once the day has been counted
-    return { mode: String(mode), place: PLACES.includes(place) ? place : undefined, run, clock: Math.max(7, num(clock, 24)), cup };
+    return { mode: typeof mode === 'string' ? mode : '', place: PLACES.includes(place) ? place : undefined, run, clock: Math.max(7, num(clock, 24)), cup };
   };
 
   const load = () => { try { return localStorage.getItem(SAVE); } catch (e) { return ''; } }; // there may be no card in the slot

@@ -91,10 +91,13 @@
     dawn(cup) { this.cup = cup; this.run = { points: 0, money: 0, catches: [], lost: 0 }; this.clock = 7; this.troll = null; this.enter('card'); }
     gear() { return { ...this.cup?.gear(), ...this.run.coffee && { spirit: 100 } }; }
     // What it takes to come back to this moment: after a new version of the page, an ejected disc, or a phone that ran out of memory.
-    snapshot() { return this.mode === 'cover' ? this.saved || {} : this.run && !['boot', 'film', 'title'].includes(this.mode) ? copy({ mode: this.mode, place: this.place, run: this.run, clock: this.clock, cup: this.cup }) : {}; }
+    snapshot() {
+      const { mode, place, run, clock, cup } = this; if (mode === 'cover') return this.saved || {}; if (!run || ['boot', 'film', 'title'].includes(mode)) return {};
+      return copy({ mode: mode === 'count' && this.count.done === 'win' ? 'photo' : mode, place, run, clock, cup }); // after the third beat he is landed, photographed or not
+    }
     // On the memory card, a day off and the cup have a place each, so neither writes over the other.
     keep() { const now = this.snapshot(); if (now.run && (now.cup || !now.run.over)) this.card[now.cup ? 'weekend' : 'now'] = now; this.store(); }
-    // After every fish, landed or lost. The last one ends the day, which counts once, and at once, in case the page goes away.
+    // At every fish, landed or lost. The last one ends the day, which counts once, and at once, in case the page goes away.
     settle() {
       const { run: r, card, cup } = this;
       if (r.over && r.best === undefined) { r.best = card.best; card.best = Math.max(r.best, r.points); card.days++; if (cup) cup.endDay(r.points, r.money); else card.now = null; }
@@ -105,7 +108,7 @@
       if (this.cup?.evening && (mode === 'harbor' || mode === 'ending')) return this.enter('harbor', { place });
       if (this.run.over) return this.enter('pau');
       if (mode === 'photo' || mode === 'lost') this.clock += FM.PER_FISH; // that fish has had his time
-      this.enter(mode === 'card' || mode === 'taiso' ? 'card' : 'troll');
+      this.enter((mode === 'card' || mode === 'taiso') && this.cup?.stamps[this.cup.day] === undefined ? 'card' : 'troll'); // nobody does the exercises twice
     }
 
     // ---------- Trolling ----------
@@ -118,6 +121,7 @@
     step_troll(dt, i) {
       const tr = this.troll, w = this.world, { day, run } = this; tr.step(dt, i);
       const c = this.clock = Math.min(this.clock + dt / FM.HOUR, tr.big ? 17.5 : 24), till = run.till ?? c, past = h => till < h && c >= h; run.till = c; // a fish takes a while, and what happened meanwhile still counts
+      if (Math.floor(c) > Math.floor(till)) this.keep(); // on the hour, in case the page goes without a word
       if (!tr.big && c > 16.6) { tr.callBoss(day.boss); this.say(day.boss, 2.8); this.chat(day.boss, true); this.snd.music('strike'); this.snd.fxPlay('clap'); }
       if (!tr.big && !run.found && c > day.find && !tr.schools.some(s => s.kind === 'vend')) { // it waits for him, all day if it has to
         tr.spawn(0, 'vend'); if (!run.told) { run.told = true; this.say('vend', 2.6, true); this.chat('vend', true); }
@@ -275,20 +279,27 @@
     }
 
     // ---------- The three-count ----------
-    enter_count() { this.count = new FM.Count(this.fight.kind, this.fight.kicks); this.wait = 0; this.chat('count', true); this.snd.music(null); this.snd.level('engine', .12, .5); this.hud.call = null; }
+    enter_count() { this.count = new FM.Count(this.fight.kind, this.fight.kicks); this.wait = 0; this.told = false; this.chat('count', true); this.snd.music(null); this.snd.level('engine', .12, .5); this.hud.call = null; }
     step_count(dt, i) {
       const c = this.count, w = this.world; c.step(dt, i);
       if (Math.random() < dt * 5) w.splash([-.6 + Math.random(), .1, 5.2], .3, 5);
       for (const e of c.events.splice(0)) {
         if (e.type === 'knock') this.snd.fxPlay('clap');
         if (e.type === 'slap') { this.snd.fxPlay('slap'); w.splash([2.4, .1, 5.8], .35, 14); }
-        if (e.type === 'count') { this.say('count' + e.n, .6); this.snd.fxPlay('good', e.n); if (e.n === 3) { this.done = true; this.snd.fxPlay('bell'); } }
+        if (e.type === 'count') { this.say('count' + e.n, .6); this.snd.fxPlay('good', e.n); if (e.n === 3) { this.done = true; this.snd.fxPlay('bell'); this.land(); } }
         if (e.type === 'kick') { this.say('kick' + e.at, 1.6); this.chat('kick', true); this.snd.fxPlay('kick'); w.splash([-.7, .1, 4.9], .7, 44); this.done = true; }
       }
       if (!this.done) return;
       this.wait += dt;
       if (c.done === 'win' && this.wait > .8 && !this.told) { this.told = true; this.say('win', 1.4); this.snd.fxPlay('bell'); }
-      if (this.wait > (c.done === 'win' ? 2.3 : 1.5)) { this.told = false; if (c.done === 'win') this.enter('photo'); else { this.fight.kickOut(c.beat); this.enter('fight'); } }
+      if (this.wait > (c.done === 'win' ? 2.3 : 1.5)) { if (c.done === 'win') this.enter('photo'); else { this.fight.kickOut(c.beat); this.enter('fight'); } }
+    }
+    // The third beat lands him, and the memory card has him at once. The photograph can wait.
+    land() {
+      const f = this.fight, { run, card, cup } = this, s = FM.scoreCatch(f, this.count), money = cup ? f.lb * (FM.MARKET[f.kind] || 0) : 0;
+      this.shot = { kind: f.kind, sp: f.sp, lb: f.lb, metres: FM.fishLength(f.kind, f.lb), score: s, money, date: this.day.date };
+      run.points += s.total; run.money += money; run.catches.push({ kind: f.kind, lb: f.lb }); run.over = !!f.sp.boss; if (f.kind === 'vend') { run.found = true; run.coffee = 1; if (cup) cup.machine = true; }
+      if (f.lb > (card.fish[f.kind] || 0)) { card.fish[f.kind] = f.lb; card.when[f.kind] = this.day.kanji; } this.settle();
     }
     draw_count(dt) {
       const w = this.world, f = this.fight, c = this.count, t = w.t, L = FM.light(this.clock), boat = w.pose(0, 0, 0), len = clamp(FM.fishLength(f.kind, f.lb), 1.3, 3.5);
@@ -304,11 +315,7 @@
 
     // ---------- The commemorative photograph ----------
     enter_photo() {
-      const f = this.fight, { run } = this, s = FM.scoreCatch(f, this.count), money = this.cup ? f.lb * (FM.MARKET[f.kind] || 0) : 0;
-      this.shot = { kind: f.kind, sp: f.sp, lb: f.lb, metres: FM.fishLength(f.kind, f.lb), score: s, money, date: this.day.date };
-      run.points += s.total; run.money += money; run.catches.push({ kind: f.kind, lb: f.lb }); run.over = !!f.sp.boss; if (f.kind === 'vend') { run.found = true; run.coffee = 1; if (this.cup) this.cup.machine = true; }
-      this.tell(`${f.sp.name}, ${f.lb} pounds, ${s.total} points. ${FM.CAUGHT[f.kind]}`);
-      if (f.lb > (this.card.fish[f.kind] || 0)) { this.card.fish[f.kind] = f.lb; this.card.when[f.kind] = this.day.kanji; } this.settle();
+      const { kind, sp, lb, score } = this.shot; this.tell(`${sp.name}, ${lb} pounds, ${score.total} points. ${FM.CAUGHT[kind]}`);
       this.wipe = 0; this.snd.fxPlay('shutter'); this.snd.music('aloha'); this.snd.level('engine', 0); this.hud.quiet();
     }
     step_photo(dt, i) { if (Math.random() < dt * 9) this.world.spray([(Math.random() - .3) * 4, 3.4, .9 + Math.random()], [.3, -.5, 0], .07, 3, 4, .12); if (i.go && this.t > 1.8) this.afterFish(); }
@@ -401,7 +408,7 @@
       inp.changed = () => { for (const b of pads) b.classList.toggle('down', inp.held(b.dataset.key)); };
       // Nothing is lost by looking away from a menu, so only the rest of the game stops for it. A hidden page always stops.
       const away = gone => { inp.forget(); if (gone) this.keep(); if (gone || !['boot', 'title', 'harbor', 'pau', 'photo'].includes(this.mode)) this.pause(true); };
-      addEventListener('blur', () => away(false)); document.addEventListener('visibilitychange', () => { if (document.hidden) away(true); });
+      addEventListener('blur', () => away(false)); document.addEventListener('visibilitychange', () => { if (document.hidden) away(true); }); addEventListener('pagehide', () => away(true)); // older Safaris only say the second
       // Without its graphics the game stands still, and it waits for the player before it goes on.
       $('gl').addEventListener('webglcontextlost', e => { e.preventDefault(); this.pause(true); this.dark = true; this.tell('The picture went out. The game is paused.'); });
       $('gl').addEventListener('webglcontextrestored', () => { this.build(); FM.fillStills(this); this.tell('The picture is back. The game is paused.'); });

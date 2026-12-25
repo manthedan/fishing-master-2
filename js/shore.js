@@ -20,7 +20,7 @@
       if (this.t > .9) { this.tick += dt; ex.step(dt, i); }
       if (this.over) {
         this.over += dt;
-        if (!this.inked && this.over > .8) { this.inked = true; const n = cup.stamps[cup.day] = this.nap ? 0 : ex.hits; this.say(this.nap ? 'asleep' : n >= 7 ? 'stamp' : 'nostamp', 2.6, n < 7); this.snd.fxPlay(n >= 7 ? 'stamp' : 'rude'); }
+        if (!this.inked && this.over > .8) { this.inked = true; const n = cup.stamps[cup.day] = this.nap ? 0 : ex.hits; this.say(this.nap ? 'asleep' : n >= 7 ? 'stamp' : 'nostamp', 2.6, n < 7); this.snd.fxPlay(n >= 7 ? 'stamp' : 'rude'); this.keep(); }
         if (this.over > 3.6 || i.go && this.over > 1.5) this.enter('troll'); return;
       }
       if (i.tap && ex.t < ex.lead - ex.slop) { this.nap = ex.done = true; this.over = .5; this.hud.call = null; }
@@ -58,7 +58,7 @@
     enter_harbor({ place } = {}) { // place: where he was, if he has been away
       const { cup, run } = this, best = run.catches.slice().sort((a, b) => b.lb - a.lb)[0];
       this.hud.quiet(); this.snd.music('harbor'); this.snd.level('sea', .16); this.snd.level('engine', 0); this.snd.level('reel', 0); this.sheet = cup.table(); this.tries = 0; this.print = best && FM.gyotaku ? FM.gyotaku(best.kind, best.lb, cup.today.kanji) : null;
-      if (place === 'shop' || place === 'sleep') this.shop(); else if (this.print && place !== 'sheet' && place !== 'talk') { const { print } = FM.AUNTIE; this.goTo('print'); this.speak(print[best.kind] || (FM.MARKET[best.kind] ? print.mahi : print.marlin)); } else this.goTo('sheet');
+      if (place === 'sleep') this.bed(); else if (place === 'shop') this.shop(); else if (this.print && place !== 'sheet' && place !== 'talk') { const { print } = FM.AUNTIE; this.goTo('print'); this.speak(print[best.kind] || (FM.MARKET[best.kind] ? print.mahi : print.marlin)); } else this.goTo('sheet');
     },
     goTo(place) { this.place = place; this.since = 0; this.shown = 0; this.cur = 0; this.talkTo = null; this.hud.note = null; this.keep(); },
     speak(str, who = 'AUNTIE MOMI') { this.talkTo = { who, str, t: 0 }; this.typed = false; this.tell(str); },
@@ -74,11 +74,12 @@
       else if (this.place === 'sleep' && (read() || this.since > 4.5)) { cup.last ? cup.again() : cup.nextDay(); this.dawn(cup); }
     },
     shop() { this.goTo('shop'); this.goods = [...FM.SHOP, { name: FM.AUNTIE.bye }]; this.speak(FM.AUNTIE.hello[this.cup.day]); },
+    bed() { this.goTo('sleep'); this.speak(FM.AUNTIE.sleep); },
     trade(i) {
       const { cup, goods } = this, was = this.cur, k = this.pick(i, goods.map(r => r.name), { x: 150, y: 28, w: 164, gap: 15, twice: true }), it = goods[this.cur], { AUNTIE } = FM; if (this.since < .4) return;
       if (this.cur !== was) this.speak(it.id === 'shirt' ? 'RAYON. HIBISCUS. ONE LEFT. IT HAS BEEN ONE LEFT FOR A WHILE.' : it.say || 'THE EXERCISES ARE AT SIX THIRTY.');
       if (k < 0) return;
-      if (!it.id) { this.goTo('sleep'); this.speak(AUNTIE.sleep); return; }
+      if (!it.id) return this.bed();
       const how = cup.buy(it), say = { got: it.got, poor: AUNTIE.poor[this.tries % 2], have: AUNTIE.have[0] }[how];
       if (how === 'shirt') { const l = FM.SHIRT[Math.min(cup.day, 1)]; this.speak(l[this.tries++ % l.length], 'THE MASTER'); this.snd.fxPlay('coin'); return; }
       if (how === 'poor') this.tries++; this.speak(say); this.snd.fxPlay(how === 'got' ? 'cash' : 'rude'); if (how === 'got') { this.say('sold', 1.1); this.keep(); }

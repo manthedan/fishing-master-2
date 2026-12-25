@@ -66,7 +66,7 @@
       this.money = cents(this.money - item.price); this.items.push(item.id); return 'got';
     }
     nextDay() { this.day++; this.evening = false; }
-    again() { this.days.length = this.day; this.evening = false; this.tries++; } // Auntie winds the clock back
+    again() { this.days.length = this.stamps.length = this.day; this.evening = false; this.tries++; } // Auntie winds the clock back, to before the exercises
 
     // Each day's catch is added at that day's speed, so nobody ever loses points. If Sunday has to be fished again, they take it easier each time.
     table() {

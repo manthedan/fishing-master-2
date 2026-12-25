@@ -18,8 +18,9 @@
   };
   // Once, when the back is first looked at. If the graphics are out just then, it waits until they return.
   FM.fillStills = game => {
-    if (ready || game.dark || game.R.gl.isContextLost() || !document.body.classList.contains('turned')) return; ready = true;
-    FM.takeStills(game).forEach((c, i) => { const old = $('still' + i), g = old.getContext('2d'); old.width = c.width; old.height = c.height; g.drawImage(c, 0, 0); });
+    if (ready || game.dark || game.R.gl.isContextLost() || !document.body.classList.contains('turned')) return;
+    const taken = FM.takeStills(game); if (game.R.gl.isContextLost()) return; ready = true; // if they went out half way, the pictures are blank
+    taken.forEach((c, i) => { const old = $('still' + i), g = old.getContext('2d'); old.width = c.width; old.height = c.height; g.drawImage(c, 0, 0); });
   };
   FM.turnCase = (game, on = !document.body.classList.contains('turned')) => {
     document.body.classList.toggle('turned', on); FM.fillStills(game); $('front').inert = on; $('back').inert = !on; $('turn').textContent = on ? 'Turn it back' : 'Turn the case over';

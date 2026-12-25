@@ -31,9 +31,10 @@ The tests need only Node. Most of them run the real game code with a stand-in
 browser; the last one opens the page in a real Chromium if it finds one.
 
     node tests/letters.js   # is every Japanese letter fetched (a second)
-    node tests/cup.js       # the cup, the shop and the memory card (seconds)
+    node tests/cup.js       # the cup, the shop and the memory card (a minute)
     node tests/controls.js  # awkward presses, interruptions, reloads (seconds)
     node tests/balance.js   # who lands what, and how often (a minute)
     node tests/cups.js      # who wins the cup, and how long a day is (minutes)
     node tests/play.js      # plays three whole cups with every frame drawn (minutes)
+    node tests/plug.js      # plays on while the page reloads and the graphics fail (minutes)
     node tests/browser.mjs  # draws, plays and fits the window in Chromium
