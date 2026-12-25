@@ -69,7 +69,7 @@
   H.subtitle = function (jp, en, t, len) { // cinema bars, then the words
     this.fill('#000', 0, 0, 320, 22); this.fill('#000', 0, 218, 320, 22);
     if (!jp) return; const a = calm ? 1 : clamp((t - .35) * 4) * clamp((len - t) * 5);
-    if (a > .05) { this.mincho(jp, 161.5, 173.5, 30, { col: '#000', alpha: a * .8 }); this.mincho(jp, 160, 172, 30, { alpha: a }); }
+    const px = Math.min(30, 296 / jp.length); if (a > .05) { this.mincho(jp, 161.5, 173.5, px, { col: '#000', alpha: a * .8 }); this.mincho(jp, 160, 172, px, { alpha: a }); }
     if (t > .75 && a > .5) this.text(en, 160, 197, { align: 'center' });
   };
   H.dayCard = function (c, t) {
@@ -83,7 +83,7 @@
     const sp = FM.SPECIES[kind], him = FM.PROFILE.master, it = FM.PROFILE[kind], off = calm ? 0 : (1 - clamp(t / .2)) * 160, pop = calm || t > .5 ? 1 : 1 + clamp((.5 - t) * 5) * 1.6;
     this.big('名人', 58 - off, 22, 28); this.text('THE MASTER', 58 - off, 39, { align: 'center' });
     this.big(sp.jp, 246 + off, 22, 24, { max: 142, fill: ['#f2fbff', '#8fd3ff', '#2a6fe0'] }); this.text(sp.title || sp.name, 246 + off, 39, { align: 'center' });
-    if (t > .28) this.big('VS', 160, 104, 52 * pop);
+    if (t > .28) this.big('VS', 156, 138, 40 * pop);
     this.fill('rgba(10,14,40,.80)', 0, 168, 320, 60);
     [['BLOOD TYPE', him[0], it[0]], ['LIKES', him[1], it[1]], ['DISLIKES', him[2], it[2]], ['WEIGHT', 'ONE MAN', `ABOUT ${(Math.round(lb / 10) * 10).toLocaleString('en-US')} LB`]].forEach(([k, a, b], i) => {
       if (t < .5 + i * .18 && !calm) return; const y = 174 + i * 13; this.text(k, 160, y, { align: 'center', col: '#ffd84a', edge: null }); this.text(a, 122, y, { align: 'right', edge: null }); this.text(b, 198, y, { edge: null });
@@ -147,11 +147,12 @@
     rows.forEach((r, i) => { // the higher the rank, the bigger the writing
       const h = [40, 32, 28, 26, 23, 22][i], c = r.me ? '#c3261c' : ink; if (rows.length - i <= shown) {
         if (r.me) this.fill('#f3d9b8', 61, y, 236, h); this.mincho(r.rank, 92, y + h / 2, [25, 21, 19, 17, 15, 15][i], { col: c, face: FM.BRUSH });
-        this.text(r.name, 122, y + h / 2 - (i ? 3 : 7), { col: c, edge: null }); if (!i) this.text(extras || (r.me ? 'STILL SEATED' : ''), 122, y + h / 2 + 5, { col: '#7a6a50', edge: null });
+        this.text(r.name, 122, y + h / 2 - (i ? 3 : 7), { col: c, edge: null }); if (!i && r.me) this.text('STILL SEATED', 122, y + h / 2 + 5, { col: '#7a6a50', edge: null });
         this.text(r.points.toLocaleString('en-US'), 291, y + h / 2 - (i ? 3 : 7), { align: 'right', col: c, edge: null, s: i ? 1 : 2 });
       }
       y += h; if (i < rows.length - 1) this.fill('rgba(26,21,18,.35)', 61, y, 236, 1);
     });
+    if (extras && shown === rows.length) this.text(extras, 160, 202, { align: 'center', col: '#ffef9a' });
   };
 
   // ---------- Talking, and the shop ----------

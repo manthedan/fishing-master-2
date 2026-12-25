@@ -38,7 +38,7 @@
   FM.at = at;
   const cutTo = name => ({
     len: .56, start(g) { const u = g.extra = FM.understudy(g); u.size(320, 240); FM.playScene(u, name); },
-    draw(g, w, t, k, dt) { FM.stepScene(g.extra, dt); if (g.extra.mode !== 'lost') FM.drawScene(g.extra, dt); },
+    draw(g, w, t, k, dt) { if (dt) FM.stepScene(g.extra, dt); if (g.extra.mode !== 'lost') FM.drawScene(g.extra, dt); },
   });
   const OPENING = [
     { len: 4.3, draw(g, w, t) { at(w, { eye: [0, 1.1, -2 * t], to: [0, 2.6, -60 - 2 * t], fov: 46 }, FM.DAWN); w.birds(-9, -46 - 2 * t, 1, 5); } },
@@ -69,7 +69,7 @@
       if (this.t > s.len * (calm && s.len < 1 ? 2 : 1)) this.nextShot();
     },
     draw_film(dt) { const s = this.reel.shot; if (!s) return; s.draw(this, this.world, this.t, clamp(this.t / s.len), dt); if (s.talk) this.hud.speech('AUNTIE MOMI', s.talk, this.t); else if (s.late && this.t > 4.6) this.hud.subtitle(...s.late, this.t - 4.6, s.len - 4.6); else if (!s.plain && !s.call) this.hud.subtitle(s.say?.[0], s.say?.[1], this.t, s.len);
-      if (s.call) this.hud.captions(dt, 70);
+      if (s.call) this.hud.captions(dt, 30); // over the lanterns, clear of the faces
     },
 
     // ---------- Start-up ----------
@@ -89,7 +89,7 @@
     choices() {
       const { now, cup, champ } = this.card, rows = [], name = c => FM.DAYS[c.day].en;
       if (now) rows.push([`CONTINUE ${now.cup ? name(now.cup) : 'DAY OFF'}`, () => this.resume(copy(now))]);
-      if (cup && !now?.cup) rows.push([`CONTINUE ${name(cup)}${cup.evening ? ' NIGHT' : ''}`, () => this.resume({ cup: copy(cup), run: { over: true, best: 0 }, mode: cup.evening ? 'harbor' : 'card' })]);
+      if (cup && !now?.cup) rows.push([`CONTINUE ${name(cup)}${cup.evening ? ' NIGHT' : ''}`, () => cup.evening ? this.resume({ cup: copy(cup), run: { over: true, best: 0 }, mode: 'harbor' }) : this.dawn(new FM.Cup(cup))]);
       rows.push([rows.length ? 'NEW ALOHA CUP' : 'THE ALOHA CUP', () => this.dawn(new FM.Cup())], ['DAY OFF', () => this.dawn(null)]);
       if (champ) rows.push([`SHIRT ${FM.shirt ? 'ON' : 'OFF'}`, () => { this.card.shirt = FM.shirt = !FM.shirt; this.store(); this.rows = this.choices(); this.tell(this.rows[this.cur][0]); }]);
       return rows;
@@ -102,7 +102,7 @@
       const w = this.world, t = w.t, b = M.move(0, .1 + Math.sin(t * .8) * .03, 0); at(w, { eye: [-.95, 1.98, -2.35], to: [-1.02, 1.86, 6], fov: 45 }, FM.light(17.35), .6);
       const q = this.t % 7 / 1.7; if (q < 1) { const a = q * Math.PI, p = [-21 - q * 9, -1.5 + Math.sin(a) * 7, 46]; w.drawFish('marlin', w.fishAt(p, [-1, Math.cos(a) * 1.4, .1], 7), { arch: -.4 }); if (q > .04) this.splashed = false; } else if (q < 1.1 && !this.splashed) { this.splashed = true; w.splash([-30, 0, 46], 3, 40); }
       w.birds(4, 40, 2, 6); w.drawRings(); w.drawBoat(b, { cabin: false }); w.drawMaster(b, { lift: .8, swing: .55, load: .05, lean: .02 + Math.sin(t * 1.1) * .008, pull: [14, 0, 30] }); w.drawSpray([1, .8, .7]);
-      this.hud.logo(206, 52, .47); this.hud.menu(this.rows.map(r => r[0]), this.cur, 178, 133, 17); this.hud.text('(C) 1998 SEA COMPUTER ENTERTAINMENT', 160, 229, { align: 'center' });
+      this.hud.logo(203, 52, .46); this.hud.menu(this.rows.map(r => r[0]), this.cur, 174, 133, 17, 144); this.hud.text('(C) 1998 SEA COMPUTER ENTERTAINMENT', 160, 229, { align: 'center' });
     },
 
     // ---------- The card before each day ----------
@@ -119,10 +119,10 @@
       R.begin({ ...cam, near: .1, far: 60, fov: cam.fov * D2R, sun: [.25, .7, 1], sunC: [.95, .88, .76], amb: [.52, .52, .60], fog: [900, 1000], fogC: [.05, .07, .2], time: w.t });
       const flat = { kind: 2, aff: 0, depth: false }, dark = c => c.map(x => x * .45), red = [.86, .2, .11], blue = [.12, .38, .80];
       d.quad([-4 - off, 3, -2], [.55 - off, 3, -2], [-.55 - off, -3, -2], [-4 - off, -3, -2], [0, 0, 1, 1], red, dark(red)); d.quad([.62 + off, 3, -2], [4 + off, 3, -2], [4 + off, -3, -2], [-.48 + off, -3, -2], [0, 0, 1, 1], blue, dark(blue));
-      for (let i = 0; i < 18; i++) { const s = i % 2 ? 1 : -1, y = 2.1 - i * .25, q = calm ? .4 : (t * (1.6 + i % 3 * .5) + i * .37) % 1, x = s * (3.6 - q * 3.1); d.tri([x + s * off, y, -1.9], [x + s * (1.5 + off), y + .035, -1.9], [x + s * (1.5 + off), y - .035, -1.9], s < 0 ? [1, .62, .4] : [.55, .8, 1]); }
+      for (let i = 0; i < 14; i++) { const s = i % 2 ? 1 : -1, y = 1.45 - i * .24, q = calm ? .4 : (t * (1.6 + i % 3 * .5) + i * .37) % 1, x = s * (3.6 - q * 3.1); d.tri([x + s * off, y, -1.9], [x + s * (1.5 + off), y + .035, -1.9], [x + s * (1.5 + off), y - .035, -1.9], s < 0 ? [1, .62, .4] : [.55, .8, 1]); }
       R.flush(d, flat);
-      FM.drawFree(R, w.master, M.mul(M.move(-1.12 - off, -.93, 0), M.ry(.3), M.scale(2.5)), { left: [-.16, .27, .2], right: [.16, .31, .22], nod: .04, lean: Math.sin(t * 2) * .01 });
-      const len = kind === 'vend' ? 1.62 : kind === 'mola' ? 1.5 : 2.25; w.drawCatch(sp.model, [1.12 + off, kind === 'vend' ? -.02 : .32, 0], kind === 'vend' ? [-.35, 0, 1] : [-1, .12, .42], len, { speed: 6, swim: .7 });
+      FM.drawFree(R, w.master, M.mul(M.move(-1.12 - off, -1.0, 0), M.ry(.3), M.scale(2.5)), { left: [-.16, .27, .2], right: [.16, .31, .22], nod: .04, lean: Math.sin(t * 2) * .01 });
+      const len = kind === 'vend' ? 1.62 : kind === 'mola' ? 1.5 : 2.2; w.drawCatch(sp.model, [1.2 + off, kind === 'vend' ? 0 : .5, 0], kind === 'vend' ? [-.35, 0, 1] : [-1, .12, .42], len, { speed: 6, swim: .7 });
       this.hud.versus(kind, lb, t);
     },
 
@@ -133,7 +133,7 @@
       w.drawBoat(b, { cabin: true }); w.drawMaster(b, { lift: -.2, swing: .6, load: 0, pull: [3, 0, 5], look, lean: .02 });
     },
     stepCut(dt) { const c = this.cut; c.t += dt; if (c.t > (c.who === 'him' ? 1.1 : .9)) { this.cut = c.who === 'him' && this.fight.sp.boss ? { who: 'fish', t: 0 } : null; if (this.cut) this.chat('stare', true); } },
-    drawCut(dt) { const c = this.cut; if (c.who === 'him') { this.closeUp('fierce', 10 - c.t * .8); this.hud.panels(c.t); } else this.hud.fishEye(c.t); this.hud.captions(dt, 202); },
+    drawCut(dt) { const c = this.cut; if (c.who === 'him') { this.closeUp('fierce', 10 - c.t * .8); this.hud.panels(c.t); } else this.hud.fishEye(c.t); this.hud.captions(dt, 184); },
   });
   const copy = o => JSON.parse(JSON.stringify(o));
 })(globalThis.FM ??= {});

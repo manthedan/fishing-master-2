@@ -133,7 +133,7 @@
     }
 
     step(dt, input) {
-      if (this.over) return;
+      if (this.over || !(dt > 0)) return;
       const p = this.phase, sp = this.sp, vigour = .5 + .5 * this.stam / 100, was = this.rod;
       this.t += dt; p.t -= dt; p.age += dt;
       if (p.sidestep && p.age > p.sidestep) { p.sidestep = 0; p.since = p.age; p.dir *= -1; this.events.push({ type: 'henka' }); }

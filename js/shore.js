@@ -5,7 +5,7 @@
   const { V, M, clamp, mix, calm, at } = FM, smooth = q => { q = clamp(q); return q * q * (3 - 2 * q); }, copy = o => JSON.parse(JSON.stringify(o));
   const OTHER = { up: 'down', down: 'up', left: 'right', right: 'left' }, COUNT = ['いち', 'に', 'さん', 'し'];
   const TURN = Math.PI + .278, STALL = M.mul(M.move(3, 1, 4), M.ry(TURN)), COUNTER = M.at(STALL, [-.25, 0, -.1]), BESIDE = M.mul(M.move(5.35, 1, 3.3), M.ry(Math.PI + .5));
-  const DOCK = { eye: [.6, 2.6, -4.6], to: [.35, 2.3, 4], fov: 50 }, CLOSE = { eye: [2.2, 2.45, 1.2], to: [2.43, 2.25, 4.73], fov: 40 };
+  const DOCK = { eye: [.6, 2.6, -4.8], to: [.55, 2.3, 4], fov: 53 }, CLOSE = { eye: [2.2, 2.45, 1.2], to: [2.43, 2.25, 4.73], fov: 40 };
 
   Object.assign(FM.Game.prototype, {
     stallAt: STALL, palms: [[5.6, 7, .4], [-3.9, 6.5, 2.6, .9]],
@@ -67,7 +67,7 @@
       const read = () => { if (!on) return false; if (talk && !this.typed) { talk.t = 99; return false; } return true; }; // the first press finishes the sentence
       if (this.place === 'print' && read()) return this.goTo('sheet');
       if (this.place === 'sheet') {
-        const n = this.sheet.length; if (this.shown < n && this.since > .6 + this.shown * .75) { const r = this.sheet[n - ++this.shown]; this.snd.fxPlay(this.shown === n ? 'bell' : 'clap'); this.hud.remark(r.say || 'THE MASTER HAS NO COMMENT. HE NEVER HAS A COMMENT.'); this.tell(`${n - this.shown + 1}: ${r.name}, ${r.points}`); }
+        const n = this.sheet.length; if (this.shown < n && this.since > .6 + this.shown * .75) { const r = this.sheet[n - ++this.shown]; this.snd.fxPlay(this.shown === n ? 'bell' : 'clap'); this.hud.remark(r.say || 'THE MASTER HAS NO COMMENT. HE NEVER HAS ONE.'); this.tell(`${n - this.shown + 1}: ${r.name}, ${r.points}`); }
         if (on && this.shown < n) this.since = 99; else if (on && this.since > 1) { if (!cup.last) this.shop(); else if (cup.champion) this.enter('ending'); else { this.goTo('talk'); this.say('zannen', 2.4, true); this.snd.fxPlay('lost'); this.lines = FM.AUNTIE.zannen.slice(); this.speak(this.lines.shift()); } }
       } else if (this.place === 'talk') { if (read()) this.lines.length ? this.speak(this.lines.shift()) : this.shop(); }
       else if (this.place === 'shop') this.trade(i);
@@ -86,7 +86,7 @@
     draw_harbor(dt) {
       const { hud, place, talkTo: talk } = this, near = place === 'shop' || place === 'sleep'; this.evening(near ? CLOSE : DOCK, near ? { l: [.55, -.35, .8] } : {});
       if (place === 'print') { const h = Math.round(166 * smooth(this.since / .6)), g = hud.g; hud.fill('rgba(8,12,30,.45)'); g.drawImage(this.print, 0, 0, 640, 440 * h / 166, 39, 5, 242, h); hud.fill('#5a3a24', 33, 2, 254, 5); hud.fill('#5a3a24', 33, 3 + h, 254, 5); }
-      if (place === 'sheet') { hud.banzuke(this.sheet, this.shown, this.cup.extras().length ? 'WITH ' + this.cup.extras().map(e => e[0]).join(', ') : ''); if (this.shown === this.sheet.length && FM.blink(this.t, 2)) hud.text(`PRESS ${FM.KEY.reel}`, 160, 207, { align: 'center' }); }
+      if (place === 'sheet') { hud.banzuke(this.sheet, this.shown, this.cup.extras().length ? 'WITH ' + this.cup.extras().map(e => e[0]).join(' AND ') : ''); if (this.shown === this.sheet.length && FM.blink(this.t, 2)) hud.text(`PRESS ${FM.KEY.reel}`, 160, 213, { align: 'center' }); }
       if (place === 'shop') hud.shop(this.cup, this.cur, this.goods);
       if (talk) this.typed = hud.speech(talk.who, talk.str, talk.t); hud.captions(dt, near ? 90 : 96, near ? 74 : 160);
     },
@@ -102,9 +102,9 @@
   // Everyone on the pier, facing the camera. pose(name, i) says what each is doing.
   const CROWD = [['kenji', -1.35, 1.0], ['bob', 2.6, -.2], ['groom', -2.45, -.1], ['bride', -3.2, -.4], ['professor', .75, -1.5], ['dancer', -1.1, -1.7], ['dancer', 3.6, -1.2]];
   const crowd = (w, pose) => CROWD.forEach(([n, x, z], i) => w.who(n, x, z, clamp(-x * .12, -.3, .3), pose(n, i)));
-  const pier = (g, w, cam, { light = FM.light(17.85), him = {}, auntie = { l: [.5, -.4, .8], r: [-.5, -.4, .8] }, pose = () => ({}), shirt = true, chair = true } = {}) => {
+  const pier = (g, w, cam, { light = FM.light(17.85), him = {}, auntie = { l: [.5, -.4, .8], r: [-.5, -.4, .8] }, pose = () => ({}), shirt = true, chair = true, honu = true } = {}) => {
     at(w, cam, light); w.drawHarbor({ stall: M.mul(M.move(-4.6, 1, -4.4), M.ry(.35)), shirt: false, vend: M.mul(M.move(-6.6, 1, -3.6), M.ry(.3)), palms: [[-7.4, -8.4, .3, 1.1], [6.4, -8, 2.5]], strings: [[[-6.5, 4.3, -1.5], [6.5, 4.3, -1.5], 13]], land: true });
-    if (chair) w.chairAt(0, 1.6, 0); if (him) w.free(0, 1.6, 0, him); crowd(w, pose); w.who('auntie', 1.12, 1.45, -.12, auntie); w.honu.draw(M.mul(M.move(-1.05, 1.12, 2.7), M.ry(.35)), .15 + Math.sin(w.t * 3) * .1, FM.T.honu);
+    if (chair) w.chairAt(0, 1.6, 0); if (him) w.free(0, 1.6, 0, him); crowd(w, pose); w.who('auntie', 1.12, 1.45, -.12, auntie); if (honu) w.honu.draw(M.mul(M.move(-1.05, 1.12, 2.7), M.ry(.35)), .15 + Math.sin(w.t * 3) * .1, FM.T.honu);
     if (shirt) w.R.draw(w.shore.shirt, { m: M.mul(M.move(.98, 1.83, 2.02), M.ry(-.12), M.rz(Math.sin(w.t * 1.4) * .03)), tex: FM.T.aloha, kind: 2 });
   };
   const cheer = (t, rate = 1.8) => (n, i) => { const k = calm ? 1 : .55 + .45 * Math.sin(t * rate * Math.PI * 2 + i * .7); return { ...FM.crowdPose('up', k), hop: k * .07 }; };
@@ -114,7 +114,7 @@
   const STEPS = [{ l: [.4, .9, .35], r: [-.05, .6, .7], side: -.12, lean: 0 }, { l: [.05, .6, .7], r: [-.4, .9, .35], side: .12, lean: 0 }, { l: [-.08, .1, 1], r: [.08, .1, 1], side: 0, lean: -.14 }, { l: [.45, -.7, .5], r: [-.45, -.7, .5], side: 0, lean: .04 }];
   const HIS = [{ left: [.44, .92, .22], right: [.02, .74, .42], side: -.1, lean: 0 }, { left: [-.02, .74, .42], right: [-.44, .92, .22], side: .1, lean: 0 }, { left: [.05, .42, .5], right: [-.05, .42, .5], side: 0, lean: -.1 }, { left: [.46, .02, .3], right: [-.46, .02, .3], side: 0, lean: .03 }];
   const dance = (steps, beat) => { const a = steps[Math.floor(beat) % 4], b = steps[(Math.floor(beat) + 1) % 4], k = smooth((beat % 1 - .35) / .65), o = {}; for (const q in a) o[q] = Array.isArray(a[q]) ? V.lerp(a[q], b[q], k) : mix(a[q], b[q], k); return o; };
-  const TINTS = [[1, 1, 1], [1.35, .8, .95], [.8, 1.2, 1.1], [1.3, 1.15, .8]], TOWER = [0, -2.5], RING = ['dancer', 'dancer', 'him', 'auntie', 'dancer', 'groom', 'bride', 'dancer', 'professor', 'dancer', 'dancer', 'dancer'];
+  const TINTS = [[1, 1, 1], [1.35, .8, .95], [.8, 1.2, 1.1], [1.3, 1.15, .8]], TOWER = [0, -2.5], RING = ['dancer', 'dancer', 'dancer', 'dancer', 'groom', 'bride', 'dancer', 'professor', 'dancer', 'auntie', 'him', 'dancer'];
   const firework = (w, u, p, c) => { // u from 0, going up, to 1, gone
     const d = w.dyn; if (u < .22) { const q = u / .22, y = mix(4, p[1], 1 - (1 - q) ** 2); d.line([p[0], y, p[2]], [p[0], y - 3, p[2]], [1, .9, .6], [.1, .05, 0]); return; }
     const v = (u - .22) / .78, r = 15 * (1 - Math.exp(-3.4 * v)), k = (1 - v) ** 1.3;
@@ -127,28 +127,29 @@
     w.drawHarbor({ stall: M.mul(M.move(-7.6, 1, -4.2), M.ry(.9)), shirt: false, vend: M.mul(M.move(7.6, 1, -4.6), M.ry(-.8)), palms: [[-9.5, -9, .3, 1.1], [9, -9.2, 2.5]], strings: corners.map(([x, z]) => [[X + Math.sign(x) * 1.5, 4.7, Z + Math.sign(z + 1) * 1.5], [x, 3.7, z], 8]), torches: [[-7.4, 3.4], [7.4, 3.4]], lit: true, land: true });
     const s = w.shore, R = w.R; R.draw(s.tower, { m: M.move(X, 1, Z) }); R.draw(s.drum, { m: M.move(X, 3.85, Z + .55) });
     const hit = q => clamp(1 - ((beat * 2 + q) % 2) * 1.1); w.who('kenji', X, Z - .15, 0, { l: [.2, .75 - hit(0) * 1.1, .8], r: [-.2, .75 - hit(1) * 1.1, .8] }, 3.66);
-    const go = (name, a, r, way, i) => { const x = X + Math.cos(a) * r, z = Z + Math.sin(a) * r, face = Math.atan2(-Math.sin(a) * way, Math.cos(a) * way) - way * .35; if (name === 'him') w.free(x, z, face, { ...dance(HIS, beat), stand: true, shirt: true, lei: true }); else w.who(name, x, z, face, { ...dance(STEPS, beat), tint: name === 'dancer' ? TINTS[i % 4] : undefined }); };
+    const go = (name, a, r, way, i) => { const x = X + Math.cos(a) * r, z = Z + Math.sin(a) * r, face = Math.atan2(-Math.sin(a) * way, Math.cos(a) * way) - way * .35; if (name === 'him') w.free(x, z, face + .7, { ...dance(HIS, beat), stand: true, shirt: true, lei: true, turn: .7 }); // he comes past the camera, and looks at it
+      else w.who(name, x, z, face, { ...dance(STEPS, beat), tint: name === 'dancer' ? TINTS[i % 4] : undefined }); };
     RING.forEach((n, i) => go(n, i / 12 * 6.283 + t * .11 + .25, 4.3, 1, i)); go('bob', 1.1 - t * .15, 5.5, -1, 0); // the wrong way round. He is having a wonderful time
   };
   const ENDING = [
     { len: 4, call: 'champion', start(g) { g.snd.music('aloha'); g.snd.level('sea', .2); g.snd.fxPlay('bell'); g.say('champion', 3.6); }, draw(g, w, t) { pier(g, w, WIDE, { pose: cheer(t), auntie: HOLD }); } },
-    ...FM.AUNTIE.prize.map((str, n) => ({ len: 6.5, soft: true, talk: str, start(g) { if (n) g.snd.music(null); }, draw(g, w, t, k) { pier(g, w, n ? { eye: [1.0, 2.0, 4.1 - k * .5], to: [.98, 1.86, 1.7], fov: 34 } : { eye: [.5, 2.15, 5], to: [.55, 1.9, 1.5], fov: 36 }, { auntie: HOLD }); } })),
+    ...FM.AUNTIE.prize.map((str, n) => ({ len: 6.5, soft: true, talk: str, start(g) { if (n) g.snd.music(null); }, draw(g, w, t, k) { pier(g, w, n ? { eye: [1.0, 2.1, 4.8 - k * .4], to: [.98, 1.78, 1.7], fov: 37 } : { eye: [.5, 2.15, 5], to: [.55, 1.9, 1.5], fov: 36 }, { auntie: HOLD }); } })),
     { len: 5, soft: true, say: FM.ENDING.hush, draw(g, w, t, k) { pier(g, w, FACE(k), { him: { turn: smooth((t - .9) / .8) * .55, nod: .05, look: t > 3.4 && t < 3.56 ? 'shut' : 'face' }, auntie: HOLD }); } },
     { len: 2.8, call: 'wore', start(g) { g.snd.fxPlay('kiai'); g.say('wore', 2.5); g.snd.music('aloha'); }, draw(g, w, t) { pier(g, w, { eye: [.2, 2.15, 5.2 - t * .1], to: [.1, 1.85, 1.5], fov: 32 }, { him: { shirt: true }, shirt: false, pose: cheer(t, 1.4), auntie: FM.crowdPose('up', 1) }); } },
     { len: 1.5, soft: true, start(g) { g.snd.music(null); }, draw(g, w, t, k) { pier(g, w, { eye: [.5, 1.45, 3.4], to: [0, 1.45, 1.7], fov: 34 }, { him: { shirt: true, lean: -.3 * smooth(k * 1.6), left: [.24, -.02, .3], right: [-.24, -.02, .3] }, shirt: false }); } },
-    { len: 4.6, call: 'stood', start(g) { g.snd.fxPlay('stand'); g.say('stood', 3); g.hud.remark(['HE STOOD UP! HE HAS LEGS! HE HAS TWO OF THEM!', 'IN THIRTY YEARS I HAVE NEVER SEEN HIS KNEES.']); }, draw(g, w, t) { const j = calm ? 0 : clamp(.5 - t) * .12; pier(g, w, { eye: [.4 + Math.sin(t * 60) * j, 1.35 + Math.cos(t * 53) * j, 5.4], to: [0, 2.05, 1.6], fov: 40 }, { him: { stand: true, shirt: true, left: [-.17, .27, .2], right: [.17, .3, .22] }, shirt: false, pose: n => ({ l: [.5, .5, .9], r: [-.5, .5, .9], lean: .16 }), auntie: { l: [.25, .75, .5], r: [-.25, .75, .5], lean: .12 } }); } },
+    { len: 4.6, call: 'stood', start(g) { g.snd.fxPlay('stand'); g.say('stood', 3); g.hud.remark(['HE STOOD UP! HE HAS LEGS! HE HAS TWO OF THEM!', 'IN THIRTY YEARS I HAVE NEVER SEEN HIS KNEES.']); }, draw(g, w, t) { const j = calm ? 0 : clamp(.5 - t) * .12; pier(g, w, { eye: [.4 + Math.sin(t * 60) * j, 1.35 + Math.cos(t * 53) * j, 5.5], to: [0, 2.2, 1.6], fov: 41 }, { him: { stand: true, shirt: true, left: [-.17, .27, .2], right: [.17, .3, .22] }, shirt: false, pose: n => ({ l: [.5, .5, .9], r: [-.5, .5, .9], lean: .16 }), auntie: { l: [.25, .75, .5], r: [-.25, .75, .5], lean: .12 } }); } },
     { len: 4.2, call: 'banzai', start(g) { g.say('banzai', 3.8); g.snd.music('aloha'); }, step(g, w, dt, t) { if (Math.floor(t / 1.3) !== Math.floor((t - dt) / 1.3)) g.snd.fxPlay('kiai'); }, draw(g, w, t) { const k = Math.abs(Math.sin(t / 1.3 * Math.PI)), up = () => ({ ...FM.crowdPose('up', k), hop: calm ? 0 : k * .12 }); pier(g, w, WIDE, { him: { stand: true, shirt: true, left: [-.17, .27, .2], right: [.17, .3, .22], nod: t > 2.8 ? smooth((t - 2.8) * 3) * .3 : 0 }, shirt: false, pose: up, auntie: up() }); } },
     { len: 38, plain: true, start(g) { g.snd.music('bon'); g.snd.level('sea', .12); }, step(g, w, dt, t) { const q = x => Math.floor(x / 1.1 - .3); if (q(t) !== q(t - dt) && q(t) % 2) g.snd.fxPlay('firework', .35); },
       draw(g, w, t, k) { const a = -.35 + k * .7, near = smooth((t - 13) / 5) * (1 - smooth((t - 26) / 5)), r = mix(12.2, 8.4, near); festival(g, w, t, { eye: [Math.sin(a) * r, mix(3.9, 2.7, near), -2.5 + Math.cos(a) * r], to: [0, mix(3.7, 2.7, near), -3], fov: 44 }); if (t < 4) g.hud.subtitle(...FM.ENDING.night, t, 4); else g.hud.credits(FM.CREDITS, t - 4); } },
     { len: 8.5, call: 'later', start(g) { g.snd.music('pau'); }, step(g, w, dt, t) { if (t > 1 && t - dt <= 1) g.say('later', 2.2); }, say: null, late: FM.ENDING.later, draw(g, w, t) {
-      const up = smooth((t - 3.4) / .9), bite = t > 4.5 ? Math.abs(Math.sin((t - 4.5) * 3)) * .03 : 0; at(w, { eye: [-2.1, 2.0, 10.6], to: [.25, 1.45, 6.9], fov: 34 }, FM.NIGHT);
-      for (let i = 0; i < 3; i++) { const a = w.t * .32 + i * 2.1, x = 1.2 + Math.cos(a) * (1.5 + i * .3), z = 9.1 + Math.sin(a) * 1.1; w.R.draw(w.shore.manta, { m: M.mul(M.move(x, .1, z), M.ry(-a), M.rz(Math.sin(w.t * 1.6 + i) * .16), M.scale(1.15)), depth: false, tint: [1.5, 1.6, 1.9] }); }
+      const up = smooth((t - 3.4) / .9), bite = t > 4.5 ? Math.abs(Math.sin((t - 4.5) * 3)) * .03 : 0; const near = smooth((t - .6) / 3); at(w, { eye: V.lerp([-3.1, 3.5, 12.6], [-2.1, 2.1, 10.7], near), to: V.lerp([.5, .75, 7.6], [.25, 1.42, 6.9], near), fov: mix(44, 35, near) }, FM.NIGHT);
+      for (let i = 0; i < 3; i++) { const a = w.t * .32 + i * 2.1, x = .7 + Math.cos(a) * (1.4 + i * .3), z = 8.9 + Math.sin(a) * .9; w.R.draw(w.shore.manta, { m: M.mul(M.move(x, .1, z), M.ry(-a), M.rz(Math.sin(w.t * 1.6 + i) * .16), M.scale(1.15)), depth: false, tint: [1.5, 1.6, 1.9] }); }
       w.drawHarbor({ strings: [[[-7, 4.2, 1], [7, 4.4, 1], 13], [[-7, 4.0, -3], [7, 4.2, -3], 13]], torches: [[-3.2, 6.3], [3.4, 6.3]], lit: true, land: true });
       const m = w.free(0, 6.72, 0, { shirt: true, lei: true, nod: mix(.28, .06, up), turn: -.05, right: V.add(V.lerp([-.1, .24, .38], [-.05, .60, .30], up), [0, -bite, 0]), left: [.14, .2, .34], look: t > 4.4 ? 'shut' : 'face' }, .6);
       w.R.draw(w.shore.ball, { m: M.mul(M.move(...V.add(m.right, [.03, .07, .05])), M.scale(1.15)) }); w.honu.draw(M.mul(M.move(.98, 1.14, 6.6), M.ry(.15)), .15, FM.T.honu);
     } },
     { len: 6.5, soft: true, say: FM.ENDING.smile, start(g) { g.snd.fxPlay('shutter'); g.snd.music('aloha'); }, draw(g, w, t) {
-      pier(g, w, { eye: [0, 2.3, 6.2], to: [0, 1.75, 0], fov: 42, sun: [.3, .75, .75] }, { light: FM.light(8.2), him: null, shirt: false, chair: false, pose: (n, i) => ({ l: i % 2 ? [.35, .9, .3] : [.3, -1, .1], r: i % 2 ? [-.3, -1, .1] : [-.35, .9, .3], side: i % 2 ? .06 : -.06 }), auntie: { l: [.3, .95, .2], r: [-.5, -.7, .3] } });
+      pier(g, w, { eye: [0, 2.3, 6.2], to: [0, 1.75, 0], fov: 42, sun: [.3, .75, .75] }, { light: FM.light(8.2), him: null, shirt: false, chair: false, honu: false, pose: (n, i) => ({ l: i % 2 ? [.35, .9, .3] : [.3, -1, .1], r: i % 2 ? [-.3, -1, .1] : [-.35, .9, .3], side: i % 2 ? .06 : -.06 }), auntie: { l: [.3, .95, .2], r: [-.5, -.7, .3] } });
       w.free(-.15, 1.5, Math.PI - .5, { stand: true, shirt: true, nod: .3, turn: .15, left: [.2, .05, .16], right: [-.2, .05, .16] }); w.honu.draw(M.mul(M.move(-1.02, 1.12, .75), M.ry(.9)), .3, FM.T.honu); // his back is to us
       const g2 = g.hud.g, k = calm ? 0 : 1 - t * 2.4; if (k > 0) { g2.fillStyle = `rgba(255,255,255,${k})`; g2.fillRect(0, 0, 320, 240); }
     } },

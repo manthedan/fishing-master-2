@@ -198,7 +198,7 @@
     enter_fight(o) {
       if (o.kind) { this.fight = new FM.Fight(o.kind, o.lb, Math.random, o.perfect, this.gear()); this.fishHead = [0, 0, 1]; }
       this.bow = 0; this.bowTo = 0; this.crank = 0; this.quiet = 0; this.cut = null;
-      const { sp } = this.fight; this.snd.music(sp.boss ? 'yokozuna' : sp.shy ? 'pau' : 'fight'); // softly, for the one who has not noticed this.snd.level('engine', .16, .6); this.snd.level('sea', .26);
+      const { sp } = this.fight; this.snd.music(sp.boss ? 'yokozuna' : sp.shy ? 'pau' : 'fight'); this.snd.level('engine', .16, .6); this.snd.level('sea', .26); // softly, for the one who has not noticed
     }
     step_fight(dt, i) {
       if (this.cut) return this.stepCut(dt);
@@ -353,6 +353,7 @@
     // ---------- Buttons, keys and the page round the picture ----------
     start() {
       if (this.mode !== 'cover') return;
+      if (document.body.classList.contains('turned')) FM.turnCase(this, false);
       const s = $('screen'), a = s.getBoundingClientRect();
       document.body.classList.add('playing'); $('tv').prepend(s); $('start').blur();
       const b = s.getBoundingClientRect();
@@ -414,7 +415,7 @@
       const game = FM.game = new FM.Game(saved || {});
       if (late) faces.then(() => FM.makeArt(game.R)); // repaint the flag and the stern
       let last = performance.now();
-      const loop = now => { const dt = Math.min(.05, (now - last) / 1000); last = now; if (!game.still) game.frame(dt); requestAnimationFrame(loop); };
+      const loop = now => { const dt = Math.min(.05, (now - last) / 1000); if (dt > 0) { last = now; if (!game.still) game.frame(dt); } requestAnimationFrame(loop); }; // some browsers round their clocks, so two frames can share a time
       game.frame(1 / 60); requestAnimationFrame(loop); document.body.classList.add('ready');
       try { window.claude?.hot?.snapshot(() => game.snapshot()); } catch (e) { /* only there on claude.ai */ }
     } catch (e) {

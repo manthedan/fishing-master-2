@@ -203,6 +203,7 @@
       this.big(`${n(c.lb)} LB`, 238, 140, 30, { max: 140 });
       this.text(`${c.metres.toFixed(2)} METERS`, 238, 159, { align: 'center' });
       const rows = [['FISH', c.score.fish], ['GOOD MANNERS', c.score.bows], ['CLEAN THREE-COUNT', c.score.clean], ['PERFECT TIMING', c.score.just], ['LOOSE CHANGE', c.score.change], ['KONA RECORD!', c.score.record], ['FISH MARKET', c.money && `$${c.money.toFixed(2)}`]].filter(r => r[1]);
+      if (t > 1.2) { g.fillStyle = 'rgba(8,14,40,.5)'; g.fillRect(168, 167, 139, rows.length * 9 + 3); }
       rows.forEach(([k, v], i) => { if (t > 1.2 + i * .25) { this.text(k, 172, 170 + i * 9, { col: k === 'KONA RECORD!' ? '#ff9a7a' : '#fff' }); this.text(v.toLocaleString('en-US'), 303, 170 + i * 9, { align: 'right', col: '#ffd84a' }); } });
       this.text(c.date, 20, 203, { col: '#ff8a2a', edge: '#6a1c08' });
       g.fillStyle = 'rgba(8,14,40,.78)'; g.fillRect(9, 215, 302, 16); this.text(FM.CAUGHT[c.kind], 160, 220, { align: 'center', col: '#ffef9a', edge: null });
@@ -219,13 +220,7 @@
       if (run.points >= best && run.points) this.text('NEW PERSONAL BEST', 294, 120, { align: 'right', col: '#9be6ff' });
       if (t > .8) { this.big(r.jp, 104, 151, 36, { max: 170 }); this.text(r.en, 104, 176, { align: 'center', col: '#ffd84a' }); }
       if (t > 1.6) { // the stamp a Japanese teacher puts on good homework
-        const k = t < 1.72 ? 1 + (1.72 - t) * 6 : 1;
-        g.save(); g.translate(248, 169); g.rotate(-.16); g.scale(k * .88, k * .88); g.fillStyle = '#e8402a';
-        for (let i = 0; i < 5; i++) { g.save(); g.rotate(i * 1.2566); g.beginPath(); g.ellipse(-8, -24, 14, 18, .35, 0, 7); g.ellipse(8, -24, 14, 18, -.35, 0, 7); g.fill(); g.restore(); }
-        g.beginPath(); g.arc(0, 0, 27, 0, 7); g.fill(); g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle';
-        const w = r.stamp.length > 6 ? [r.stamp.slice(0, Math.ceil(r.stamp.length / 2)), r.stamp.slice(Math.ceil(r.stamp.length / 2))] : [r.stamp];
-        g.font = `${w[0].length > 5 ? 11 : 12}px ${FM.JPFONT}`; w.forEach((q, i) => g.fillText(q, 0, (i - (w.length - 1) / 2) * 14)); g.restore();
-        this.text(r.say, 248, 208, { align: 'center', col: '#ffb3a0' });
+        this.flower(248, 169, .88 * (t < 1.72 && !FM.calm ? 1 + (1.72 - t) * 6 : 1), r.stamp); this.text(r.say, 248, 208, { align: 'center', col: '#ffb3a0' });
       }
       if (t > 2.4 && blink(t, 2)) this.text(`PRESS ${FM.KEY.reel} ${next}`, 104, 200, { align: 'center' });
     }

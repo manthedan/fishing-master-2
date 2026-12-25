@@ -64,15 +64,15 @@
 
   // ---------- The album, on the sheet beside the case ----------
 
-  const NAMES = () => FM.NAMES; let shown = '', open = null;
+  let shown = '', open = null;
   FM.showPrints = (fish, when = {}) => {
     const kinds = Object.keys(FM.SPECIES).filter(k => fish[k]), key = kinds.map(k => k + fish[k]).join(); $('album').hidden = !kinds.length; if (key === shown) return; shown = key;
-    const draw = () => { const list = $('prints'); list.textContent = ''; for (const k of kinds) { const li = document.createElement('li'), b = document.createElement('button'), c = FM.canvas(160, 110); c.getContext('2d').drawImage(FM.gyotaku(k, fish[k], when[k]), 0, 0, 160, 110); b.type = 'button'; b.setAttribute('aria-label', `${NAMES()[k]}, ${fish[k]} lb. Open the print`); b.append(c); b.onclick = () => show(k, fish[k], when[k]); li.append(b); list.append(li); } };
+    const draw = () => { const list = $('prints'); list.textContent = ''; for (const k of kinds) { const li = document.createElement('li'), b = document.createElement('button'), c = FM.canvas(160, 110); c.getContext('2d').drawImage(FM.gyotaku(k, fish[k], when[k]), 0, 0, 160, 110); b.type = 'button'; b.setAttribute('aria-label', `${FM.NAMES[k]}, ${fish[k]} lb. Open the print`); b.append(c); b.onclick = () => show(k, fish[k], when[k]); li.append(b); list.append(li); } };
     draw(); document.fonts?.load?.(`900 30px ${FM.BRUSH}`, FM.LETTERS.brush).then(f => { if (f.length && key === shown) draw(); }, () => 0); // again, once the brush has arrived
   };
   function show(kind, lb, date) {
-    open = { kind, lb, canvas: FM.gyotaku(kind, lb, date, 2) }; const d = $('print'), box = $('sheet'), sp = FM.SPECIES[kind]; box.textContent = ''; open.canvas.setAttribute('role', 'img'); open.canvas.setAttribute('aria-label', `An ink print of ${NAMES()[kind]}, ${lb} pounds, with the date, the place and two red seals`); box.append(open.canvas);
-    $('about').textContent = `${NAMES()[kind]}, ${lb.toLocaleString('en-US')} lb, ${FM.fishLength(kind, lb).toFixed(2)} m. ${sp.boss || kind === 'marlin' ? 'He held still for the print, then swam home.' : kind === 'vend' ? 'It is still in working order.' : kind === 'mola' ? 'He has not noticed the ink.' : 'Washed, then eaten.'}`; d.showModal();
+    open = { kind, lb, canvas: FM.gyotaku(kind, lb, date, 2) }; const d = $('print'), box = $('sheet'), sp = FM.SPECIES[kind]; box.textContent = ''; open.canvas.setAttribute('role', 'img'); open.canvas.setAttribute('aria-label', `An ink print of ${FM.NAMES[kind]}, ${lb} pounds, with the date, the place and two red seals`); box.append(open.canvas);
+    $('about').textContent = `${FM.NAMES[kind]}, ${lb.toLocaleString('en-US')} lb, ${FM.fishLength(kind, lb).toFixed(2)} m. ${sp.boss || kind === 'marlin' ? 'He held still for the print, then swam home.' : kind === 'vend' ? 'It is still in working order.' : kind === 'mola' ? 'He has not noticed the ink.' : 'Washed, then eaten.'}`; d.showModal();
   }
   FM.savePrint = async () => {
     const { canvas, kind, lb } = open, note = $('saved'), filename = `gyotaku-${kind}-${lb}lb.png`, data = await new Promise(done => canvas.toBlob(done, 'image/png')); note.textContent = '';
