@@ -1,7 +1,7 @@
 /* What cup.js and palace.js both need: a game with a memory card in it, ways to leave
    it in a hurry and come back, and a place to write down what is wrong. */
 'use strict';
-const path = require('path'), { open } = require('./stand-in'), dir = path.join(__dirname, '..'), SAVE = 'fishing-master-2', copy = o => JSON.parse(JSON.stringify(o));
+const path = require('path'), { open } = require('./stand-in'), dir = path.join(__dirname, '../web'), SAVE = 'fishing-master-2', copy = o => JSON.parse(JSON.stringify(o));
 let bad = 0; const check = (what, ok, saw = '') => { if (!ok) { bad++; console.log('  FAIL', what, saw); } };
 
 // The real game with a memory card in it, past the start-up screen, at the title.

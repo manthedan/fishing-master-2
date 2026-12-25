@@ -3,7 +3,7 @@
    Run: node tests/play.js [seed] */
 'use strict';
 const path = require('path'), { fork } = require('child_process'), { open, rng } = require('./stand-in'), { PEOPLE, robot } = require('./players');
-const seed = +process.argv[2] || 11, me = process.argv[3], NAMES = Object.keys(PEOPLE), dir = path.join(__dirname, '..');
+const seed = +process.argv[2] || 11, me = process.argv[3], NAMES = Object.keys(PEOPLE), dir = path.join(__dirname, '../web');
 
 const play = async () => {
   const g = open(dir, { seed }), { FM, note } = g, r = rng(seed + NAMES.indexOf(me)), shown = new Set(), heard = new Set(), { say, remark } = FM.HUD.prototype, out = [];

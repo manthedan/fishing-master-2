@@ -1,0 +1,8 @@
+{
+  "name": "fishing-master-2",
+  "private": true,
+  "scripts": {
+    "test": "node tests/letters.js && node tests/card.js && node tests/controls.js && node tests/cup.js && node tests/browser.mjs",
+    "deploy": "npx wrangler pages deploy --branch main"
+  }
+}

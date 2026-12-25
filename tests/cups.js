@@ -3,7 +3,7 @@
    Run: node tests/cups.js [cups for each player] [processes] */
 'use strict';
 const path = require('path'), { fork } = require('child_process'), { open, rng } = require('./stand-in'), { PEOPLE, robot } = require('./players');
-const dir = path.join(__dirname, '..'), N = +process.argv[2] || 24, CREW = +process.argv[3] || 8;
+const dir = path.join(__dirname, '../web'), N = +process.argv[2] || 24, CREW = +process.argv[3] || 8;
 
 // One cup, up to the third go at Sunday.
 const cup = async (who, seed) => {

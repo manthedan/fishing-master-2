@@ -1,7 +1,7 @@
 /* The page fetches only the Japanese letters it paints. This checks that none is
    missing. After changing any Japanese words, run: node tests/letters.js --write */
 'use strict';
-const fs = require('fs'), path = require('path'), { open } = require('./stand-in'), dir = path.join(__dirname, '..'), page = path.join(dir, 'index.html');
+const fs = require('fs'), path = require('path'), { open } = require('./stand-in'), dir = path.join(__dirname, '../web'), page = path.join(dir, 'index.html');
 let html = fs.readFileSync(page, 'utf8'), bad = 0; const { LETTERS } = open(dir).FM, written = [...html.matchAll(/lang="ja"[^>]*>(.*?)<\/p>/g)].map(m => m[1].replace(/<[^>]*>/g, '')).join('');
 for (const [name, family] of [['poster', 'Dela+Gothic+One'], ['film', 'Noto+Serif+JP:wght@900'], ['brush', 'Yuji+Boku']]) {
   const want = [...new Set(LETTERS[name] + (name === 'poster' ? written : ''))].sort().join(''), all = new RegExp(`(family=${family.replace(/[+]/g, '\\+')}&display=swap&text=)([^']*)`), [, , now] = all.exec(html), missing = [...want].filter(c => !decodeURIComponent(now).includes(c));

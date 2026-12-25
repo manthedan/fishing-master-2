@@ -3,7 +3,7 @@
    He has to come back to where he was, with nothing lost and nothing counted twice.
    Run: node tests/plug.js [how many] [first seed] */
 'use strict';
-const path = require('path'), dir = path.join(__dirname, '..'), { open, rng } = require('./stand-in'), { PEOPLE, robot } = require('./players'), SAVE = 'fishing-master-2', AWAY = ['cover', 'boot', 'film', 'title'], copy = o => JSON.parse(JSON.stringify(o));
+const path = require('path'), dir = path.join(__dirname, '../web'), { open, rng } = require('./stand-in'), { PEOPLE, robot } = require('./players'), SAVE = 'fishing-master-2', AWAY = ['cover', 'boot', 'film', 'title'], copy = o => JSON.parse(JSON.stringify(o));
 const HOW = ['ejected', 'hidden, then reloaded', 'reloaded', 'a new version', 'hidden, then on', 'the graphics out']; // the first three go by way of the title, the last two stay where they are
 let bad = 0, pulled = 0; const seen = {}, fault = (...a) => { bad++; console.log('  FAIL', ...a); };
 

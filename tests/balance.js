@@ -2,7 +2,7 @@
    the game stops rewarding skill, or if one of the odd catches comes in too fast. Run: node tests/balance.js [fights per cell] */
 'use strict';
 const path = require('path'), { open, rng } = require('./stand-in'), { PEOPLE, fighter, bell } = require('./players');
-const { FM } = open(path.join(__dirname, '..')), N = +process.argv[2] || 60, H = 1 / 60;
+const { FM } = open(path.join(__dirname, '../web')), N = +process.argv[2] || 60, H = 1 / 60;
 const still = reel => () => ({ x: 0, y: 0, reel, kiai: false });
 const crowd = { ...PEOPLE, masher: { beat: .4 }, idle: { beat: 9 } }, landed = {}, took = {};
 

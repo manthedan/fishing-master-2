@@ -2,7 +2,7 @@
    fingers, get its picture back, turn the case over, save a print, and fit the
    window. Run: node tests/browser.mjs */
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'; import { tmpdir } from 'node:os'; import path from 'node:path'; import { chrome } from './chrome.mjs';
-const page = path.join(import.meta.dirname, '..', 'index.html'), b = await chrome(), saves = mkdtempSync(path.join(tmpdir(), 'fm-saved-'));
+const page = path.join(import.meta.dirname, '../web/index.html'), b = await chrome(), saves = mkdtempSync(path.join(tmpdir(), 'fm-saved-'));
 if (!b) { console.log('SKIPPED: no Chromium found. Name one in CHROME.'); process.exit(0); }
 let bad = 0; const check = (what, ok, saw = '') => { if (!ok) { bad++; console.log('  FAIL', what, saw); } };
 const middle = sel => b.run(`const r = document.querySelector('${sel}').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2];`), mode = () => b.run('return FM.game.mode');

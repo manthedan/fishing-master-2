@@ -1,7 +1,7 @@
 /* Presses, lifts, unplugs and interrupts the game in awkward ways, and checks what
    it does about it. Run: node tests/controls.js */
 'use strict';
-const path = require('path'), { open } = require('./stand-in'), dir = path.join(__dirname, '..');
+const path = require('path'), { open } = require('./stand-in'), dir = path.join(__dirname, '../web');
 let bad = 0;
 const check = (what, ok, saw = '') => { if (!ok) { bad++; console.log('  FAIL', what, saw); } };
 const game = async (o, saved = {}) => { const g = open(dir, o); await g.FM.boot(JSON.parse(JSON.stringify(saved))); g.step(3); return g; };
