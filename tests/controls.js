@@ -85,7 +85,7 @@ const tests = {
     const g = await game(), { FM } = g, { M, V } = FM, w = FM.game.world, { R, master: A } = w, { draw } = R, left = [-.16, .27, .2], right = [.16, .31, .22];
     for (const s of [1, 1.12, 2.5]) {
       const sizes = []; R.draw = (mesh, o) => { if (mesh === A.arm || mesh === A.fore) sizes.push(V.len(M.dir(o.m, [1, 0, 0]))); return draw.call(R, mesh, o); };
-      const him = FM.drawFree(R, A, M.scale(s), { left, right }); R.draw = draw; check(`his arms are not as large as he is, at ${s}`, sizes.length === 4 && sizes.every(q => Math.abs(q - s) < .001), sizes.join());
+      const him = FM.drawFree(w, M.scale(s), { left, right }); R.draw = draw; check(`his arms are not as large as he is, at ${s}`, sizes.length === 4 && sizes.every(q => Math.abs(q - s) < .001), sizes.join());
       check(`his hands are not where he puts them, at ${s}`, [[him.left, left], [him.right, right]].every(([is, to]) => V.len(V.sub(is, V.mul(to, s))) < .01), JSON.stringify([him.left, him.right]));
     }
     for (const rod of [-1, -.5, 0, .5, 1]) for (const swing of [-1, 0, 1]) for (const crank of [0, 1.6, 3.1, 4.7]) { // in a fight: one hand on the rod, one on the reel, whatever he does with them
