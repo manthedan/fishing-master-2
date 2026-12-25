@@ -2,17 +2,18 @@
    All sizes are powers of two because the renderer repeats them. */
 (FM => {
   'use strict';
+  const { PI, sin, cos, abs, floor, round, hypot, sqrt, exp, imul, trunc } = Math;
   const { clamp, mix } = FM;
 
   // Seeded random numbers, so the clouds and freckles are the same every time.
   FM.rng = seed => () => {
     seed = seed + 0x6D2B79F5 | 0;
-    let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
-    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    let t = imul(seed ^ seed >>> 15, 1 | seed);
+    t = t + imul(t ^ t >>> 7, 61 | t) ^ t;
     return ((t ^ t >>> 14) >>> 0) / 4294967296;
   };
 
-  const bell = (x, w) => Math.exp(-(x * x) / (w * w));
+  const bell = (x, w) => exp(-(x * x) / (w * w));
   const near = (dx, dy, r) => dx * dx + dy * dy < r * r;
   // Kept in the computer's own memory. The graphics card is slow to start, and slow at a thousand little dots.
   const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d', { willReadFrequently: true }); return c; };
@@ -36,7 +37,8 @@
   const oval = (g, col, x, y, a, b, turn = 0) => { g.fillStyle = col; g.beginPath(); g.ellipse(x, y, a, b, turn, 0, 7); g.fill(); };
   const shape = (g, col, ...pts) => { g.fillStyle = col; path(g, pts); g.fill(); }, stroke = (g, col, wide, ...pts) => { stroked(g, col, wide); path(g, pts); g.stroke(); };
   const word = (g, str, x, y, font, col, max) => { g.font = font; g.fillStyle = col; g.fillText(str, x, y, max); };
-  const within = (g, x, y, turn, fn) => { g.save(); g.translate(x, y); g.rotate(turn); fn(); g.restore(); };
+  const tall = (g, str, x, y, px, col, gap = 1.05) => { for (const c of str) { if (c !== ' ') word(g, c, x, y, `900 ${px}px ${FM.BRUSH}`, col); y += px * (c === ' ' ? .5 : gap); } }; // one letter under another
+  const within = (g, x, y, turn, fn, size = 1) => { g.save(); g.translate(x, y); g.rotate(turn); g.scale(size, size); fn(); g.restore(); };
   // A new canvas, and what is on it. Words are written round their middle.
   const board = (w, h, fn) => { const c = canvas(w, h), g = c.getContext('2d'); g.textAlign = 'center'; g.textBaseline = 'middle'; fn(g); return c; };
   // Something soft and round, a colour that changes on its way down, and the waves that every cloth in Japan has somewhere.
@@ -45,11 +47,11 @@
   const waves = (n, rows, w, y, h, fn) => { for (let j = 0; j < rows; j++) for (let i = -1; i < n; i++) fn(i * w + j % 2 * (w >> 1), y + j * h); };
 
   // Smooth noise that tiles every `n` cells, a power of two. Called for every dot, so it makes nothing.
-  const part = u => { u += 1 - Math.trunc(u); return u - Math.floor(u); };
+  const part = u => { u += 1 - trunc(u); return u - floor(u); };
   function noise(n, seed) {
     const g = Float64Array.from({ length: n * n }, FM.rng(seed));
     return (u, v) => {
-      const x = part(u) * n, y = part(v) * n, i = Math.floor(x), j = Math.floor(y), p = x - i, q = y - j, fx = p * p * (3 - 2 * p);
+      const x = part(u) * n, y = part(v) * n, i = floor(x), j = floor(y), p = x - i, q = y - j, fx = p * p * (3 - 2 * p);
       const a = j * n, b = (j + 1) % n * n, k = (i + 1) % n;
       return mix(mix(g[a + i], g[a + k], fx), mix(g[b + i], g[b + k], fx), q * q * (3 - 2 * q));
     };
@@ -70,7 +72,7 @@
   function torsoTex() {
     const n = noise(16, 5);
     return paint(128, 128, (u, v) => {
-      const Y = (1 - v) * .62, f = (u - .5) / .25, a = Math.abs(f);
+      const Y = (1 - v) * .62, f = (u - .5) / .25, a = abs(f);
       let s = 1.0 + .07 * (n(u, v) - .5);
       if (a < 1.05) {
         const edge = .338 + .05 * (a - .5) ** 2 * 4;
@@ -89,11 +91,11 @@
         if (near((a - .56) * .16, Y - .372, .012)) return [.55, .3, .22];
         if (near(f * .16, Y - .115, .008)) return [.45, .24, .17];
       }
-      const b = Math.abs(u < .5 ? u : u - 1) / .25;
+      const b = abs(u < .5 ? u : u - 1) / .25;
       if (b < 1) {
         if (Y > .03 && Y < .53) s -= .34 * bell(b, .05);
         s += .1 * bell(b - .22, .1) * bell(Y - .17, .14);
-        s -= .26 * bell(Math.hypot((b - .62) * .8, (Y - .41) * 3.4) - .3, .05) * (Y < .46 ? 1 : .2);
+        s -= .26 * bell(hypot((b - .62) * .8, (Y - .41) * 3.4) - .3, .05) * (Y < .46 ? 1 : .2);
         s -= .16 * bell(Y - .27 - b * .1, .012);
       }
       return tone(s, bell(Y - .5, .06));
@@ -105,7 +107,7 @@
   function faceTex(look) {
     const n = noise(32, 9);
     const c = paint(256, 128, (u, v) => {
-      const y = (1 - v) * .235, a = Math.abs(u - .5);
+      const y = (1 - v) * .235, a = abs(u - .5);
       let s = .98 + .07 * (n(u, v) - .5);
       s -= .3 * bell(a - .062, .035) * bell(y - .13, .012);            // eye sockets
       s -= .2 * bell(a - .115, .03) * bell(y - .07, .022);             // under the cheekbones
@@ -146,7 +148,7 @@
     const a = noise(8, 11), b = noise(16, 12), c = noise(32, 13);
     return paint(128, 128, (u, v) => {
       const h = a(u, v) * .5 + b(u + .3, v * 1) * .3 + c(u, v + .2) * .2;
-      const ridge = 1 - Math.abs(h - .5) * 9;
+      const ridge = 1 - abs(h - .5) * 9;
       const s = .62 + .5 * h, foam = clamp((ridge - .72) * 3) * clamp((c(v, u) - .5) * 4);
       const glint = clamp(ridge) * .16;
       return [.13 * s + glint * .6 + foam * .5, .33 * s + glint * .9 + foam * .55, .74 * s + glint + foam * .4];
@@ -157,16 +159,16 @@
   const cloudTex = () => board(256, 64, g => {
     const r = FM.rng(21);
     for (let k = 0; k < 2; k++) for (let i = 0; i < 46; i++) {
-      const t = r(), hump = Math.sin(t * Math.PI), y = 47 - r() * 30 * hump, q = 5 + r() * 11 * (.4 + hump * .6), shade = Math.round(255 - 38 * clamp((y - 24) / 26));
+      const t = r(), hump = sin(t * PI), y = 47 - r() * 30 * hump, q = 5 + r() * 11 * (.4 + hump * .6), shade = round(255 - 38 * clamp((y - 24) / 26));
       puff(g, k * 128 + 22 + t * 84, y, q, q * .2, `rgba(${shade},${shade + (255 - shade) / 2 | 0},255,.62)`, `rgba(${shade},${shade},255,0)`);
     }
   });
 
   // Four cells: foam puff, flying drops, ring on the water, flower petal.
   const sprayTex = () => board(128, 128, g => {
-    const r = FM.rng(33), some = (n, fn) => { for (let i = 0; i < n; i++) { const a = r() * 6.28; fn(Math.cos(a), Math.sin(a)); } };
+    const r = FM.rng(33), some = (n, fn) => { for (let i = 0; i < n; i++) { const a = r() * 6.28; fn(cos(a), sin(a)); } };
     some(40, (x, y) => { const d = r() * 20; puff(g, 32 + x * d, 32 + y * d, 4 + r() * 8, 0, 'rgba(255,255,255,.55)', 'rgba(225,240,255,0)'); });
-    some(70, (x, y) => { const d = Math.sqrt(r()) * 28, q = 1 + r() * 2.6; g.globalAlpha = .55 + r() * .45; block(g, '#fff', 96 + x * d | 0, 32 + y * d | 0, q, q); });
+    some(70, (x, y) => { const d = sqrt(r()) * 28, q = 1 + r() * 2.6; g.globalAlpha = .55 + r() * .45; block(g, '#fff', 96 + x * d | 0, 32 + y * d | 0, q, q); });
     g.globalAlpha = 1;
     some(150, (x, y) => { const d = 22 + r() * 7; block(g, `rgba(255,255,255,${.25 + r() * .5})`, 32 + x * d, 96 + y * d, 3, 3); });
     for (let i = 0; i < 5; i++) within(g, 96, 96, i * 1.2566, () => { oval(g, '#fff7ef', 0, -14, 8, 13); oval(g, '#ffd34d', 0, -5, 4, 7); });
@@ -194,7 +196,7 @@
   // A tairyō-bata, the flag a Japanese boat flies home under after a big catch.
   const flagTex = () => board(256, 128, g => {
     block(g, shade(g, 128, '#e2482a', .55, '#f2a53a', '#f6d66b'), 0, 0, 256, 128);
-    waves(9, 4, 32, 110, 11, (x, y) => ['#123a8c', '#fff', '#1f62c4', '#fff', '#3f97dd'].forEach((q, k) => disc(g, q, x, y, 18 - k * 3.4, Math.PI, 0)));
+    waves(9, 4, 32, 110, 11, (x, y) => ['#123a8c', '#fff', '#1f62c4', '#fff', '#3f97dd'].forEach((q, k) => disc(g, q, x, y, 18 - k * 3.4, PI, 0)));
     g.font = '66px ' + JP; g.lineJoin = 'round';
     for (const [w, col] of [[12, '#fff'], [6, DEEP]]) { g.lineWidth = w; g.strokeStyle = col; g.strokeText('大漁', 128, 48); }
     word(g, '大漁', 128, 48, g.font, '#fff'); frame(g, DEEP, 5, 2, 2, 252, 124);
@@ -203,7 +205,7 @@
   // The referee's shirt: a turtle shell in black and white stripes.
   function honuTex() {
     const n = noise(8, 61);
-    return paint(64, 64, (u, v) => { const s = (Math.floor(u * 10) % 2 ? .94 : .1) * (.92 + .16 * n(u, v)); return [s, s, s]; });
+    return paint(64, 64, (u, v) => { const s = (floor(u * 10) % 2 ? .94 : .1) * (.92 + .16 * n(u, v)); return [s, s, s]; });
   }
 
   // ---------- Cloth, paper and one machine ----------
@@ -240,7 +242,7 @@
     block(g, '#1c2f6e', 0, 0, 128, 32); ['モ', 'ミ', '商', '店'].forEach((q, i) => word(g, q, 16 + i * 32, 17, '21px ' + JP, '#fff')); for (const x of [31, 63, 95]) g.clearRect(x, 9, 2, 23);
   });
   const iceTex = () => board(64, 128, g => {
-    block(g, '#fff', 0, 0, 64, 128); waves(5, 4, 18, 104, 9, (x, y) => ['#1f62c4', '#fff', '#3f97dd'].forEach((q, k) => disc(g, q, x, y, 11 - k * 3.6, Math.PI, 0)));
+    block(g, '#fff', 0, 0, 64, 128); waves(5, 4, 18, 104, 9, (x, y) => ['#1f62c4', '#fff', '#3f97dd'].forEach((q, k) => disc(g, q, x, y, 11 - k * 3.6, PI, 0)));
     word(g, '氷', 32, 47, '54px ' + JP, RED); frame(g, RED, 3, 2, 2, 60, 124);
   });
   const lampTex = () => board(128, 64, g => {
@@ -251,37 +253,37 @@
 
   const FISH = {
     marlin(u, v, n) {
-      const d = Math.abs(u - .5) * 2, bar = clamp(Math.sin(v * 58) * 2.5) * bell(d - .52, .2) * (v > .16 && v < .86 ? 1 : 0);
+      const d = abs(u - .5) * 2, bar = clamp(sin(v * 58) * 2.5) * bell(d - .52, .2) * (v > .16 && v < .86 ? 1 : 0);
       const back = [.05, .12, .42], glow = [.16, .52, .95], belly = [.88, .93, .97];
       let c = d > .62 ? back.map((x, i) => mix(glow[i], x, clamp((d - .62) * 6))) : belly.map((x, i) => mix(x, glow[i], clamp((d - .36) * 4)));
       c = c.map((x, i) => mix(x, [.35, .72, 1][i], bar * .6));
       if (near((d - .56) * .5, v - .115, .02)) return [.02, .02, .05];
       if (near((d - .56) * .5, v - .115, .032)) return [.95, .9, .55];
-      if (v > .09 && Math.abs(v - .2 - .03 * Math.sin(d * 3)) < .006 && d < .75) c = c.map(x => x * .55);
+      if (v > .09 && abs(v - .2 - .03 * sin(d * 3)) < .006 && d < .75) c = c.map(x => x * .55);
       return c.map(x => x * (.93 + .14 * n(u, v)));
     },
     mahi(u, v, n) {
-      const d = Math.abs(u - .5) * 2, k = clamp((d - .35) * 2.2);
+      const d = abs(u - .5) * 2, k = clamp((d - .35) * 2.2);
       let c = [mix(.98, .1, k), mix(.86, .66, k), mix(.2, .45, k)];
       if (n(u * 3, v * 3) > .68 && d > .25) c = [.12, .45, .85];
       if (near((d - .5) * .5, v - .08, .026)) return [.03, .03, .03];
       return c;
     },
     ahi(u, v, n) {
-      const d = Math.abs(u - .5) * 2;
-      let c = d > .62 ? [.07, .11, .3] : d > .52 ? [.95, .78, .16] : [.8, .84, .88].map(x => x * (Math.sin(v * 90) > .5 && v > .3 ? .88 : 1));
+      const d = abs(u - .5) * 2;
+      let c = d > .62 ? [.07, .11, .3] : d > .52 ? [.95, .78, .16] : [.8, .84, .88].map(x => x * (sin(v * 90) > .5 && v > .3 ? .88 : 1));
       if (near((d - .55) * .5, v - .1, .03)) return [.02, .02, .03];
       return c.map(x => x * (.94 + .12 * n(u, v)));
     },
     ono(u, v, n) {
-      const d = Math.abs(u - .5) * 2, bar = Math.sin(v * 95 + d * 2) > .1 && d > .3;
+      const d = abs(u - .5) * 2, bar = sin(v * 95 + d * 2) > .1 && d > .3;
       let c = d > .66 ? [.1, .22, .42] : [.68, .8, .88];
       if (bar) c = [.12, .34, .62];
       if (near((d - .55) * .5, v - .13, .02)) return [.02, .02, .03];
       return c.map(x => x * (.94 + .12 * n(u, v)));
     },
     ulua(u, v, n) {
-      const d = Math.abs(u - .5) * 2;
+      const d = abs(u - .5) * 2;
       let c = d > .6 ? [.24, .27, .33].map(x => x * mix(1.25, .7, (d - .6) * 2.5)) : [.74, .78, .82].map(x => x * mix(1.12, .8, d));
       if (n(u * 5, v * 5) > .74 && d > .3) c = [.1, .11, .14];
       if (near((d - .62) * .5, v - .105, .034)) return [.02, .02, .03];
@@ -290,13 +292,13 @@
       return c.map(x => x * (.92 + .16 * n(u, v)));
     },
     mola(u, v, n) { // awake, in his way
-      const d = Math.abs(u - .5) * 2, k = n(u * 2, v * 2), c = mix(.44, .78, clamp((k - .3) * 2)), eye = Math.hypot((d - .56) * .9, v - .15);
+      const d = abs(u - .5) * 2, k = n(u * 2, v * 2), c = mix(.44, .78, clamp((k - .3) * 2)), eye = hypot((d - .56) * .9, v - .15);
       if (eye < .026) return [.03, .03, .05]; if (eye < .044) return [.96, .96, .94]; if (eye < .056) return [.2, .22, .26];
       if (v < .022) return [.85, .62, .6];
       return [c * .9, c * .96, c * 1.04].map(x => x * (v > .82 ? .8 : 1) * mix(1.1, .78, d));
     },
     dolphin(u, v) {
-      const d = Math.abs(u - .5) * 2;
+      const d = abs(u - .5) * 2;
       if (near((d - .55) * .5, v - .14, .018)) return [.02, .02, .03];
       return d > .66 ? [.25, .29, .36] : d > .36 ? [.5, .56, .63] : [.9, .9, .92];
     },
@@ -304,7 +306,7 @@
 
   // Seen from far away too, and so kept in smaller sizes as well.
   const far = c => Object.assign(c, { far: true });
-  Object.assign(FM, { paint, noise, canvas, far, board, block, frame, disc, ring, oval, shape, stroke, word, within, waves, hibiscus });
+  Object.assign(FM, { paint, noise, canvas, far, board, path, block, frame, disc, ring, oval, shape, stroke, word, tall, within, waves, hibiscus });
   const scales = k => { const n = noise(16, 70 + k.length); return paint(64, 128, (u, v) => FISH[k](u, v, n)); };
   // What is on the cover is painted here and now, while the other files are still on their way.
   const cover = { skin: skinTex(), torso: torsoTex(), face: faceTex(), sea: far(seaTex()), cloud: cloudTex(), spray: sprayTex(), foam: foamTex(), deck: deckTex(), marlin: scales('marlin') };

@@ -7,6 +7,7 @@
    the angler sits facing +z, over the stern. Units are metres. */
 (FM => {
   'use strict';
+  const { PI, sin, cos, abs, min, max, hypot, exp, sign, tan } = Math;
 
   const V = FM.V = {
     add: (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]],
@@ -15,13 +16,13 @@
     mad: (a, b, s) => [a[0] + b[0] * s, a[1] + b[1] * s, a[2] + b[2] * s],
     dot: (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2],
     cross: (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]],
-    len: a => Math.hypot(a[0], a[1], a[2]),
-    norm(a) { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; },
+    len: a => hypot(a[0], a[1], a[2]),
+    norm(a) { const l = hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; },
     lerp: (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t],
   };
   FM.clamp = (x, a = 0, b = 1) => x < a ? a : x > b ? b : x;
   FM.mix = (a, b, t) => a + (b - a) * t;
-  FM.ease = (from, to, rate, dt) => from + (to - from) * (1 - Math.exp(-rate * dt));
+  FM.ease = (from, to, rate, dt) => from + (to - from) * (1 - exp(-rate * dt));
 
   // Work that can wait: a few milliseconds of it at a time, whenever the browser has a moment to spare.
   const jobs = [], spare = () => globalThis.requestIdleCallback ? requestIdleCallback(work) : setTimeout(work, 20);
@@ -49,12 +50,12 @@
     scale: (x, y = x, z = x) => [x, 0, 0, 0, 0, y, 0, 0, 0, 0, z, 0, 0, 0, 0, 1],
     // A place to stand: where, which way it faces, how far it leans over, and how large it is.
     put(x, y, z, face = 0, lean = 0, w = 1, h = w, d = w) {
-      const c = Math.cos(face), s = Math.sin(face), a = Math.cos(lean), b = Math.sin(lean);
+      const c = cos(face), s = sin(face), a = cos(lean), b = sin(lean);
       return [c * w, 0, -s * w, 0, s * b * h, a * h, c * b * h, 0, s * a * d, -b * d, c * a * d, 0, x, y, z, 1];
     },
-    rx(a) { const c = Math.cos(a), s = Math.sin(a); return [1, 0, 0, 0, 0, c, s, 0, 0, -s, c, 0, 0, 0, 0, 1]; },
-    ry(a) { const c = Math.cos(a), s = Math.sin(a); return [c, 0, -s, 0, 0, 1, 0, 0, s, 0, c, 0, 0, 0, 0, 1]; },
-    rz(a) { const c = Math.cos(a), s = Math.sin(a); return [c, s, 0, 0, -s, c, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]; },
+    rx(a) { const c = cos(a), s = sin(a); return [1, 0, 0, 0, 0, c, s, 0, 0, -s, c, 0, 0, 0, 0, 1]; },
+    ry(a) { const c = cos(a), s = sin(a); return [c, 0, -s, 0, 0, 1, 0, 0, s, 0, c, 0, 0, 0, 0, 1]; },
+    rz(a) { const c = cos(a), s = sin(a); return [c, s, 0, 0, -s, c, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]; },
     at: (m, p) => [
       m[0] * p[0] + m[4] * p[1] + m[8] * p[2] + m[12],
       m[1] * p[0] + m[5] * p[1] + m[9] * p[2] + m[13],
@@ -70,7 +71,7 @@
       return M.basis(x, y, V.cross(x, y), a);
     },
     persp(fovy, aspect, n, f) {
-      const t = 1 / Math.tan(fovy / 2);
+      const t = 1 / tan(fovy / 2);
       return [t / aspect, 0, 0, 0, 0, t, 0, 0, 0, 0, (f + n) / (n - f), -1, 0, 0, 2 * f * n / (n - f), 0];
     },
     look(eye, to, up = [0, 1, 0]) {
@@ -82,9 +83,9 @@
 
   // Height of the sea. The vertex shader has the same sum: change both together.
   FM.seaH = (x, z, t) =>
-    .34 * Math.sin(x * .16 + t * .9) +
-    .24 * Math.sin(z * .21 - t * 1.1 + x * .05) +
-    .11 * Math.sin((x + z) * .47 + t * 1.7);
+    .34 * sin(x * .16 + t * .9) +
+    .24 * sin(z * .21 - t * 1.1 + x * .05) +
+    .11 * sin((x + z) * .47 + t * 1.7);
 
   const VERT = `
 precision highp float;
@@ -326,9 +327,9 @@ void main(){
       for (let j = 0; j < R; j++) {
         id.push([]);
         for (let i = 0; i < C; i++) {
-          const l = wrap ? P[j][i === 0 ? C - 2 : i - 1] : P[j][Math.max(i - 1, 0)];
-          const r = wrap ? P[j][i === C - 1 ? 1 : i + 1] : P[j][Math.min(i + 1, C - 1)];
-          const d = P[Math.max(j - 1, 0)][i], u = P[Math.min(j + 1, R - 1)][i];
+          const l = wrap ? P[j][i === 0 ? C - 2 : i - 1] : P[j][max(i - 1, 0)];
+          const r = wrap ? P[j][i === C - 1 ? 1 : i + 1] : P[j][min(i + 1, C - 1)];
+          const d = P[max(j - 1, 0)][i], u = P[min(j + 1, R - 1)][i];
           const away = V.sub(P[j][i], ref(j, i));
           let n = V.cross(V.sub(r, l), V.sub(u, d));
           n = V.len(n) < 1e-9 ? V.norm(V.sub(P[j][i], ref(j === 0 ? 1 : j - 1, i))) : V.norm(n);
@@ -349,8 +350,8 @@ void main(){
        square, v(y): how far up the texture, bump(u, j): what sticks out. */
     loft(rings, n, { uv = [0, 0, 1, 1], at = () => [0, 0], square = () => 1, v = (y, j) => 1 - j / (rings.length - 1), bump = () => [0, 0], ...o } = {}) {
       return this.grid(rings.map(([y, w, front = w, back = front], j) => Array.from({ length: n + 1 }, (_, i) => {
-        const a = Math.PI + 2 * Math.PI * i / n, s = Math.sin(a), c = Math.cos(a), e = square(y), [x, z] = at(y), [up, out] = bump(i / n, j);
-        return [x + Math.sign(s) * Math.abs(s) ** e * w, y + up, z + Math.sign(c) * Math.abs(c) ** e * (c > 0 ? front : back) + out];
+        const a = PI + 2 * PI * i / n, s = sin(a), c = cos(a), e = square(y), [x, z] = at(y), [up, out] = bump(i / n, j);
+        return [x + sign(s) * abs(s) ** e * w, y + up, z + sign(c) * abs(c) ** e * (c > 0 ? front : back) + out];
       })), { ref: j => { const [y] = rings[j], [x, z] = at(y); return [x, y, z]; }, wrap: true, uv: (j, i) => [uv[0] + (uv[2] - uv[0]) * i / n, uv[1] + (uv[3] - uv[1]) * v(rings[j][0], j)], ...o });
     }
 

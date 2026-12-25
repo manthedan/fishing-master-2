@@ -3,6 +3,7 @@
    the fish) and Kick the count. Each has step(dt, input) and leaves notes in `events`. */
 (FM => {
   'use strict';
+  const { PI, sin, abs, min, max, floor, round, hypot, sign } = Math;
   const { clamp, mix, ease } = FM, S = (a, b, s) => { const q = clamp((s - a) / (b - a)); return q * q * (3 - 2 * q); };
   FM.smooth = (q, a = 0, b = 1) => S(a, b, q);
 
@@ -20,7 +21,7 @@
      right are how high the banks stand on either side. */
   const WAY = FM.WAY = {
     len: 880, end: 968,
-    x: s => (7 * Math.sin(s / 52) + 3 * Math.sin(s / 21)) * (1 - S(700, 800, s)),
+    x: s => (7 * sin(s / 52) + 3 * sin(s / 21)) * (1 - S(700, 800, s)),
     y: s => -4.6 - 6 * S(20, 300, s) - 46 * S(318, 446, s) - 20 * S(470, 800, s),
     gap: s => 3.7 + 7 * S(318, 390, s) + 13 * S(400, 440, s) - 18.6 * S(490, 536, s) - .5 * S(690, 710, s),
     left: s => 4.6 + 24 * S(322, 372, s) - 23 * S(496, 536, s) - 3.2 * S(690, 712, s),
@@ -43,7 +44,7 @@
       // Rows of bubbles, seven to a row, each row drifting from one place to another.
       const from = [0, 0]; for (let s = 34, row = 0; s < 850; s += 41, row++) {
         const to = [(rand() - .5) * 8.4, mix(-1.5, 2.6, rand())], swing = (rand() - .5) * 2.6;
-        for (let k = 0; k < 7; k++) { const q = k / 6, at = s + k * 3.1, [wide, top] = FM.room(at), w = Math.min(4.4, wide - (wide < 4 ? 1.3 : .4)); this.bubbles.push({ s: at, x: clamp(mix(from[0], to[0], q) + Math.sin(q * Math.PI) * swing, -w, w), y: clamp(mix(from[1], to[1], q), -1.7, top - .3), row, k }); }
+        for (let k = 0; k < 7; k++) { const q = k / 6, at = s + k * 3.1, [wide, top] = FM.room(at), w = min(4.4, wide - (wide < 4 ? 1.3 : .4)); this.bubbles.push({ s: at, x: clamp(mix(from[0], to[0], q) + sin(q * PI) * swing, -w, w), y: clamp(mix(from[1], to[1], q), -1.7, top - .3), row, k }); }
         from[0] = to[0]; from[1] = to[1];
       }
       // Jellyfish drift in the gaps, more of them the deeper it gets. There is always a way round.
@@ -52,12 +53,12 @@
         this.jellies.push({ s: tight ? s + 2.6 - (s - 548) % 5.2 : s, x: clamp(b.x + away * mix(2.4, 4, rand()), tight ? -2.6 : -4.6, tight ? 2.6 : 4.6), y: clamp(b.y + (rand() - .5) * 2.4, -1.4, tight ? 1.4 : 2.4), f: rand() * 6 });
       }
     }
-    near(s) { return this.bubbles.reduce((a, b) => Math.abs(b.s - s) < Math.abs(a.s - s) ? b : a); }
-    float(j) { return j.y + Math.sin(this.t * 1.1 + j.f) * .45; }
+    near(s) { return this.bubbles.reduce((a, b) => abs(b.s - s) < abs(a.s - s) ? b : a); }
+    float(j) { return j.y + sin(this.t * 1.1 + j.f) * .45; }
 
     step(dt, input) {
       if (this.done || !(dt > 0)) return;
-      this.t += dt; this.stun = Math.max(0, this.stun - dt);
+      this.t += dt; this.stun = max(0, this.stun - dt);
       const free = this.stun ? 0 : 1, fast = input.reel && free;
       this.speed = ease(this.speed, this.stun ? 5 : fast ? 16 : 10.5, 2.4, dt);
       this.vx = ease(this.vx, input.x * 7 * free, 5.5, dt); this.vy = ease(this.vy, -input.y * 5.4 * free, 5.5, dt);
@@ -67,13 +68,13 @@
 
       this.air -= (AIR.drain + (fast ? AIR.hurry : 0)) * dt;
       for (const b of this.bubbles) if (past(b.s)) {
-        const got = Math.hypot(b.x - this.x, b.y - this.y) < 1.35; if (!got) { this.run = 0; continue; }
-        b.got = true; this.run++; this.bottles++; this.pearls++; this.air = Math.min(100, this.air + AIR.bubble); this.note('pop', { b, n: this.run });
+        const got = hypot(b.x - this.x, b.y - this.y) < 1.35; if (!got) { this.run = 0; continue; }
+        b.got = true; this.run++; this.bottles++; this.pearls++; this.air = min(100, this.air + AIR.bubble); this.note('pop', { b, n: this.run });
         if (b.k === 6 && this.run >= 7) { this.pearls += 5; this.note('row'); }
       }
-      for (const j of this.jellies) if (past(j.s) && Math.hypot(j.x - this.x, this.float(j) - this.y) < 1.15) { j.hit = true; this.stun = .8; this.run = 0; this.air -= AIR.jelly; this.note('zap', { j }); }
+      for (const j of this.jellies) if (past(j.s) && hypot(j.x - this.x, this.float(j) - this.y) < 1.15) { j.hit = true; this.stun = .8; this.run = 0; this.air -= AIR.jelly; this.note('zap', { j }); }
       while (past(FM.GATES[this.gate])) {
-        const a = Math.abs(this.x), n = ++this.gate; if (a < 2.25) { this.gates++; this.pearls++; this.note('gate', { n }); } else if (a < 3.05) { this.stun = .45; this.speed = 4; this.vx = -Math.sign(this.x) * 5; this.note('bonk'); }
+        const a = abs(this.x), n = ++this.gate; if (a < 2.25) { this.gates++; this.pearls++; this.note('gate', { n }); } else if (a < 3.05) { this.stun = .45; this.speed = 4; this.vx = -sign(this.x) * 5; this.note('bonk'); }
         if (n === FM.GATES.length) { if (this.gates === n) this.pearls += 20; this.note('gates', { all: this.gates === n }); }
       }
       if (past(FM.TOLL) && this.pearls) { this.pearls--; this.note('toll'); }
@@ -96,8 +97,8 @@
       if (this.done || !(dt > 0)) return; this.t += dt; this.age += dt;
       if (this.state === 'his') { this.his = mix(this.from, this.aim, S(0, .6, this.age)); if (this.age > .7) { this.set('mine'); this.low = false; this.note('turn'); } }
       else if (this.state === 'mine') {
-        this.his = this.aim + (this.sway || 0) * Math.sin(this.t * 2.2) * (this.k ? 1 : 0);
-        if (input.reel) { this.low = true; this.mine = Math.max(0, this.mine - this.speed * dt); if (!this.mine) this.fault('floor'); } else if (this.low) this.offer();
+        this.his = this.aim + (this.sway || 0) * sin(this.t * 2.2) * (this.k ? 1 : 0);
+        if (input.reel) { this.low = true; this.mine = max(0, this.mine - this.speed * dt); if (!this.mine) this.fault('floor'); } else if (this.low) this.offer();
         if (this.state === 'mine' && this.age > this.wait) this.fault('slow');
       } else if (this.state === 'back') { this.mine = ease(this.mine, this.aim + .2, 6, dt); if (this.age > .8) { this.low = false; if (!input.reel) this.set('mine'); else if (this.age > 4) this.fault('slow'); } }
       else if (this.state === 'held' && this.age > .75) { if (this.k === this.dips.length) this.end('deep'); else { this.from = this.his; this.aim = this.dips[this.k]; this.set('his'); this.note('lower', { k: this.k }); } }
@@ -132,7 +133,7 @@
       b += l.rest || 0; const line = { n, jp: l.jp, en: l.en, sung: l.sung, from: b * beat, words: [] };
       l.notes.forEach((str, k) => {
         const parts = str.split(',').map(q => { const [say, note, len] = q.split(' '), it = { say, note, at: b * beat, len: parseFloat(len) * beat, long: len.endsWith('~') }; b += parseFloat(len); return it; }).filter(q => q.say !== '-'), last = parts[parts.length - 1];
-        const w = { n: words.length, line: n, k, at: parts[0].at, end: last.at + last.len - .14, long: last.long && last.at + beat * .7, morae: parts }; w.shakes = w.long ? Math.min(4, Math.floor((w.end - w.long) / .23)) : 0; words.push(w); line.words.push(w); morae.push(...parts);
+        const w = { n: words.length, line: n, k, at: parts[0].at, end: last.at + last.len - .14, long: last.long && last.at + beat * .7, morae: parts }; w.shakes = w.long ? min(4, floor((w.end - w.long) / .23)) : 0; words.push(w); line.words.push(w); morae.push(...parts);
       });
       line.to = b * beat; lines.push(line);
     });
@@ -154,8 +155,8 @@
       if (this.t >= FM.SONG.len) { this.done = true; this.note('over'); }
     }
     get score() { // the machine is generous, but it is still a machine
-      const { words } = FM.SONG, shakes = words.reduce((a, w) => a + w.shakes, 0), held = words.reduce((a, w, i) => a + Math.min(1, clamp(this.sung[i] / (w.end - w.at)) / .92) * (w.end - w.at), 0) / words.reduce((a, w) => a + w.end - w.at, 0);
-      return Math.round(clamp(held * 86 + this.shook / shakes * 14 - this.sour * 2, 3, 100));
+      const { words } = FM.SONG, shakes = words.reduce((a, w) => a + w.shakes, 0), held = words.reduce((a, w, i) => a + min(1, clamp(this.sung[i] / (w.end - w.at)) / .92) * (w.end - w.at), 0) / words.reduce((a, w) => a + w.end - w.at, 0);
+      return round(clamp(held * 86 + this.shook / shakes * 14 - this.sour * 2, 3, 100));
     }
   };
 
@@ -175,25 +176,25 @@
       const vigour = .45 + .55 * this.energy / 100;
       let load = .3, out = 0;
       if (name === 'rest') { load = run ? .72 : .18; out = run ? 9.5 * vigour : .8; this.energy += (run ? -4.4 : 4) * dt; if (run) this.sport += 5 * dt; }
-      if (name === 'wind') { load = .74 + (run ? .48 : 0) - .1 * Math.max(0, lean); out = -(run ? 2.4 : 7) + Math.max(0, lean) * 4.6; this.energy -= (run ? 9 : 1.4) * dt; if (lean > 0) this.sport += 7 * dt; }
+      if (name === 'wind') { load = .74 + (run ? .48 : 0) - .1 * max(0, lean); out = -(run ? 2.4 : 7) + max(0, lean) * 4.6; this.energy -= (run ? 9 : 1.4) * dt; if (lean > 0) this.sport += 7 * dt; }
       if (name === 'jump') { load = .5; this.jump(p, input); }
       if (name === 'spent') { load = .5; out = -13; }
-      this.load = ease(this.load, load, 5, dt); this.out = out; this.line = clamp(this.line + out * dt, 1, 160); this.far = Math.max(this.far, this.line); this.energy = clamp(this.energy - dt * .5, 0, 100);
-      if (this.load > 1) this.wear += dt * .42; else this.wear = Math.max(0, this.wear - dt * .06);
-      if (this.wear >= 1) { this.wear = 0; this.snaps++; this.sport = Math.max(0, this.sport - 15); this.note('snap'); this.set('rest', 3); return; }
+      this.load = ease(this.load, load, 5, dt); this.out = out; this.line = clamp(this.line + out * dt, 1, 160); this.far = max(this.far, this.line); this.energy = clamp(this.energy - dt * .5, 0, 100);
+      if (this.load > 1) this.wear += dt * .42; else this.wear = max(0, this.wear - dt * .06);
+      if (this.wear >= 1) { this.wear = 0; this.snaps++; this.sport = max(0, this.sport - 15); this.note('snap'); this.set('rest', 3); return; }
       if (this.t > 66 && name !== 'jump' && name !== 'spent') { this.energy = 0; this.note('dinner'); this.set('spent', 99); return; }
       if (this.line <= 7 && name !== 'jump') { if (this.jumps > 3 || name === 'spent') return this.end(); this.line = 12; this.note('close'); return this.next(); } // he has seen the boat, and jumps if it is time to
       if (p === this.phase && p.t <= 0) this.next();
     }
     jump(p, input) {
       const t = p.age - UP.WARN; if (!p.leapt && t >= 0) { p.leapt = true; this.note('leap'); }
-      if (p.pose || t < .15) return; const { up, down, left, right } = input.hit || {}, way = up ? 'up' : left ? 'left' : right ? 'right' : down ? 'down' : input.tap ? 'reel' : null, off = Math.abs(t - UP.APEX);
+      if (p.pose || t < .15) return; const { up, down, left, right } = input.hit || {}, way = up ? 'up' : left ? 'left' : right ? 'right' : down ? 'down' : input.tap ? 'reel' : null, off = abs(t - UP.APEX);
       if (!way && t < UP.APEX + .7) return;
       const deg = !way ? 0 : off < .2 ? 45 : off < .4 ? 30 : off < .75 ? 15 : 0, fresh = way && !this.poses.includes(way); p.pose = way || 'none'; p.deg = deg; if (deg) { this.bows.push(deg); if (fresh) this.poses.push(way); }
       this.sport += deg + (deg && fresh ? 10 : 0); this.energy = clamp(this.energy + (deg ? 6 : 0), 0, 100); this.note('pose', { way: p.pose, deg, fresh });
     }
     end() { this.over = 'alongside'; this.note('over'); }
-    get pearls() { return Math.round(Math.min(90, this.sport / 5)); }
+    get pearls() { return round(min(90, this.sport / 5)); }
   };
   FM.POSES = POSE;
 
@@ -204,10 +205,10 @@
   FM.Kick = class extends FM.Rules {
     constructor(fall = 0) { super({ fall, iv: [1, .84, .7][fall] || .7, lead: 1.5, next: -2, at: 0 }); }
     when(k) { return this.lead + this.iv * (k + 1); }
-    get count() { return Math.max(0, (this.t - this.when(0)) / this.iv + 1); }
+    get count() { return max(0, (this.t - this.when(0)) / this.iv + 1); }
     step(dt, input) {
       if (this.done || !(dt > 0)) return; const was = this.t; this.t += dt;
-      if (input.tap && was > this.when(-1)) { const c = Math.floor(clamp(this.count, 0, 2.99) * 10) / 10; this.at = c; this.done = 'kick'; this.note('kick', { at: c }); return; }
+      if (input.tap && was > this.when(-1)) { const c = floor(clamp(this.count, 0, 2.99) * 10) / 10; this.at = c; this.done = 'kick'; this.note('kick', { at: c }); return; }
       while (this.next < 3 && this.t >= this.when(this.next)) this.note(this.next < 0 ? 'knock' : 'slap', { n: ++this.next });
       if (this.next === 3) { this.done = 'three'; this.note('three'); }
     }

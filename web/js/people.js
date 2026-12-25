@@ -3,6 +3,7 @@
    exercise or dance at once. Local space: feet at 0, facing +z. */
 (FM => {
   'use strict';
+  const { PI, sin, cos, min, max } = Math;
   const { V, M, mix, board, block, oval } = FM;
 
   // ---------- Faces and cloth ----------
@@ -15,10 +16,10 @@
     if (hair) { block(g, hair, 0, 0, 64, 13); g.fillRect(0, 0, 17, 46); g.fillRect(47, 0, 17, 46); }
     g.fillStyle = ink; g.strokeStyle = ink; g.lineWidth = 1.6;
     if (eyes === 'dot') { g.fillRect(26, 28, 3, 4); g.fillRect(35, 28, 3, 4); }
-    if (eyes === 'happy') for (const x of [27, 37]) { g.beginPath(); g.arc(x, 31, 2.6, Math.PI, 0); g.stroke(); }
+    if (eyes === 'happy') for (const x of [27, 37]) { g.beginPath(); g.arc(x, 31, 2.6, PI, 0); g.stroke(); }
     if (eyes === 'shades') { g.fillRect(20, 26, 24, 2); g.fillRect(23, 26, 8, 7); g.fillRect(33, 26, 8, 7); block(g, '#7fb6ff', 24, 27, 2, 2); g.fillRect(34, 27, 2, 2); }
     if (eyes === 'glasses') { g.fillStyle = '#fff'; for (const x of [27, 37]) { g.beginPath(); g.arc(x, 30, 4.4, 0, 7); g.fill(); g.stroke(); } block(g, ink, 26, 29, 2, 3); g.fillRect(36, 29, 2, 3); }
-    g.strokeStyle = '#8e2f22'; g.lineWidth = 2; g.beginPath(); if (mouth) g.arc(32, 41, 4.5, .35, Math.PI - .35); else { g.moveTo(29, 45); g.lineTo(35, 45); } g.stroke();
+    g.strokeStyle = '#8e2f22'; g.lineWidth = 2; g.beginPath(); if (mouth) g.arc(32, 41, 4.5, .35, PI - .35); else { g.moveTo(29, 45); g.lineTo(35, 45); } g.stroke();
   });
   const print = (ground, petal, leaf) => board(64, 64, g => { // hibiscus cotton
     block(g, ground, 0, 0, 64, 64);
@@ -26,7 +27,7 @@
   });
   const yukata = () => board(64, 64, g => { // white waves on indigo, tinted per dancer
     block(g, '#6d7fd0', 0, 0, 64, 64); g.strokeStyle = '#fff'; g.lineWidth = 2;
-    for (let j = 0; j < 5; j++) for (let i = -1; i < 5; i++) for (const r of [9, 5]) { g.beginPath(); g.arc(i * 21 + j % 2 * 10, j * 16 + 9, r, Math.PI, 0); g.stroke(); }
+    for (let j = 0; j < 5; j++) for (let i = -1; i < 5; i++) for (const r of [9, 5]) { g.beginPath(); g.arc(i * 21 + j % 2 * 10, j * 16 + 9, r, PI, 0); g.stroke(); }
   });
 
   // ---------- Bodies ----------
@@ -43,7 +44,7 @@
     }
     top.loft([[.86, .168 * k, .125 * k * k, .115], [1.02, .172 * k, .135 * k * k, .112], [1.2, .186, .125 * k, .112], [1.33, .186, .105], [1.41, .085, .075]], 12, { uv: [0, 0, 2, 2], col: o.vest ? (j, i) => j > 2 && (i < 3 || i > 9) ? skin : [1, 1, 1] : undefined });
     if (o.sash) plain.loft([[.98, .178, .145], [1.12, .186, .145]], 10, { col: o.sash });
-    head.loft([[-.045, .044, .044, .05], [.004, .045, .07, .05], [.02, .066, .086, .062], [.06, .080, .094, .082], [.10, .085, .097, .092], [.16, .085, .092, .098], [.20, .072, .074, .084], [.232, .044, .044, .05], [.24, .004]], 14, { v: y => 1 - Math.max(y, 0) / .24, bump: (u, j) => [0, u === .5 && j === 4 ? .016 : 0] });
+    head.loft([[-.045, .044, .044, .05], [.004, .045, .07, .05], [.02, .066, .086, .062], [.06, .080, .094, .082], [.10, .085, .097, .092], [.16, .085, .092, .098], [.20, .072, .074, .084], [.232, .044, .044, .05], [.24, .004]], 14, { v: y => 1 - max(y, 0) / .24, bump: (u, j) => [0, u === .5 && j === 4 ? .016 : 0] });
     o.cap?.(cap);
     const cuff = o.cuff || .2;
     arm.loft([[-.05, .02], [-.02, .056], [.08, .062], [cuff, o.robe ? .075 : .062], [cuff + .002, .043], [.36, .040], [.5, .032], [.555, .044], [.6, .036], [.62, .008]], 8, { col: j => j < 4 ? o.sleeve : skin });
@@ -53,7 +54,7 @@
   const tan = [.80, .56, .40], pale = [.93, .74, .60], black = [.09, .07, .08], white = [.96, .96, .94], straw = [.90, .76, .44];
   FM.makeFolk = () => FM.lazy({}, {
     auntie: () => person({ robe: true, fat: 1.28, skin: [.72, .47, .33], shoe: [.9, .6, .2], size: .94, sleeve: [.52, .18, .50], cloth: print('#7c2b78', '#ffd9ec', '#3c8a4a'), face: { skin: '#b8784f', hair: '#3a2f33', eyes: 'happy' },
-      cap: m => { m.loft([[.12, .094, .02, .106], [.19, .092, .06, .104], [.235, .06, .05, .07], [.262, .01]], 12, { col: [.24, .20, .22] }); m.loft([[0, .01], [.02, .05], [.07, .055], [.1, .01]], 8, { m: M.move(0, .225, -.05), col: [.30, .25, .27] }); for (let i = 0; i < 5; i++) m.box(.095 + Math.cos(i * 1.257) * .02, .16 + Math.sin(i * 1.257) * .02, .03, .012, .024, .024, [1, .85, .3]); } }),
+      cap: m => { m.loft([[.12, .094, .02, .106], [.19, .092, .06, .104], [.235, .06, .05, .07], [.262, .01]], 12, { col: [.24, .20, .22] }); m.loft([[0, .01], [.02, .05], [.07, .055], [.1, .01]], 8, { m: M.move(0, .225, -.05), col: [.30, .25, .27] }); for (let i = 0; i < 5; i++) m.box(.095 + cos(i * 1.257) * .02, .16 + sin(i * 1.257) * .02, .03, .012, .024, .024, [1, .85, .3]); } }),
     bob: () => person({ fat: 1.32, skin: [.95, .62, .52], shoe: [.42, .27, .16], socks: white, shorts: [.78, .70, .52], size: 1.07, sleeve: [.95, .75, .16], cloth: print('#f2c02c', '#e8502a', '#2f7fb8'), face: { skin: '#f1b69a', burn: '#e8553c', hair: '#c98a4a', eyes: 'shades' },
       cap: m => { m.loft([[.165, .17, .19, .15], [.17, .165, .185, .15], [.176, .098, .104, .108], [.24, .092, .095, .098], [.262, .01]], 12, { col: white }); m.box(0, -.30, .2, .13, .085, .06, [.16, .16, .18]).box(0, -.30, .24, .05, .05, .04, [.55, .6, .7]); } }),
     groom: () => person({ skin: tan, shoe: black, shorts: white, size: 1.02, sleeve: [.16, .42, .72], cloth: print('#2a6db8', '#fff', '#8ed0e8'), face: { skin: '#cf9268', hair: '#1b1512', eyes: 'happy' }, cap: m => m.loft([[.15, .092, .05, .106], [.2, .088, .084, .1], [.24, .055, .05, .06], [.256, .01]], 12, { col: black }) }),
@@ -98,7 +99,7 @@
     rim.box(0, 1.03, 6.95, 24, .1, .2, [.93, .75, .2]);
     for (const x of [-9, -4.2, 5.4]) rim.loft([[1, .13], [1.28, .11], [1.3, .19], [1.42, .19], [1.44, .02]], 8, { m: M.move(x, 0, 6.4), col: [.25, .27, .32] });
     for (let i = 0; i < 12; i++) for (let j = 0; j < 4; j++) { // the beach and the bank behind it
-      const x = -60 + i * 10, q = k => [[.95, -7.4], [1.1, -14], [2.2, -24], [5.5, -36], [9, -52]][k], [ya, za] = q(j), [yb, zb] = q(j + 1), a = j < 1 ? sand : [.36, .56, .30], b = j < 1 ? [.80, .78, .50] : [.24, .44, .27], h = (y, n) => y + (y > 2 ? Math.sin(n * 1.9) * y * .22 : 0);
+      const x = -60 + i * 10, q = k => [[.95, -7.4], [1.1, -14], [2.2, -24], [5.5, -36], [9, -52]][k], [ya, za] = q(j), [yb, zb] = q(j + 1), a = j < 1 ? sand : [.36, .56, .30], b = j < 1 ? [.80, .78, .50] : [.24, .44, .27], h = (y, n) => y + (y > 2 ? sin(n * 1.9) * y * .22 : 0);
       land.poly([[x, h(ya, i), za], [x + 10, h(ya, i + 1), za], [x + 10, h(yb, i + 1), zb], [x, h(yb, i), zb]], [0, 1, .2], [a, a, b, b]);
     }
 
@@ -123,11 +124,11 @@
     const bend = y => .055 * y * y * .55;
     palm.loft(Array.from({ length: 9 }, (_, i) => [i * .68, mix(.17, .085, i / 8) + (i % 2 ? .012 : 0)]), 7, { at: y => [bend(y), 0], col: (j, i) => [.56, .44, .32].map(x => x * (j % 2 ? .86 : 1.05)) });
     for (let i = 0; i < 10; i++) {
-      const a = i * .628 + .2, out = [Math.cos(a), 0, Math.sin(a)], wide = [-Math.sin(a), 0, Math.cos(a)], tip = [bend(5.44), 5.44, 0], up = .55 + (i % 3) * .22;
-      const spine = q => V.add(V.mad(tip, out, q * 2.5), [0, up * q * 1.6 - q * q * (2.1 + i % 2 * .5), 0]), leaf = (q, s) => V.add(V.mad(spine(q), wide, s * .34 * Math.sin(Math.min(1, q * 1.15 + .12) * Math.PI)), [0, -.10, 0]);
+      const a = i * .628 + .2, out = [cos(a), 0, sin(a)], wide = [-sin(a), 0, cos(a)], tip = [bend(5.44), 5.44, 0], up = .55 + (i % 3) * .22;
+      const spine = q => V.add(V.mad(tip, out, q * 2.5), [0, up * q * 1.6 - q * q * (2.1 + i % 2 * .5), 0]), leaf = (q, s) => V.add(V.mad(spine(q), wide, s * .34 * sin(min(1, q * 1.15 + .12) * PI)), [0, -.10, 0]);
       for (let j = 0; j < 5; j++) for (const s of [-1, 1]) { const g = [.20, .46, .22].map(x => x * (s > 0 ? 1.15 : .85) * (1 + j * .08)); palm.poly([spine(j / 5), spine((j + 1) / 5), leaf((j + 1) / 5, s), leaf(j / 5, s)], [0, 1, 0], g); }
     }
-    for (let i = 0; i < 4; i++) palm.loft([[-.13, .02], [-.06, .1], [.04, .11], [.12, .02]], 6, { m: M.move(bend(5.3) + Math.cos(i * 1.57) * .16, 5.24, Math.sin(i * 1.57) * .16), col: [.42, .30, .16] });
+    for (let i = 0; i < 4; i++) palm.loft([[-.13, .02], [-.06, .1], [.04, .11], [.12, .02]], 6, { m: M.move(bend(5.3) + cos(i * 1.57) * .16, 5.24, sin(i * 1.57) * .16), col: [.42, .30, .16] });
 
     lamp.loft([[-.26, .06], [-.24, .13], [-.16, .2], [0, .235], [.16, .2], [.24, .13], [.26, .06]], 10);
     torch.box(0, .9, 0, .07, 1.8, .07, [.55, .40, .22]).loft([[1.72, .05], [1.78, .11], [1.95, .13], [1.96, .02]], 8, { col: [.45, .30, .16] });
@@ -135,8 +136,8 @@
     // The tower at the middle of the Bon dance, and its drum.
     for (const [x, z] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) tower.box(x * 1.15, 1.35, z * 1.15, .12, 2.7, .12, wood).box(x * 1.05, 3.6, z * 1.05, .09, 2, .09, wood);
     tower.box(0, 2.62, 0, 2.7, .1, 2.7, [.80, .62, .42]);
-    for (let k = 0; k < 4; k++) { const m = M.ry(k * Math.PI / 2); for (let i = 0; i < 8; i++) { const c = i % 2 ? [.98, .98, .96] : red, x = -1.36 + i * .34; tower.poly([[x, 2.66, 1.37], [x + .34, 2.66, 1.37], [x + .34, 1.95, 1.37], [x, 1.95, 1.37]], [0, 0, 1], c, { m }); } tower.poly([[-1.6, 4.55, 1.6], [1.6, 4.55, 1.6], [0, 5.5, 0]], [0, .6, 1], [.30, .32, .42], { m }).box(0, 3.0, 1.3, 2.7, .06, .05, red, { m }); }
-    drum.loft([[-.42, .3], [-.38, .34], [0, .43], [.38, .34], [.42, .3]], 12, { m: M.rx(Math.PI / 2), col: [.55, .18, .12] }).loft([[.42, .31], [.43, .02]], 12, { m: M.rx(Math.PI / 2), col: [.95, .90, .78] }).box(0, -.5, 0, .5, .3, .4, dark);
+    for (let k = 0; k < 4; k++) { const m = M.ry(k * PI / 2); for (let i = 0; i < 8; i++) { const c = i % 2 ? [.98, .98, .96] : red, x = -1.36 + i * .34; tower.poly([[x, 2.66, 1.37], [x + .34, 2.66, 1.37], [x + .34, 1.95, 1.37], [x, 1.95, 1.37]], [0, 0, 1], c, { m }); } tower.poly([[-1.6, 4.55, 1.6], [1.6, 4.55, 1.6], [0, 5.5, 0]], [0, .6, 1], [.30, .32, .42], { m }).box(0, 3.0, 1.3, 2.7, .06, .05, red, { m }); }
+    drum.loft([[-.42, .3], [-.38, .34], [0, .43], [.38, .34], [.42, .3]], 12, { m: M.rx(PI / 2), col: [.55, .18, .12] }).loft([[.42, .31], [.43, .02]], 12, { m: M.rx(PI / 2), col: [.95, .90, .78] }).box(0, -.5, 0, .5, .3, .4, dark);
 
     radio.box(0, .14, 0, .5, .28, .16, [.22, .24, .28]).box(-.12, .14, .085, .2, .2, .01, [.62, .64, .66]).box(.13, .19, .085, .16, .08, .01, [.95, .75, .35]).box(0, .33, 0, .36, .03, .03, [.5, .52, .56]).box(.2, .5, -.05, .015, .5, .015, [.85, .87, .9]);
     crate.box(0, .22, 0, .62, .44, .5, [.72, .54, .34]).box(0, .22, .26, .56, .08, .02, dark);

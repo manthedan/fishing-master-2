@@ -3,6 +3,7 @@
    Count lands it. Each has step(dt, input) and leaves notes in `events`. */
 (FM => {
   'use strict';
+  const { sin, cos, abs, min, max, round, hypot, exp, cbrt } = Math;
   const { clamp, mix, ease } = FM;
 
   // lb: weight range. len: metres per cube root of a pound. pull, run, stam: strength, speed, stamina.
@@ -23,8 +24,8 @@
   FM.WATERS = { mahi: .34, ono: .24, ahi: .22, marlin: .2 };
   FM.RECORD_LB = 1376; // heaviest Pacific blue marlin on the record books, caught off Kona in 1982
 
-  FM.fishLength = (kind, lb) => FM.SPECIES[kind].len * Math.cbrt(lb);
-  FM.rollWeight = (kind, rand, heavy) => { const [a, b] = FM.SPECIES[kind].lb; return Math.round(mix(a, b, rand() ** (heavy ? .8 : 1.5))); };
+  FM.fishLength = (kind, lb) => FM.SPECIES[kind].len * cbrt(lb);
+  FM.rollWeight = (kind, rand, heavy) => { const [a, b] = FM.SPECIES[kind].lb; return round(mix(a, b, rand() ** (heavy ? .8 : 1.5))); };
 
   // reel: metres a second on an easy line. saw: extra load from a sideways pull he
   // does not lean against, in a surge and in a run. mend: how fast a worn line recovers.
@@ -46,7 +47,7 @@
       for (let i = 0; i < 3; i++) this.spawn(i);
     }
     // head 0 points the bow at -z. Turning right adds to it.
-    dir(h = this.head) { return [Math.sin(h), -Math.cos(h)]; }
+    dir(h = this.head) { return [sin(h), -cos(h)]; }
     lure() { const [dx, dz] = this.dir(); return [this.x - dx * 20, this.z - dz * 20]; }
 
     spawn(i, kind) {
@@ -65,8 +66,8 @@
       let near = null;
       this.schools.forEach((s, i) => {
         s.turn += dt * .8;
-        const far = Math.hypot(s.x - this.x, s.z - this.z), behind = (s.x - this.x) * dx + (s.z - this.z) * dz < -60;
-        if (Math.hypot(s.x - lx, s.z - lz) < 17) near = s;
+        const far = hypot(s.x - this.x, s.z - this.z), behind = (s.x - this.x) * dx + (s.z - this.z) * dz < -60;
+        if (hypot(s.x - lx, s.z - lz) < 17) near = s;
         else if (far > 260 || behind && far > 90) this.spawn(i, FM.SPECIES[s.kind].boss || s.kind === 'vend' ? s.kind : undefined); // those two wait for him
       });
       if (near && this.speed > 11) { if (this.target !== 'fast') { this.target = 'fast'; this.note('tooFast'); } this.over = 0; return; }
@@ -87,8 +88,8 @@
 
     // How close the fish is to the lure: 0 far behind, 1 on it.
     closeness() {
-      const feint = .72 * Math.exp(-(((this.t - this.feint) / .32) ** 2)), bite = clamp(1 - (this.at - this.t) / .4);
-      return this.state === 'bite' ? 1 : Math.max(feint, bite, clamp(this.t / 2) * .3);
+      const feint = .72 * exp(-(((this.t - this.feint) / .32) ** 2)), bite = clamp(1 - (this.at - this.t) / .4);
+      return this.state === 'bite' ? 1 : max(feint, bite, clamp(this.t / 2) * .3);
     }
     step(dt, input) {
       if (this.done) return;
@@ -125,7 +126,7 @@
     }
     set(name, t) {
       const sidestep = (name === 'run' || name === 'surge') && this.rand() < (this.sp.henka || 0) ? .9 + this.rand() * .5 : 0;
-      this.phase = { name, t: Math.max(t, sidestep && sidestep + 1.4), len: t, age: 0, sidestep, since: 0, dir: this.x > .5 ? -1 : this.x < -.5 ? 1 : this.rand() < .5 ? -1 : 1 };
+      this.phase = { name, t: max(t, sidestep && sidestep + 1.4), len: t, age: 0, sidestep, since: 0, dir: this.x > .5 ? -1 : this.x < -.5 ? 1 : this.rand() < .5 ? -1 : 1 };
       this.note(name);
     }
 
@@ -147,7 +148,7 @@
       // His hands: y raises or lowers the rod, x swings it.
       this.rod = input.y ? clamp(this.rod + input.y * 2.8 * dt, -1, 1) : ease(this.rod, .15, 1.1, dt);
       this.swing = ease(this.swing, input.x, 5, dt);
-      const raise = Math.max(0, this.rod - was) / dt, wind = Math.max(0, was - this.rod) / dt;
+      const raise = max(0, this.rod - was) / dt, wind = max(0, was - this.rod) / dt;
       if (this.kiaiOn > 0) this.kiaiOn -= dt;
       if (input.kiai && this.kiai >= 100) { this.kiai = 0; this.kiaiOn = 5; this.note('kiai'); }
 
@@ -159,7 +160,7 @@
       this.x = clamp(this.x + (hard && side ? p.dir * side * vigour : -this.x * .25) * dt, -1, 1);
       this.depth = ease(this.depth, p.name === 'dive' ? 42 : p.name === 'jump' ? 0 : p.name === 'rest' ? 4 : 2, p.name === 'jump' ? 4 : 1.1, dt);
       const counter = side ? clamp(-this.swing * p.dir, -1, 1) : 0;
-      const saw = side ? TUNE.saw[p.name] * sp.pull * vigour * clamp((p.age - p.since) / .9) * (1 - Math.max(0, counter)) : 0; // builds, so there is time to lean
+      const saw = side ? TUNE.saw[p.name] * sp.pull * vigour * clamp((p.age - p.since) / .9) * (1 - max(0, counter)) : 0; // builds, so there is time to lean
 
       // Load on the line. 1 is what it can take.
       const grip = .52 + .16 * this.drag, F = this.pullNow, calm = this.kiaiOn > 0 ? .62 : 1;
@@ -171,14 +172,14 @@
       const give = { run: 1, dive: .6, surge: .4, jump: .25, rest: 0 }[p.name] * sp.run * vigour * (1.5 - grip * .78);
       const take = input.reel ? TUNE.reel * this.gear.reel * (sp.tow || 1) * clamp(1.15 - F * .95, .08, 1) * (1 + .22 * wind) * (this.kiaiOn > 0 ? 1.8 : 1) : 0;
       this.out = give - take;
-      this.line = Math.max(1, this.line + this.out * dt);
+      this.line = max(1, this.line + this.out * dt);
 
       // Tiring him out, and wearing the line.
-      this.stam = clamp(this.stam - dt * (100 / sp.stam) * (this.load * 2.1 + Math.max(0, counter) * 2 * this.gear.lean + (hard ? (grip - .68) * 1.4 : 0)), 0, 100);
-      if (sp.shy) this.wear = Math.max(0, this.wear + dt * (input.reel ? .34 : -.5)); // his nerves, not the line
-      else if (this.load > 1) this.wear += dt * (.2 + (this.load - 1) * 1.5) * this.gear.wear; else if (this.load < .75) this.wear = Math.max(0, this.wear - TUNE.mend * dt);
-      this.slack = this.load < .1 && !leaping ? this.slack + dt : Math.max(0, this.slack - dt * 2);
-      this.kiai = clamp(this.kiai + dt * (Math.max(0, counter) * 7 + (p.name === 'rest' && input.reel ? 2.5 : 0)), 0, 100);
+      this.stam = clamp(this.stam - dt * (100 / sp.stam) * (this.load * 2.1 + max(0, counter) * 2 * this.gear.lean + (hard ? (grip - .68) * 1.4 : 0)), 0, 100);
+      if (sp.shy) this.wear = max(0, this.wear + dt * (input.reel ? .34 : -.5)); // his nerves, not the line
+      else if (this.load > 1) this.wear += dt * (.2 + (this.load - 1) * 1.5) * this.gear.wear; else if (this.load < .75) this.wear = max(0, this.wear - TUNE.mend * dt);
+      this.slack = this.load < .1 && !leaping ? this.slack + dt : max(0, this.slack - dt * 2);
+      this.kiai = clamp(this.kiai + dt * (max(0, counter) * 7 + (p.name === 'rest' && input.reel ? 2.5 : 0)), 0, 100);
 
       if (p.name === 'jump') this.jump(p, input);
       this.y0 = input.y;
@@ -199,21 +200,21 @@
       const t = p.age - WARN;
       if (!p.leapt && t >= 0) { p.leapt = true; this.note('leap'); }
       if (p.judged || t < -.2) return;
-      const off = Math.abs(t - APEX);
+      const off = abs(t - APEX);
       if (input.bow ?? (input.y < 0 && !(this.y0 < 0))) this.judge(p, off < .17 ? 45 : off < .36 ? 30 : off < .65 ? 15 : 0);
       else if (t > APEX + .65) this.judge(p, 0);
     }
     judge(p, deg) {
       p.judged = true; p.deg = deg;
       const [stam, kiai, pts] = { 45: [15, 42, 300], 30: [10, 26, 200], 15: [5, 12, 100], 0: [-4, 0, 0] }[deg];
-      this.stam = clamp(this.stam - stam * Math.min(1, 100 / this.sp.stam + .1), 0, 100); this.kiai = clamp(this.kiai + kiai, 0, 100); this.points = Math.min(MANNERS, this.points + pts);
+      this.stam = clamp(this.stam - stam * min(1, 100 / this.sp.stam + .1), 0, 100); this.kiai = clamp(this.kiai + kiai, 0, 100); this.points = min(MANNERS, this.points + pts);
       if (deg) this.bows.push(deg); else { this.rude++; this.wear += .34; this.load = 1.3; }
       this.note('bow', { deg });
     }
     end(how) { this.over = how; this.note('over', { how }); }
 
     // He got a shoulder up. The fight goes on, but he is tired now.
-    kickOut(beat) { this.kicks++; this.over = null; this.line = 24 + beat * 5; this.stam = clamp(this.stam + 10, 0, 42); this.wear = Math.max(0, this.wear - .15); if (this.sp.calm) this.set('rest', 4); else this.set('run', 2.4); }
+    kickOut(beat) { this.kicks++; this.over = null; this.line = 24 + beat * 5; this.stam = clamp(this.stam + 10, 0, 42); this.wear = max(0, this.wear - .15); if (this.sp.calm) this.set('rest', 4); else this.set('run', 2.4); }
   };
 
   // ---------- The three-count ----------
@@ -232,8 +233,8 @@
       if (this.next < 3 && this.t >= this.when(this.next)) this.sound();
       if (press && this.t > this.when(-1) + this.iv * .5) { // tapping along with the knocks does no harm
         const off = this.t - at;
-        if (Math.abs(off) <= this.slop) {
-          this.hits.push(Math.abs(off)); this.beat++; this.note('count', { n: this.beat, just: Math.abs(off) < .06 });
+        if (abs(off) <= this.slop) {
+          this.hits.push(abs(off)); this.beat++; this.note('count', { n: this.beat, just: abs(off) < .06 });
           if (this.beat === 3) { this.done = 'win'; if (this.next < 3) this.sound(); }
         } else this.kick();
       } else if (this.t > at + this.slop) this.kick();
@@ -245,7 +246,7 @@
   // ---------- Points ----------
 
   FM.scoreCatch = (fight, count) => {
-    const fish = Math.round(fight.lb * fight.sp.mult), bows = fight.points;
+    const fish = round(fight.lb * fight.sp.mult), bows = fight.points;
     const clean = fight.kicks ? 0 : 500, just = count.hits.filter(h => h < .06).length * 100, record = fight.lb > FM.RECORD_LB ? 2000 : 0, change = fight.kind === 'vend' ? 120 : 0;
     return { fish, bows, clean, just, record, change, total: fish + bows + clean + just + record + change };
   };

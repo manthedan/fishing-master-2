@@ -3,8 +3,9 @@
    the reef at night. palace.js has the hotel. */
 (FM => {
   'use strict';
-  const { V, M, clamp, mix, calm, blink, WAY, smooth, at, disc, oval, HARBOUR, every } = FM, PI = Math.PI, H = FM.HUD.prototype, $ = id => document.getElementById(id);
-  const BLACK = [0, 0, 0], GLOW = { kind: 2, blend: 2, aff: 0, fogC: BLACK }, ALL = [0, 0, 1, 1], RING = [.02, .52, .48, .98], hash = n => { const s = Math.sin(n * 91.7 + 3.1) * 43758.5453; return s - Math.floor(s); };
+  const { PI, sin, cos, min, max, floor, ceil, round, atan, atan2 } = Math;
+  const { V, M, clamp, mix, calm, blink, WAY, smooth, at, disc, oval, HARBOUR, every } = FM, H = FM.HUD.prototype, $ = id => document.getElementById(id);
+  const BLACK = [0, 0, 0], GLOW = { kind: 2, blend: 2, aff: 0, fogC: BLACK }, ALL = [0, 0, 1, 1], RING = [.02, .52, .48, .98], hash = n => { const s = sin(n * 91.7 + 3.1) * 43758.5453; return s - floor(s); };
 
   // ---------- Things that films and rides share ----------
 
@@ -24,7 +25,7 @@
   /* The turtle with the chair on his back and the Master in it. m is the middle of the
      turtle, who swims towards its +z. rod: he has it out, with a paper lantern on the line. */
   const rider = FM.rider = (w, m, { beat = 0, stroke = .5, pose = {}, rod, sway = 0, tint = [1.25, 1.12, 1] } = {}) => {
-    const { R } = w, slap = Math.sin(beat) * stroke, seat = M.mul(m, M.move(0, .255 * BIG, -.12)), hips = M.mul(seat, M.move(0, .565, .08));
+    const { R } = w, slap = sin(beat) * stroke, seat = M.mul(m, M.move(0, .255 * BIG, -.12)), hips = M.mul(seat, M.move(0, .565, .08));
     w.honu.draw(M.mul(m, M.scale(BIG)), slap, slap * .98); R.draw(w.boat.chair, { m: seat }); if (!rod) { FM.drawFree(w, hips, pose); return { hips, seat }; }
     const a = FM.drawMaster(w, hips, { ...FM.fightPose(.1, .76 + sway * .45), load: .45, crank: .6, pull: M.at(hips, [-.8 - sway * .6, -1, 1.6]), ...pose }), p = V.add(a.tip, V.add([0, -.62, 0], V.mul(M.dir(hips, [1, 0, 0]), sway * .3)));
     w.line(a.tip, V.add(p, [0, .26, 0]), 0); R.draw(w.shore.lamp, { m: M.mul(M.move(...p), M.rz(-sway * .4), M.scale(1.05)), tex: FM.T.lamp, kind: 2, tint }); return { hips, seat, lamp: p };
@@ -71,23 +72,23 @@
   const harbour = (g, w, cam, L = DAY()) => { at(w, cam, L); w.birds(5, -30, 1, 4); w.drawHarbor({ ...HARBOUR, ...L.moon && { torches: [[-3.2, 6.3], [3.6, 6.3]], strings: [[[-7, 4.2, 1], [7, 4.4, 1], 13]], lit: true } }); };
   const HOLDS = { l: [.02, -.12, 1], r: [-.02, -.12, 1] }; // both hands on a camera
   const flash = (w, p, t, gap = .8) => { const q = t % gap; if (!calm && q < .1) { shine(w, p, 1.3, [.8, .8, .75]); shine(w, p, .5, [1, 1, 1]); lights(w); } };
-  const bob = (w, x, y, z, face, t, o = {}) => { const b = w.who('bob', x, z, face, { ...HOLDS, lean: -.18 + Math.sin(t * 2.6) * .06, nod: .1, ...o }, y), p = M.at(b.body, [0, 1.24, .58]); w.R.draw(w.deep.camera, { m: M.mul(b.body, M.move(0, 1.24, .56)) }); return p; };
+  const bob = (w, x, y, z, face, t, o = {}) => { const b = w.who('bob', x, z, face, { ...HOLDS, lean: -.18 + sin(t * 2.6) * .06, nod: .1, ...o }, y), p = M.at(b.body, [0, 1.24, .58]); w.R.draw(w.deep.camera, { m: M.mul(b.body, M.move(0, 1.24, .56)) }); return p; };
   const turtle = (w, x, y, z, face, { nod = 0, slap = .15, other = .15 } = {}) => w.honu.draw(M.put(x, y, z, face, -nod), slap, other);
   const SAT = FM.SAT = { left: [.26, .2, .22], right: [-.26, .2, .22] }, post = (w, x, z, y = 1, row = 0, W = 1.5) => { w.R.draw(w.shore.torch, { m: M.put(x, y - .1, z, 0, 0, .7, .74, .7) }); board(w, row, [x, y + 1.08, z + .1], W); };
   const PROLOGUE = [
     { len: 4.6, say: FM.PROLOGUE.monday, start(g) { g.snd.level('sea', .16); g.snd.music('harbor'); }, step: every(.8, 'shutter'), draw(g, w, t) { harbour(g, w, SIDE); turtle(w, 0, 1.12, 3.3, 0, { nod: -.05 }); flash(w, bob(w, .15, 1, 5.15, PI, t), t); } },
-    talk(FM.PROLOGUE.bob, { step: every(.55, 'shutter'), draw(g, w, t) { const a = t * 1.1; harbour(g, w, { eye: [3.7, 1.95, 6.9], to: [-.1, 1.42, 4.2], fov: 40 }); turtle(w, 0, 1.12, 3.3, 0, { nod: -.06, slap: .1 }); flash(w, bob(w, Math.sin(a) * .55, 1, 4.95 + Math.cos(a * 1.7) * .2, PI + Math.sin(a) * .25, t, { side: Math.sin(a * 2) * .2, lean: -.45 + Math.sin(a * 1.3) * .2 }), t, .55); } }),
+    talk(FM.PROLOGUE.bob, { step: every(.55, 'shutter'), draw(g, w, t) { const a = t * 1.1; harbour(g, w, { eye: [3.7, 1.95, 6.9], to: [-.1, 1.42, 4.2], fov: 40 }); turtle(w, 0, 1.12, 3.3, 0, { nod: -.06, slap: .1 }); flash(w, bob(w, sin(a) * .55, 1, 4.95 + cos(a * 1.7) * .2, PI + sin(a) * .25, t, { side: sin(a * 2) * .2, lean: -.45 + sin(a * 1.3) * .2 }), t, .55); } }),
     { len: 3.6, soft: true, say: FM.PROLOGUE.sits, start(g) { g.snd.music(null); g.fx('roll'); }, draw(g, w, t) { const x = -5.5 * (1 - smooth(t, .1, 1.5)); harbour(g, w, ROW); turtle(w, 0, 1.12, 2.8, 0); w.sit(x, 4.15, 0, SAT); if (t > 1.6) post(w, -1.1, 4.0); const p = bob(w, .1, 1, 5.35 + smooth(t, 1.1, 1.6) * .35, PI, t, { lean: .08 }); if (t < 1) flash(w, p, t); } },
     { len: 4.8, soft: true, say: FM.PROLOGUE.back, step(g, w, dt, t, past) { for (const q of [.5, .95, 1.4, 1.85]) if (past(q)) g.fx('clap'); if (past(2.5)) { g.fx('splash', 1); w.splash([.1, .1, 7.9], .6, 40); } if (past(4.1)) g.fx('shutter'); },
-      draw(g, w, t) { harbour(g, w, FRONT); w.drawRings(); w.sit(0, 4.15, 0, SAT); post(w, -1.1, 4.0); turtle(w, 0, 1.12, 2.8, 0); const step = [.5, .95, 1.4, 1.85].reduce((a, q) => a + smooth(t, q, q + .2), 0), fall = Math.max(0, t - 2.1); if (fall < .5) bob(w, .1, 1 - fall * fall * 9, 5.6 + step * .42 + fall * .9, PI, t, { lean: .1 + fall * 1.5 }); w.drawSpray(); if (t > 4.1) flash(w, [.1, .3, 8], t - 4.1, 9); } },
+      draw(g, w, t) { harbour(g, w, FRONT); w.drawRings(); w.sit(0, 4.15, 0, SAT); post(w, -1.1, 4.0); turtle(w, 0, 1.12, 2.8, 0); const step = [.5, .95, 1.4, 1.85].reduce((a, q) => a + smooth(t, q, q + .2), 0), fall = max(0, t - 2.1); if (fall < .5) bob(w, .1, 1 - fall * fall * 9, 5.6 + step * .42 + fall * .9, PI, t, { lean: .1 + fall * 1.5 }); w.drawSpray(); if (t > 4.1) flash(w, [.1, .3, 8], t - 4.1, 9); } },
     { len: 2.2, soft: true, draw(g, w, t) { harbour(g, w, { eye: [.35, 2.16, 6.6], to: [0, 2.12, 4.2], fov: 17 }); w.sit(0, 4.15, 0, { ...SAT, look: t > 1 && t < 1.16 ? 'shut' : 'face' }); } },
-    talk(FM.PROLOGUE.thanks, { start(g) { g.snd.level('sea', .12); }, draw(g, w, t) { harbour(g, w, ASIDE); w.sit(0, 4.15, 0, { ...SAT, turn: .7 * smooth(t, 1, 1.8), nod: .22 * smooth(t, 1, 1.8) }); turtle(w, 1.7, 1.12, 4.7, -1.1, { nod: .16 + Math.sin(t * 7) * .03 * (t < 4 ? 1 : 0) }); } }),
+    talk(FM.PROLOGUE.thanks, { start(g) { g.snd.level('sea', .12); }, draw(g, w, t) { harbour(g, w, ASIDE); w.sit(0, 4.15, 0, { ...SAT, turn: .7 * smooth(t, 1, 1.8), nod: .22 * smooth(t, 1, 1.8) }); turtle(w, 1.7, 1.12, 4.7, -1.1, { nod: .16 + sin(t * 7) * .03 * (t < 4 ? 1 : 0) }); } }),
     { ...talk(FM.PROLOGUE.story), len: 10.5, start(g) { g.snd.music('later'); }, draw(g, w, t) { g.hud.emaki(t); } },
-    talk(FM.PROLOGUE.geton, { draw(g, w, t) { harbour(g, w, ASIDE); w.sit(0, 4.15, 0, { ...SAT, turn: .7, nod: .22 }); turtle(w, 1.7, 1.12, 4.7, -1.1 + smooth(t, 1.2, 2.4) * 2.7, { slap: Math.max(.15, Math.sin(t * 8) * .5) }); } }),
+    talk(FM.PROLOGUE.geton, { draw(g, w, t) { harbour(g, w, ASIDE); w.sit(0, 4.15, 0, { ...SAT, turn: .7, nod: .22 }); turtle(w, 1.7, 1.12, 4.7, -1.1 + smooth(t, 1.2, 2.4) * 2.7, { slap: max(.15, sin(t * 8) * .5) }); } }),
     { len: 2.8, soft: true, draw(g, w, t) { harbour(g, w, ASIDE); w.sit(0, 4.15, 0, { ...SAT, turn: .7 - smooth(t, 1.2, 2) * .7, nod: .22 }); turtle(w, 1.7, 1.12, 4.7, 1.6); } },
     talk(FM.PROLOGUE.chair, { len: 4.4, draw(g, w, t) { harbour(g, w, ASIDE); w.sit(0, 4.15, 0, SAT); turtle(w, 1.7, 1.12, 4.7, 1.6 - smooth(t, .2, 1.6) * 2.7, { nod: .1 }); } }),
     { len: 6.4, say: FM.PROLOGUE.once, start(g) { g.snd.music('later', { sea: .22 }); }, step(g, w, dt, t, past) { if (past(3.5)) { g.fx('splash', 1.2); w.splash([0, .1, 9.4], 1.5, 90); } },
-      draw(g, w, t) { harbour(g, w, { eye: [5.6, 2.1, 13.6], to: [-.3, 1.5, 6.4], fov: 40 }, FM.NIGHT); w.drawRings(); const z = 4.6 + t * 1.05, dip = Math.max(0, t - 2.6), y = 1.24 - dip * dip * 1.7; if (y > -3.4) rider(w, M.put(0, y, z, 0, Math.min(1, dip * .75)), { beat: t * 5, stroke: .4, rod: true, sway: Math.sin(t * 2) * .4 }); w.drawSpray([.7, .8, 1]); } },
+      draw(g, w, t) { harbour(g, w, { eye: [5.6, 2.1, 13.6], to: [-.3, 1.5, 6.4], fov: 40 }, FM.NIGHT); w.drawRings(); const z = 4.6 + t * 1.05, dip = max(0, t - 2.6), y = 1.24 - dip * dip * 1.7; if (y > -3.4) rider(w, M.put(0, y, z, 0, min(1, dip * .75)), { beat: t * 5, stroke: .4, rod: true, sway: sin(t * 2) * .4 }); w.drawSpray([.7, .8, 1]); } },
   ];
   const ASIDE = { eye: [3.9, 1.8, 7.9], to: [.72, 1.4, 4.35], fov: 33 };
   FM.PIER = { harbour, bob, turtle, flash, post, SIDE, ROW, FRONT, ASIDE }; // he comes back to it, in caught.js
@@ -104,7 +105,7 @@
     for (const [x, y, w] of [[128, 56, 16], [198, 70, 14], [130, 128, 26], [190, 132, 28], [160, 140, 30]]) { blob(x, y, w, 5, '#e3b64c'); blob(x + w * .4, y - 4, w * .5, 4, '#e3b64c'); }
     // Three: the box.
     waves(18, 100, 142, 2); this.fill('#1a1014', 40, 92, 40, 26); this.fill('#2c1a20', 37, 86, 46, 8); this.fill('#d9a63a', 40, 94, 40, 2); this.fill('#c8281e', 56, 86, 7, 32); this.shape([[59, 86], [46, 76], [48, 86]], '#e8402a'); this.shape([[60, 86], [73, 76], [71, 86]], '#e8402a');
-    if (t > 6.5) { const k = calm ? 1 : clamp((t - 6.5) / 2); g.globalAlpha = k * .8; for (let i = 0; i < 6; i++) blob(60 + Math.sin(i * 1.7 + t * .8) * (5 + i * 2.2), 80 - i * 8 * k, 6 + i * 1.6, 5 + i, '#a99fb0'); g.globalAlpha = 1; }
+    if (t > 6.5) { const k = calm ? 1 : clamp((t - 6.5) / 2); g.globalAlpha = k * .8; for (let i = 0; i < 6; i++) blob(60 + sin(i * 1.7 + t * .8) * (5 + i * 2.2), 80 - i * 8 * k, 6 + i * 1.6, 5 + i, '#a99fb0'); g.globalAlpha = 1; }
     g.restore(); for (const x of [X - 4, 306]) { this.fill('#4a2a18', x - 3, Y - 7, 8, HT + 14); this.fill('#8a5a30', x - 1, Y - 7, 2, HT + 14); }
   };
 
@@ -123,28 +124,28 @@
   const FACE = [0, .75, .65], JELLY = [[1, .42, .74], [.4, .82, 1], [1, .74, .34], [.62, .5, 1]];
   // One flat fish with a tail that moves, into the pile that is drawn at the end.
   const flat = FM.flat = (w, kind, p, h, L, f, tint = [1, 1, 1]) => {
-    const i = FM.REEF.indexOf(kind), u = i % 4 / 4 + .002, v = (i >> 2) / 4 + .002, S = .246, side = [h[2], 0, -h[0]], b = Math.sin(w.t * 9 + f) * .16 * L, q = (k, y, off = 0) => [p[0] + h[0] * k * L + side[0] * off, p[1] + y * L, p[2] + h[2] * k * L + side[2] * off];
+    const i = FM.REEF.indexOf(kind), u = i % 4 / 4 + .002, v = (i >> 2) / 4 + .002, S = .246, side = [h[2], 0, -h[0]], b = sin(w.t * 9 + f) * .16 * L, q = (k, y, off = 0) => [p[0] + h[0] * k * L + side[0] * off, p[1] + y * L, p[2] + h[2] * k * L + side[2] * off];
     w.dyn.quad(q(-.12, .5), q(.5, .5), q(.5, -.5), q(-.12, -.5), [u + S * .38, v, u + S, v + S], tint, tint, FACE); w.dyn.quad(q(-.5, .5, b), q(-.12, .5), q(-.12, -.5), q(-.5, -.5, b), [u, v, u + S * .38, v + S], tint, tint, FACE);
   };
-  const school = (w, [s, x, y, kind, n, r], from, tint) => { const { t } = w, c = WAY.at(s, x, y), way = s % 4 ? 1 : -1; if (s < from - 6 || s > from + 52) return; for (let i = 0; i < n; i++) { const a = t * way * (.35 + r * .1) + i / n * 6.283, q = r * (.7 + hash(i + s) * .7); flat(w, kind, [c[0] + Math.cos(a) * q, c[1] + Math.sin(i * 2.4 + t * .5) * r * .45, c[2] + Math.sin(a) * q], [-Math.sin(a) * way, 0, Math.cos(a) * way], { nehu: .34, kala: .8, kingyo: .75, manini: .4 }[kind] || .55, i * 2, tint); } };
+  const school = (w, [s, x, y, kind, n, r], from, tint) => { const { t } = w, c = WAY.at(s, x, y), way = s % 4 ? 1 : -1; if (s < from - 6 || s > from + 52) return; for (let i = 0; i < n; i++) { const a = t * way * (.35 + r * .1) + i / n * 6.283, q = r * (.7 + hash(i + s) * .7); flat(w, kind, [c[0] + cos(a) * q, c[1] + sin(i * 2.4 + t * .5) * r * .45, c[2] + sin(a) * q], [-sin(a) * way, 0, cos(a) * way], { nehu: .34, kala: .8, kingyo: .75, manini: .4 }[kind] || .55, i * 2, tint); } };
   // A manta ray, wing tips and all. m: its middle, going towards +z.
   const manta = FM.manta = (w, m, beat, tint = [1, 1, 1]) => {
-    const N = 5, top = V.mul([.13, .17, .32], 1), d = w.dyn, y = u => Math.sin(beat - u * 1.5) * .42 * u * u, P = (s, u, z) => M.at(m, [s * u, y(u), z]), lead = u => .46 - .52 * u * u, trail = u => -.38 + .34 * u ** .8, up = M.dir(m, [0, 1, 0]);
-    for (const s of [-1, 1]) { for (let i = 0; i < N; i++) { const a = i / N, b = (i + 1) / N, c = V.mul(V.lerp(top, [.5, .62, .8], a > .3 && a < .7 ? .35 : 0), 1); d.quad(P(s, a, lead(a)), P(s, b, lead(b)), P(s, b, Math.min(trail(b), lead(b))), P(s, a, trail(a)), [0, 0, 1, 1], c, top, up); } d.quad(P(s, .1, .44), P(s, .19, .43), P(s, .17, .66), P(s, .13, .66), [0, 0, 1, 1], top, top, up); }
+    const N = 5, top = V.mul([.13, .17, .32], 1), d = w.dyn, y = u => sin(beat - u * 1.5) * .42 * u * u, P = (s, u, z) => M.at(m, [s * u, y(u), z]), lead = u => .46 - .52 * u * u, trail = u => -.38 + .34 * u ** .8, up = M.dir(m, [0, 1, 0]);
+    for (const s of [-1, 1]) { for (let i = 0; i < N; i++) { const a = i / N, b = (i + 1) / N, c = V.mul(V.lerp(top, [.5, .62, .8], a > .3 && a < .7 ? .35 : 0), 1); d.quad(P(s, a, lead(a)), P(s, b, lead(b)), P(s, b, min(trail(b), lead(b))), P(s, a, trail(a)), [0, 0, 1, 1], c, top, up); } d.quad(P(s, .1, .44), P(s, .19, .43), P(s, .17, .66), P(s, .13, .66), [0, 0, 1, 1], top, top, up); }
     d.quad(M.at(m, [-.02, 0, -.34]), M.at(m, [.02, 0, -.34]), M.at(m, [.004, .02, -1.2]), M.at(m, [-.004, .02, -1.2]), [0, 0, 1, 1], top, top, up); w.R.flush(d, { tint });
   };
-  const slope = s => Math.atan((WAY.x(s + 2) - WAY.x(s - 2)) / 4), fall = s => (WAY.y(s + 2) - WAY.y(s - 2)) / 4;
+  const slope = s => atan((WAY.x(s + 2) - WAY.x(s - 2)) / 4), fall = s => (WAY.y(s + 2) - WAY.y(s - 2)) / 4;
 
   // The hotel from outside, with everything switched on. m: the middle of the front step.
   const PINK = [1, .22, .55], GREEN = [.25, 1, .62], AMBER = [1, .62, .2], NEON = [[0, PINK], [1, PINK], [2, PINK], [3, GREEN], [4, GREEN]];
   FM.hotelFront = (w, m, { fog = [20, 330], doors = 1 } = {}) => {
-    const { R, deep: D, t } = w, T = FM.T, f = D.front, o = { m, fog }, d = w.dyn, bad = calm || Math.sin(t * 23) + Math.sin(t * 7.1) + Math.sin(t * 3.3) > -1.9;
+    const { R, deep: D, t } = w, T = FM.T, f = D.front, o = { m, fog }, d = w.dyn, bad = calm || sin(t * 23) + sin(t * 7.1) + sin(t * 3.3) > -1.9;
     R.draw(f.slab, { ...o, tex: T.facade, tint: [1.5, 1.35, 1.5] }); R.draw(f.trim, { ...o, tint: [1.5, 1.4, 1.5] }); R.draw(f.porch, { ...o, tint: [1.4, 1.4, 1.5] }); R.draw(f.glow, { ...o, kind: 2, tint: [doors, doors, doors] });
     const cell = (i, x, y, s, c) => d.quad([x - s, y + s, .4], [x + s, y + s, .4], [x + s, y - s, .4], [x - s, y - s, .4], [i % 4 / 4, (i >> 2) / 2, i % 4 / 4 + .25, (i >> 2) / 2 + .5], c);
     for (const [i, c] of NEON) cell(i, -8.6 + i * 4.3, 17, 2.5, V.mul(c, i === 2 && !bad ? .12 : 1)); const on = calm || t % 2 < 1.4 ? 1 : .15; [5, 6, 7].forEach((i, k) => cell(i, 14.4, 12.6 - k * 2.7, 1.35, V.mul(AMBER, on)));
     R.flush(d, { ...o, tex: T.neon, ...GLOW });
     const g = (x, y, z, s, c) => shine(w, M.at(m, [x, y, z]), s, c); g(-4.6, 17, 1, 9, [.22, .04, .12]); g(6.5, 17, 1, 7, [.04, .2, .12]); g(0, 3, 2, 7, [.30, .17, .07]); for (const x of [-4, 4]) g(x, 5.6, 6, 1.6, [.5, .3, .1]); lights(w, { fog });
-    if (!calm) { for (const s of [-1, 1]) { const a = Math.sin(t * .5 + s) * .5 + s * .35, p = M.at(m, [s * 12, 20, -4]), e = V.add(p, [Math.sin(a) * 70, 62, -6]), r = 6; d.tri(p, V.add(e, [r, 0, 0]), V.add(e, [-r, 0, 0]), [.16, .13, .22]); } R.flush(d, { ...GLOW, fog }); }
+    if (!calm) { for (const s of [-1, 1]) { const a = sin(t * .5 + s) * .5 + s * .35, p = M.at(m, [s * 12, 20, -4]), e = V.add(p, [sin(a) * 70, 62, -6]), r = 6; d.tri(p, V.add(e, [r, 0, 0]), V.add(e, [-r, 0, 0]), [.16, .13, .22]); } R.flush(d, { ...GLOW, fog }); }
   };
 
   const GUEST = 4.6; // seconds that somebody swims along, with their name under them
@@ -154,12 +155,12 @@
       this.snd.music('down'); this.snd.layer(3); this.snd.level('sea', .1, .5); this.tell('The ride down. The arrows steer, up is up. Catch bubbles for air, and go round the jellyfish. Hold the reel to hurry.');
     },
     step_ride(dt, i) {
-      const r = this.ride, w = this.world; r.step(dt, i); this.shock = Math.max(0, this.shock - dt * 2.2); this.beat += dt * (2 + r.speed * .16); if (this.guest && (this.guest.t += dt) > GUEST) this.guest = null;
+      const r = this.ride, w = this.world; r.step(dt, i); this.shock = max(0, this.shock - dt * 2.2); this.beat += dt * (2 + r.speed * .16); if (this.guest && (this.guest.t += dt) > GUEST) this.guest = null;
       if (Math.random() < dt * 4) w.spray(WAY.at(r.s + 1.8, r.x + .2, r.y - .6), [(Math.random() - .5) * .6, .9, -r.speed * .7], .07 + Math.random() * .07, 2, 1.5, -.8);
       if (r.zone === 1 && r.s > 376) this.snd.layer(4);
       const how = (name, hold, cool) => { this.say(name, hold, cool); this.chat(name, true); };
       r.read({
-        pop: ({ n, b }) => { this.fx('bubble', Math.min(n, 11)); for (let k = 0; k < 5; k++) w.spray(WAY.at(b.s, b.x + (hash(k) - .5) * .5, b.y + (hash(k + 9) - .5) * .5), [(hash(k + 3) - .5) * 2.4, 1 + hash(k + 5) * 1.6, -r.speed * .75], .12, 2, .5, -1); },
+        pop: ({ n, b }) => { this.fx('bubble', min(n, 11)); for (let k = 0; k < 5; k++) w.spray(WAY.at(b.s, b.x + (hash(k) - .5) * .5, b.y + (hash(k + 9) - .5) * .5), [(hash(k + 3) - .5) * 2.4, 1 + hash(k + 5) * 1.6, -r.speed * .75], .12, 2, .5, -1); },
         row: () => { if (!this.rows++) this.say('row', 1.1); this.rowAt = this.t; this.fx('coin'); },
         zap: () => { how('zap', 1.1, true); this.fx('zap'); this.shock = 1; },
         bonk: () => { how('bonk', 1); this.fx('slap'); },
@@ -175,10 +176,10 @@
     },
     draw_ride(dt) {
       const w = this.world, { R, deep: D, t } = w, T = FM.T, r = this.ride, s = r.s + this.wait * 7, d = w.dyn, L = tone(s), g = this.guest, near = (q, far = 60) => q > s - 5 && q < s + far, jolt = calm ? 0 : this.shock * .12;
-      const p = WAY.at(s, r.x, r.y - .85 + Math.sin(this.beat) * .05), m = M.mul(M.put(...p, PI - slope(s) - r.vx * .03, -(fall(s) + r.vy * .05)), M.rz(r.vx * .045 + Math.sin(t * 60) * jolt));
+      const p = WAY.at(s, r.x, r.y - .85 + sin(this.beat) * .05), m = M.mul(M.put(...p, PI - slope(s) - r.vx * .03, -(fall(s) + r.vy * .05)), M.rz(r.vx * .045 + sin(t * 60) * jolt));
       const cam = { eye: WAY.at(s - 5.6, r.x * .74 + (Math.random() - .5) * jolt, r.y * .78 + 1.75 - fall(s) * 1.4), to: WAY.at(s + 7, r.x * .6, r.y * .6 + .35), fov: 56 + (r.speed - 10) * .9, up: [calm ? 0 : r.vx * .012, 1, 0] };
       under(w, cam, L, [...(this.lampAt || p), 13], this.shock > .2 ? [.6, 1.6, 2.4] : [1.5, 1.05, .6]);
-      const zap = this.shock > .1 && !calm, him = rider(w, m, { beat: this.beat, stroke: .28 + r.speed * .03, rod: true, sway: clamp(r.vx * .12, -1, 1) + Math.sin(t * 1.7) * .12, pose: { turn: -r.vx * .05, lean: .03 + (r.speed - 10) * .012, side: -r.vx * .012, look: zap ? 'shut' : 'face' }, tint: zap ? [.6, 1.3, 1.6] : undefined });
+      const zap = this.shock > .1 && !calm, him = rider(w, m, { beat: this.beat, stroke: .28 + r.speed * .03, rod: true, sway: clamp(r.vx * .12, -1, 1) + sin(t * 1.7) * .12, pose: { turn: -r.vx * .05, lean: .03 + (r.speed - 10) * .012, side: -r.vx * .012, look: zap ? 'shut' : 'face' }, tint: zap ? [.6, 1.3, 1.6] : undefined });
       this.lampAt = him.lamp; R.lamp([...him.lamp, 13], this.shock > .2 ? [.6, 1.6, 2.4] : [1.5, 1.05, .6]);
       const shallow = 1 - smooth(-WAY.y(s), 6, 13), deck = L.fog[1] * .85; D.bed(s, { ahead: deck, light: .85 * shallow, t });
 
@@ -194,45 +195,45 @@
 
       // Everything that shines, or that can be seen through.
       if (WAY.y(s) > -17) this.moon(w, smooth(17 + WAY.y(s), 0, 11), s);
-      for (const { p: q, f } of near(FM.TUBE[0], 60) || near(FM.TUBE[1], 40) ? D.tube.glow : []) { const k = .55 + .45 * Math.sin(t * 1.3 + f); shine(w, q, .10 + .05 * k, V.mul([.35, 1, .8], k)); }
+      for (const { p: q, f } of near(FM.TUBE[0], 60) || near(FM.TUBE[1], 40) ? D.tube.glow : []) { const k = .55 + .45 * sin(t * 1.3 + f); shine(w, q, .10 + .05 * k, V.mul([.35, 1, .8], k)); }
       for (const q of FM.LAMPS) if (near(q, 96)) for (const e of [-1, 1]) { const b = M.at(M.mul(this.lampPost(q, e), M.ry(-e * .5)), D.angler.tip); shine(w, b, 1.5, [.42, .27, .10]); shine(w, b, .34, [1, .85, .5]); pool(w, [b[0] - e * .4, WAY.y(q) - WAY.gap(q) + .2, b[2]], 3.4, [.26, .16, .07]); }
       if (near(797, 90)) { shine(w, V.add(V797, [-.3, .1, .6]), 2.6, [.20, .24, .30]); pool(w, [V797[0] - 1, V797[1] - .95, V797[2] + 1.2], 3, [.20, .24, .30]); }
       shine(w, him.lamp, 1.7, V.mul([.42, .27, .12], zap ? 2 : 1));
-      for (const b of r.bubbles) if (!b.got && near(b.s, 46) && b.s > s - 1) { const q = WAY.at(b.s, b.x, b.y + Math.sin(t * 1.6 + b.s) * .06); shine(w, q, .2, [.45, .95, .85]); }
-      lights(w); for (const b of r.bubbles) if (!b.got && near(b.s, 46) && b.s > s - 1) shine(w, WAY.at(b.s, b.x, b.y + Math.sin(t * 1.6 + b.s) * .06), .44 + Math.sin(t * 3 + b.s) * .02, [.42, .78, .9], RING); lights(w, { tex: T.spray });
-      for (const j of r.jellies) if (near(j.s, 48)) this.jelly(w, D, WAY.at(j.s, j.x, r.float(j)), t + j.f, JELLY[Math.floor(j.f * 7) % 4], j.hit ? 1.7 : 1);
+      for (const b of r.bubbles) if (!b.got && near(b.s, 46) && b.s > s - 1) { const q = WAY.at(b.s, b.x, b.y + sin(t * 1.6 + b.s) * .06); shine(w, q, .2, [.45, .95, .85]); }
+      lights(w); for (const b of r.bubbles) if (!b.got && near(b.s, 46) && b.s > s - 1) shine(w, WAY.at(b.s, b.x, b.y + sin(t * 1.6 + b.s) * .06), .44 + sin(t * 3 + b.s) * .02, [.42, .78, .9], RING); lights(w, { tex: T.spray });
+      for (const j of r.jellies) if (near(j.s, 48)) this.jelly(w, D, WAY.at(j.s, j.x, r.float(j)), t + j.f, JELLY[floor(j.f * 7) % 4], j.hit ? 1.7 : 1);
       this.specks(w, s, r.speed); w.drawSpray([.6, .85, .95]);
       this.hud.dive(r, t, g, this.wait, this.t - this.rowAt < 1.1); this.hud.captions(dt, 84);
     },
-    lampPost: (q, e) => M.move(...WAY.at(q, e * 5.7, -WAY.gap(q) + 3 + Math.sin(q) * .2)),
+    lampPost: (q, e) => M.move(...WAY.at(q, e * 5.7, -WAY.gap(q) + 3 + sin(q) * .2)),
     // The toll: one pearl. The bar goes up as he comes, because nobody has ever not paid.
     toll(s) {
       const w = this.world, { R, deep: D, t } = w, y = -WAY.gap(FM.TOLL) + .1, at = WAY.at(FM.TOLL, 5, y); R.draw(D.booth.hut, { m: M.move(...at), tint: [1.4, 1.4, 1.5] }); R.draw(D.booth.bar, { m: M.mul(M.move(at[0] - .7, at[1] + 1.25, at[2]), M.rz(-1.35 * smooth(s, FM.TOLL - 15, FM.TOLL - 5))), tint: [1.5, 1.4, 1.4] });
-      board(w, 3, [at[0], at[1] + 3.4, at[2] + 1.2], 2.6); R.draw(D.moray, { m: M.put(at[0] - .35, at[1] + 1.95, at[2] + .7, -.5, -.5 + Math.sin(t * 2) * .08, 2.6), bend: [.05, 6, t * 3, 0], tint: [1.6, 1.5, 1.4] });
+      board(w, 3, [at[0], at[1] + 3.4, at[2] + 1.2], 2.6); R.draw(D.moray, { m: M.put(at[0] - .35, at[1] + 1.95, at[2] + .7, -.5, -.5 + sin(t * 2) * .08, 2.6), bend: [.05, 6, t * 3, 0], tint: [1.6, 1.5, 1.4] });
     },
     // Whoever it is swims along for a while, or flies, or holds on to the chair.
     meet(g, w, D, s, r, him) {
-      const { R } = w, T = FM.T, { t } = w, k = smooth(g.t, 0, .9) * (1 - smooth(g.t, GUEST - .9, GUEST)), i = Math.max(0, FM.SIGHTS.findIndex(q => q[1] === g.kind)), e = i % 2 ? 1 : -1, bright = [1.7, 1.6, 1.5];
-      if (D.swim[g.kind]) { const n = g.kind === 'uu' || g.kind === 'manini' ? 3 : 1; for (let q = 0; q < n; q++) { const L = 1.45 - q * .35, x = r.x + e * (mix(8, 2.1, k) + q * .9), p = WAY.at(s + 2.6 + q * 1.1 + Math.sin(t * .9 + q) * .4, x, r.y * .7 + 1.1 - q * .7 + Math.sin(t * 1.3 + q * 2) * .15); R.draw(D.swim[g.kind], { m: w.fishAt(p, [-e * .75, .05, -.8], L), tex: T.reef, bend: [.09, 5, t * 8 + q, 0], tint: bright }); } }
-      if (g.kind === 'hee') { const lift = (1 - k) * (g.t > 2 ? 3.4 : -1); R.draw(D.octopus, { m: M.mul(him.seat, M.move(.1, .84 + Math.max(0, lift), -.36), M.ry(PI), M.rz(Math.sin(t * 2) * .08), M.scale(.62)), tint: bright }); } // on the back of the chair, which is as near as he will get
-      if (g.kind === 'manta') for (let q = 0; q < 3; q++) { const a = t * .8 + q * 2.1, R0 = mix(9, 3.7, k), p = WAY.at(s + 7 + Math.sin(a) * R0 * .8, r.x * .5 + Math.cos(a) * R0, 1.7 + q * .9); manta(w, M.mul(M.put(...p, Math.atan2(-Math.sin(a), -Math.cos(a) * .8)), M.rz(.35), M.scale(1.7)), t * 2.6 + q * 2, bright); }
-      if (g.kind === 'kohola') { const q = g.t / GUEST, p = WAY.at(s + mix(40, 17, q), mix(27, 11, q), 3.4 + Math.sin(q * 3) * 1.2); D.whale(M.put(...p, -1.05, Math.sin(t * .7) * .05, 14), t * 1.6, { fog: [10, 96], tint: [1.5, 1.6, 1.7] }); }
+      const { R } = w, T = FM.T, { t } = w, k = smooth(g.t, 0, .9) * (1 - smooth(g.t, GUEST - .9, GUEST)), i = max(0, FM.SIGHTS.findIndex(q => q[1] === g.kind)), e = i % 2 ? 1 : -1, bright = [1.7, 1.6, 1.5];
+      if (D.swim[g.kind]) { const n = g.kind === 'uu' || g.kind === 'manini' ? 3 : 1; for (let q = 0; q < n; q++) { const L = 1.45 - q * .35, x = r.x + e * (mix(8, 2.1, k) + q * .9), p = WAY.at(s + 2.6 + q * 1.1 + sin(t * .9 + q) * .4, x, r.y * .7 + 1.1 - q * .7 + sin(t * 1.3 + q * 2) * .15); R.draw(D.swim[g.kind], { m: w.fishAt(p, [-e * .75, .05, -.8], L), tex: T.reef, bend: [.09, 5, t * 8 + q, 0], tint: bright }); } }
+      if (g.kind === 'hee') { const lift = (1 - k) * (g.t > 2 ? 3.4 : -1); R.draw(D.octopus, { m: M.mul(him.seat, M.move(.1, .84 + max(0, lift), -.36), M.ry(PI), M.rz(sin(t * 2) * .08), M.scale(.62)), tint: bright }); } // on the back of the chair, which is as near as he will get
+      if (g.kind === 'manta') for (let q = 0; q < 3; q++) { const a = t * .8 + q * 2.1, R0 = mix(9, 3.7, k), p = WAY.at(s + 7 + sin(a) * R0 * .8, r.x * .5 + cos(a) * R0, 1.7 + q * .9); manta(w, M.mul(M.put(...p, atan2(-sin(a), -cos(a) * .8)), M.rz(.35), M.scale(1.7)), t * 2.6 + q * 2, bright); }
+      if (g.kind === 'kohola') { const q = g.t / GUEST, p = WAY.at(s + mix(40, 17, q), mix(27, 11, q), 3.4 + sin(q * 3) * 1.2); D.whale(M.put(...p, -1.05, sin(t * .7) * .05, 14), t * 1.6, { fog: [10, 96], tint: [1.5, 1.6, 1.7] }); }
     },
     moon(w, k, s) { // the surface from underneath, with the moon in it, and what comes down through it
-      const { R, cam: { eye }, dyn: d, t } = w, S = 6, X = Math.round(eye[0] / S) * S, Z = Math.round(eye[2] / S) * S;
+      const { R, cam: { eye }, dyn: d, t } = w, S = 6, X = round(eye[0] / S) * S, Z = round(eye[2] / S) * S;
       for (let i = -4; i < 4; i++) for (let j = -9; j < 2; j++) { const x = X + i * S, z = Z + j * S, u = x * .13 + t * .05, v = z * .13 + t * .10; d.quad([x, 0, z], [x + S, 0, z], [x + S, 0, z + S], [x, 0, z + S], [u, v, u + S * .13, v + S * .13], V.mul([.34, .66, .98], k)); }
       R.flush(d, { tex: FM.T.sea, kind: 2, aff: 0, tint: [1.4, 1.5, 1.4] });
-      const c = [eye[0] + 5, -.08, eye[2] - 27]; for (const [q, a] of [[13, [.20, .26, .30]], [5, [.8, .82, .7]], [3, [1, 1, .85]]]) pool(w, c, q + Math.sin(t * 2) * .3, V.mul(a, k)); lights(w);
-      for (let n = 0; n < 8; n++) { const S = Math.ceil((s - 1) / 6.5 + n) * 6.5, h = hash(S), x = WAY.x(S) + (h - .5) * 20, q = .5 + hash(S + 1) * 1.6, z = -S, y = WAY.y(S) - WAY.gap(S), a = V.mul([.07, .16, .20], k * (.7 + .3 * Math.sin(t * .8 + S))); d.quad([x, 0, z], [x + q, 0, z], [x + q * 1.9 - 2.4, y, z + 1], [x - 2.4, y, z + 1], [0, 0, 1, 1], a, BLACK); }
+      const c = [eye[0] + 5, -.08, eye[2] - 27]; for (const [q, a] of [[13, [.20, .26, .30]], [5, [.8, .82, .7]], [3, [1, 1, .85]]]) pool(w, c, q + sin(t * 2) * .3, V.mul(a, k)); lights(w);
+      for (let n = 0; n < 8; n++) { const S = ceil((s - 1) / 6.5 + n) * 6.5, h = hash(S), x = WAY.x(S) + (h - .5) * 20, q = .5 + hash(S + 1) * 1.6, z = -S, y = WAY.y(S) - WAY.gap(S), a = V.mul([.07, .16, .20], k * (.7 + .3 * sin(t * .8 + S))); d.quad([x, 0, z], [x + q, 0, z], [x + q * 1.9 - 2.4, y, z + 1], [x - 2.4, y, z + 1], [0, 0, 1, 1], a, BLACK); }
       R.flush(d, GLOW);
     },
     jelly(w, D, p, t, c, k = 1) { // breathes in and goes up a little, breathes out and comes down
-      const b = Math.sin(t * 1.9), wide = 1 + b * .13, tall = 1 - b * .16, d = w.dyn, n = 9;
-      for (let i = 0; i < n; i++) { const a = i / n * 6.283; let q = V.add(p, [Math.cos(a) * .5 * wide, -.06, Math.sin(a) * .5 * wide]); for (let j = 1; j < 6; j++) { const e = V.add(p, [Math.cos(a) * (.5 - j * .05) * wide + Math.sin(t * 1.5 + j * .8 + i) * .05 * j, -.06 - j * (.24 + i % 3 * .05), Math.sin(a) * (.5 - j * .05) * wide]); d.line(q, e, V.mul(c, .62 * k * (1 - (j - 1) / 6)), V.mul(c, .62 * k * (1 - j / 6))); q = e; } }
+      const b = sin(t * 1.9), wide = 1 + b * .13, tall = 1 - b * .16, d = w.dyn, n = 9;
+      for (let i = 0; i < n; i++) { const a = i / n * 6.283; let q = V.add(p, [cos(a) * .5 * wide, -.06, sin(a) * .5 * wide]); for (let j = 1; j < 6; j++) { const e = V.add(p, [cos(a) * (.5 - j * .05) * wide + sin(t * 1.5 + j * .8 + i) * .05 * j, -.06 - j * (.24 + i % 3 * .05), sin(a) * (.5 - j * .05) * wide]); d.line(q, e, V.mul(c, .62 * k * (1 - (j - 1) / 6)), V.mul(c, .62 * k * (1 - j / 6))); q = e; } }
       w.R.flush(d, { lines: true, ...GLOW }); w.R.draw(D.jelly, { m: M.put(...p, 0, 0, wide, tall, wide), kind: 2, blend: 2, tint: V.mul(c, k), fogC: BLACK }); shine(w, p, 1.15, V.mul(c, .24 * k)); lights(w);
     },
     specks(w, s, speed) { // dust, or something that is alive
-      const { cam: { eye }, dyn: d } = w, B = 30, dash = speed > 12.5 && !calm; for (let i = 0; i < 64; i++) { const q = ((hash(i) * B - s) % B + B) % B, p = [eye[0] + (hash(i + 70) - .5) * 22, eye[1] + (hash(i + 140) - .5) * 13 + Math.sin(w.t * .7 + i) * .3, eye[2] - 1 - q], k = clamp(q / 4) * .5; if (dash) d.line(p, V.add(p, [0, 0, -.5]), V.mul([.4, .7, .8], k), BLACK); else shine(w, p, .035, V.mul([.7, 1, 1], k)); }
+      const { cam: { eye }, dyn: d } = w, B = 30, dash = speed > 12.5 && !calm; for (let i = 0; i < 64; i++) { const q = ((hash(i) * B - s) % B + B) % B, p = [eye[0] + (hash(i + 70) - .5) * 22, eye[1] + (hash(i + 140) - .5) * 13 + sin(w.t * .7 + i) * .3, eye[2] - 1 - q], k = clamp(q / 4) * .5; if (dash) d.line(p, V.add(p, [0, 0, -.5]), V.mul([.4, .7, .8], k), BLACK); else shine(w, p, .035, V.mul([.7, 1, 1], k)); }
       if (dash) w.R.flush(d, { lines: true, ...GLOW }); else lights(w);
     },
   });
@@ -242,13 +243,13 @@
   // His air, in the usual bottle, with the marble in the neck.
   H.ramune = function (x, y, v, t) {
     const g = this.g, low = v < .28 && blink(t, 7), way = q => { g.beginPath(); g.moveTo(x + 7 - q, y - q); g.lineTo(x + 17 + q, y - q); g.lineTo(x + 17 + q, y + 11); g.quadraticCurveTo(x + 13 + q, y + 16, x + 17 + q, y + 21); g.quadraticCurveTo(x + 24 + q, y + 25, x + 24 + q, y + 34); g.lineTo(x + 24 + q, y + 82 + q); g.lineTo(x - q, y + 82 + q); g.lineTo(x - q, y + 34); g.quadraticCurveTo(x - q, y + 25, x + 7 - q, y + 21); g.quadraticCurveTo(x + 11 - q, y + 16, x + 7 - q, y + 11); g.closePath(); };
-    way(2); g.fillStyle = low ? '#ff6a4a' : '#0c1638'; g.fill(); way(0); g.fillStyle = 'rgba(190,240,235,.30)'; g.fill(); g.save(); way(0); g.clip(); const top = y + 82 - 80 * clamp(v), wob = calm ? 0 : Math.sin(t * 4); g.fillStyle = low ? '#ff9a7a' : '#6fe3d4'; g.beginPath(); g.moveTo(x - 2, y + 84); g.lineTo(x - 2, top + wob); g.quadraticCurveTo(x + 12, top - wob * 1.5, x + 26, top + wob); g.lineTo(x + 26, y + 84); g.fill();
+    way(2); g.fillStyle = low ? '#ff6a4a' : '#0c1638'; g.fill(); way(0); g.fillStyle = 'rgba(190,240,235,.30)'; g.fill(); g.save(); way(0); g.clip(); const top = y + 82 - 80 * clamp(v), wob = calm ? 0 : sin(t * 4); g.fillStyle = low ? '#ff9a7a' : '#6fe3d4'; g.beginPath(); g.moveTo(x - 2, y + 84); g.lineTo(x - 2, top + wob); g.quadraticCurveTo(x + 12, top - wob * 1.5, x + 26, top + wob); g.lineTo(x + 26, y + 84); g.fill();
     g.fillStyle = 'rgba(255,255,255,.55)'; for (let i = 0; i < 4; i++) { const q = calm ? .4 : (t * .5 + i * .27) % 1, Y = y + 80 - q * 78; if (Y > top) g.fillRect(x + 5 + i * 5, Y, 2, 2); } g.restore(); disc(g, '#eafffb', x + 12, y + 16, 3.6); this.fill('rgba(255,255,255,.75)', x + 4, y + 34, 2, 30); this.mid('AIR', x + 12, y + 89, low ? '#ff9a7a' : '#fff');
   };
   H.pearls = function (n, x, y) { const g = this.g, s = String(n), X = x - s.length * 12 - 10; for (const [r, c, o] of [[7, '#0c1638', 0], [5.6, '#f3ecf4', 0], [3, '#fff', -1.6]]) { disc(g, c, X + o, y + 7 + o, r); } this.right(s, x, y, '#ffe9f4', { s: 2 }); };
   H.dive = function (r, t, guest, gone, row) {
     if (gone > 1.8 && !calm) this.fill(`rgba(0,0,0,${clamp((gone - 1.8) / .7)})`);
-    this.ramune(10, 14, r.air / 100, t); this.pearls(r.pearls, 312, 10); this.right(`${Math.round(-WAY.y(r.s) - r.y)} METERS DOWN`, 312, 30, '#a8e4ff');
+    this.ramune(10, 14, r.air / 100, t); this.pearls(r.pearls, 312, 10); this.right(`${round(-WAY.y(r.s) - r.y)} METERS DOWN`, 312, 30, '#a8e4ff');
     const n = r.run % 7 || (r.run ? 7 : 0); for (let i = 0; i < 7; i++) { const g = this.g; disc(g, '#0c1638', 127 + i * 11, 14, 4.4); disc(g, i < n ? '#6fe3d4' : 'rgba(150,190,220,.35)', 127 + i * 11, 14, 3.2); }
     if (row) this.mid('ALL SEVEN, +5', 160, 23, '#6fe3d4');
     if (guest && FM.MEET[guest.kind]) { const [name, en, line] = FM.MEET[guest.kind], s = name.length > 24 ? 1 : 2; this.fill('rgba(8,14,40,.62)', 0, 172, 320, 46); this.fill('#6fe3d4', 0, 172, 3, 46); this.text(name, 12, 178, '#fff', { s }); this.text(en, 12, 196, '#ffd84a'); this.text(line, 12, 207); }

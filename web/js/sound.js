@@ -3,6 +3,7 @@
    once something is on the line. */
 (FM => {
   'use strict';
+  const { abs, min, max, floor, round, sqrt, exp } = Math;
 
   const freq = n => { // 'F#4' to hertz
     const [, l, s, o] = /^([A-G])(#?)(\d)$/.exec(n);
@@ -102,7 +103,7 @@
       const n = this.noise = c.createBuffer(1, c.sampleRate * 2, c.sampleRate), d = n.getChannelData(0);
       for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
       const k = this.clicks = c.createBuffer(1, c.sampleRate, c.sampleRate), q = k.getChannelData(0);
-      for (let i = 0; i < 30; i++) for (let j = 0; j < 160; j++) q[Math.floor(i * c.sampleRate / 30) + j] = (Math.random() * 2 - 1) * Math.exp(-j / 26);
+      for (let i = 0; i < 30; i++) for (let j = 0; j < 160; j++) q[floor(i * c.sampleRate / 30) + j] = (Math.random() * 2 - 1) * exp(-j / 26);
       this.loops = { sea: this.loop(this.noise, 'lowpass', 420), reel: this.loop(this.clicks, 'highpass', 1400), engine: this.loop(this.noise, 'lowpass', 90) };
       const set = this.levels; this.levels = {}; setInterval(() => this.tick(), 40); this.music(this.wanted, set);
     }
@@ -115,7 +116,7 @@
     }
     level(name, vol, rate = 1) {
       const was = this.levels[name]; // called every frame, so only real changes go through
-      if (this.ctx && was && Math.abs(was[0] - vol) < .01 && Math.abs(was[1] - rate) < .01) return;
+      if (this.ctx && was && abs(was[0] - vol) < .01 && abs(was[1] - rate) < .01) return;
       this.levels[name] = [vol, rate];
       if (!this.ctx) return;
       const l = this.loops[name], t = this.ctx.currentTime;
@@ -148,7 +149,7 @@
     hold(on) { // the band waits while the game is paused, and so does a whistle that was just about to start
       this.held = on; if (!this.ctx) return; const t = this.ctx.currentTime, w = this.booked; this.booked = null;
       if (on) { if (w?.t > t) { w.o.stop(t); this.due = [w.note, w.t - t, w.len, w.shake]; } return; }
-      if (this.next !== undefined) this.next = Math.max(this.next, t + .05); if (this.due) this.guide(...this.due); this.due = null;
+      if (this.next !== undefined) this.next = max(this.next, t + .05); if (this.due) this.guide(...this.due); this.due = null;
     }
     where() { return this.ctx && this.score ? this.step * this.score.bar - (this.next - this.ctx.currentTime) : null; } // seconds into the song
     tick() {
@@ -170,18 +171,18 @@
     pluck(f, bright) {
       const id = f.toFixed(1) + bright, sr = 22050;
       if (this.plucks[id]) return this.plucks[id];
-      const b = this.ctx.createBuffer(1, sr * .8, sr), d = b.getChannelData(0), N = Math.round(sr / f - .5), keep = bright ? .991 : .985;
+      const b = this.ctx.createBuffer(1, sr * .8, sr), d = b.getChannelData(0), N = round(sr / f - .5), keep = bright ? .991 : .985;
       let lp = 0;
       for (let i = 0; i < d.length; i++) {
         if (i < N) { lp += (Math.random() * 2 - 1 - lp) * (bright ? .95 : .45); d[i] = lp; }
-        else d[i] = (d[i - N] * .5 + d[Math.max(0, i - N - 1)] * .5) * keep;
+        else d[i] = (d[i - N] * .5 + d[max(0, i - N - 1)] * .5) * keep;
       }
       return this.plucks[id] = { b, rate: f * (N + .5) / sr }; // the loop is a whole number of samples; the rate puts it in tune
     }
     env(t, dur, vol, attack = .008, to = this.band) {
       const g = this.ctx.createGain();
       g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + attack);
-      g.gain.setValueAtTime(vol, t + Math.max(attack, dur * .7)); g.gain.exponentialRampToValueAtTime(.0008, t + dur + .06);
+      g.gain.setValueAtTime(vol, t + max(attack, dur * .7)); g.gain.exponentialRampToValueAtTime(.0008, t + dur + .06);
       g.connect(to); return g;
     }
     osc(type, f, t, dur, to) { const o = this.ctx.createOscillator(); o.type = type; o.frequency.setValueAtTime(f, t); o.connect(to); o.start(t); o.stop(t + dur + .1); return o; }
@@ -240,7 +241,7 @@
 
     // The tune as it should go, whistled softly an octave above him. It shakes where he has to.
     guide(note, wait, len, shake) {
-      if (!this.ctx) return; const c = this.ctx, t = c.currentTime + Math.max(.005, wait), f = freq(note) * 2, g = c.createGain(), o = this.osc('triangle', f, t, len, g); g.connect(this.band);
+      if (!this.ctx) return; const c = this.ctx, t = c.currentTime + max(.005, wait), f = freq(note) * 2, g = c.createGain(), o = this.osc('triangle', f, t, len, g); g.connect(this.band);
       g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(.2, t + .03); g.gain.setValueAtTime(.2, t + len - .1); g.gain.linearRampToValueAtTime(.0001, t + len - .03);
       this.booked = { o, t, note, len, shake };
       if (shake) { const v = c.createOscillator(), a = c.createGain(); v.frequency.value = 4.4; a.gain.value = f * .05; v.connect(a); a.connect(o.frequency); v.start(t + shake); v.stop(t + len + .1); }
@@ -250,7 +251,7 @@
     fxPlay(name, size = 1) {
       if (!this.ctx) return;
       const t = this.ctx.currentTime + .005, tone = (type, f, at, dur, vol, to) => { const o = this.osc(type, f, t + at, dur, this.env(t + at, dur, vol, .004, this.fx)); if (to) o.frequency.exponentialRampToValueAtTime(to, t + at + dur); };
-      const bell = at => [[1, .3], [2.76, .2], [5.4, .12], [8.9, .06]].forEach(([m, v]) => tone('sine', 620 * m, at, .5 / Math.sqrt(m), v));
+      const bell = at => [[1, .3], [2.76, .2], [5.4, .12], [8.9, .06]].forEach(([m, v]) => tone('sine', 620 * m, at, .5 / sqrt(m), v));
       ({
         splash: () => { this.hiss(t, .5 + size * .7, .5 * size, 'lowpass', 2600, this.fx, 260); this.hiss(t + .06, .9 * size, .16 * size, 'highpass', 3000); this.drum('don', t, .4 * size); },
         hit: () => { this.drum('don', t, 1); [0, .07, .14].forEach((a, i) => tone('square', 440 * 1.5 ** i, a, .1, .12)); },
@@ -268,7 +269,7 @@
         rooster: () => [[520, 700, 0, .13], [640, 860, .19, .11], [700, 1080, .36, .2], [1080, 620, .57, .55]].forEach(([a, b, at, d]) => { tone('sawtooth', a, at, d, .16, b); tone('square', a * 1.5, at, d, .06, b * 1.5); }),
         cut: () => { this.drum('don', t, 1.1); this.hiss(t, .5, .16, 'lowpass', 500, this.fx, 90); tone('sine', 62, 0, .8, .5, 38); },
         stand: () => { this.drum('don', t, 1.3); this.drum('don', t + .12, 1); tone('sine', 55, 0, 2.2, .6, 32); this.hiss(t, 2.4, .3, 'highpass', 4200); [110, 164.8, 220, 277.2, 329.6].forEach(f => tone('sawtooth', f, .02, 1.7, .07)); },
-        bubble: () => { const f = 523 * 2 ** ([0, 4, 5, 7, 11, 12, 16, 17, 19, 23, 24][Math.min(size, 11) - 1] / 12); tone('sine', f * .92, 0, .22, .13, f); tone('sine', f * 3, .01, .06, .04); }, // up the same scale as the song
+        bubble: () => { const f = 523 * 2 ** ([0, 4, 5, 7, 11, 12, 16, 17, 19, 23, 24][min(size, 11) - 1] / 12); tone('sine', f * .92, 0, .22, .13, f); tone('sine', f * 3, .01, .06, .04); }, // up the same scale as the song
         zap: () => { for (let i = 0; i < 5; i++) tone('square', 90 + i % 2 * 1400, i * .07, .05, .09); this.hiss(t, .35, .2, 'highpass', 3000); }, gate: () => { const f = 392 * 2 ** ([0, 4, 5, 7, 11][size % 5] / 12); tone('sine', f, 0, .5, .07); this.drum('ka', t, .16); },
         whale: () => { for (const [a, b, at, d] of [[210, 330, 0, 1.5], [340, 190, 1.7, 1.9], [150, 420, 4, 1.1]]) { tone('sine', a, at, d, .13, b); tone('triangle', a * 2.01, at + .03, d, .03, b * 2.01); } }, spin: () => { tone('sawtooth', 60, 0, 1.1, .05, 320); this.hiss(t, 1.3, .12, 'bandpass', 700, this.fx, 3200); for (let i = 0; i < 6; i++) this.hiss(t + .5 + i * .11 + (i > 3 ? .12 : 0), .03, .2, 'highpass', 2600); },
         lid: () => { this.hiss(t, .05, .4, 'bandpass', 1900); this.drum('ka', t + .03, .5); }, desk: () => { bell(0); }, poof: () => { this.drum('don', t, .8); this.hiss(t, 1.8, .4, 'lowpass', 1800, this.fx, 160); [988, 1319, 1976, 2637].forEach((f, i) => tone('sine', f, .2 + i * .12, .9, .05)); }, roll: () => { for (let i = 0; i < 22; i++) this.drum('ka', t + i * .07, .16 + i * .012); },

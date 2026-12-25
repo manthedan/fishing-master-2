@@ -3,8 +3,9 @@
    with the arms solved each frame so his hands stay on the rod and the reel. */
 (FM => {
   'use strict';
+  const { PI, sin, cos, abs, max, sqrt, exp } = Math;
   const { V, M, clamp, mix } = FM;
-  const D2R = Math.PI / 180;
+  const D2R = PI / 180;
 
   // ---------- The Master ----------
 
@@ -21,7 +22,7 @@
     return [mix(a[1], b[1], t), mix(a[2], b[2], t), mix(a[3], b[3], t)];
   };
 
-  const headMesh = () => new FM.Mesh().loft(HEAD, 16, { square: () => .92, v: y => 1 - Math.max(y, 0) / .235, bump: (u, j) => [0, u === .5 ? HEAD[j][4] : 0] });
+  const headMesh = () => new FM.Mesh().loft(HEAD, 16, { square: () => .92, v: y => 1 - max(y, 0) / .235, bump: (u, j) => [0, u === .5 ? HEAD[j][4] : 0] });
 
   function hairMesh() {
     // Where the hair starts, from the front of the head round to the nape.
@@ -29,10 +30,10 @@
     for (let j = 0; j <= 5; j++) {
       P.push([]);
       for (let i = 0; i <= 16; i++) {
-        const k = Math.abs(i % 16 - 8), a = Math.PI + 2 * Math.PI * i / 16, ii = i % 16;
-        const y = mix(edge[k] + (j ? 0 : (ii % 2 ? .007 : -.005)), .263, Math.sin(j / 5 * Math.PI / 2));
-        const [rx, zf, zb] = headAt(y * .235 / .263), s = Math.sin(a), c = Math.cos(a);
-        const q = j === 5 ? 0 : .013 + .007 * Math.sin(ii * 2.7 + j * 1.9) + (k < 3 ? .006 : 0);
+        const k = abs(i % 16 - 8), a = PI + 2 * PI * i / 16, ii = i % 16;
+        const y = mix(edge[k] + (j ? 0 : (ii % 2 ? .007 : -.005)), .263, sin(j / 5 * PI / 2));
+        const [rx, zf, zb] = headAt(y * .235 / .263), s = sin(a), c = cos(a);
+        const q = j === 5 ? 0 : .013 + .007 * sin(ii * 2.7 + j * 1.9) + (k < 3 ? .006 : 0);
         P[j].push([s * (rx + q), y, c * ((c > 0 ? zf : zb) + q)]);
       }
     }
@@ -42,7 +43,7 @@
   // Three hundred years of beard, with the eyebrows to match.
   function beardMesh() {
     const m = new FM.Mesh(), P = [[.052, .076, .088, .012], [.03, .078, .104, .004], [-.03, .07, .118, .01], [-.1, .058, .122, .03], [-.18, .04, .116, .05], [-.26, .018, .1, .07], [-.31, .003, .088, .084]], white = (j, i) => { const k = (i * 3 + j) % 4 === 0 ? .8 : 1.12; return [k, k, k * .98]; };
-    m.grid(P.map(([y, w, zf, z], j) => Array.from({ length: 9 }, (_, i) => { const a = (i / 8 - .5) * 3.5; return [Math.sin(a) * w, y + (j < 2 ? .06 * (1 - Math.cos(a)) : 0) + (i % 2 ? .008 : 0), z + Math.cos(a) * (zf - z)]; })), { ref: j => [0, P[j][0], 0], col: white });
+    m.grid(P.map(([y, w, zf, z], j) => Array.from({ length: 9 }, (_, i) => { const a = (i / 8 - .5) * 3.5; return [sin(a) * w, y + (j < 2 ? .06 * (1 - cos(a)) : 0) + (i % 2 ? .008 : 0), z + cos(a) * (zf - z)]; })), { ref: j => [0, P[j][0], 0], col: white });
     for (const s of [-1, 1]) m.poly([[0, .088, .108], [s * .03, .084, .108], [s * .066, .046, .092], [s * .03, .068, .108], [0, .074, .11]], [0, 0, 1], [1.15, 1.15, 1.12]).poly([[s * .008, .15, .104], [s * .04, .163, .104], [s * .074, .14, .078], [s * .04, .146, .102]], [0, 0, 1], [1.15, 1.15, 1.12]);
     return m;
   }
@@ -50,7 +51,7 @@
   function earMesh() {
     const m = new FM.Mesh();
     for (const s of [-1, 1]) m.loft([[-.01, .024, .013], [.008, .031, .018], [.017, .017, .010], [.012, .003, .003]], 8,
-      { m: M.mul(M.move(s * .074, .112, -.012), M.rz(-s * Math.PI / 2)), col: [.95, .86, .82] });
+      { m: M.mul(M.move(s * .074, .112, -.012), M.rz(-s * PI / 2)), col: [.95, .86, .82] });
     return m;
   }
 
@@ -58,7 +59,7 @@
     [-.02, .158, .112, .112], [.04, .153, .110, .104], [.10, .150, .110, .098], [.17, .158, .114, .104], [.24, .174, .118, .114],
     [.30, .188, .124, .122], [.335, .197, .138, .127], [.375, .209, .156, .131], [.42, .216, .157, .134], [.465, .214, .140, .131],
     [.505, .186, .112, .120], [.54, .118, .078, .096], [.57, .074, .063, .074], [.62, .062, .060, .064]];
-  const torsoMesh = () => new FM.Mesh().loft(TORSO, 16, { square: () => .84, v: y => 1 - Math.max(y, 0) / .62 });
+  const torsoMesh = () => new FM.Mesh().loft(TORSO, 16, { square: () => .84, v: y => 1 - max(y, 0) / .62 });
   // The aloha shirt: the same man, a little looser. The open collar is cut out of the texture.
   const shirtMesh = () => new FM.Mesh().loft([[-.085, .206, .150, .150], ...TORSO.slice(1, 11).map(([y, rx, zf, zb]) => [y, rx + .018, zf + .018, zb + .018]), [.545, .128, .096, .112], [.578, .092, .082, .092]], 16, { square: () => .86, v: y => 1 - (y + .085) / .663 });
   const sleeveMesh = () => new FM.Mesh().loft([[-.07, .035], [-.052, .075], [-.01, .098], [.05, .102], [.12, .1], [.17, .106]], 10, { uv: [0, .45, 1, 1] });
@@ -109,34 +110,34 @@
   }
 
   function reelMesh() { // x across the rod, y along it, z above it
-    const m = new FM.Mesh(), turn = M.rz(-Math.PI / 2), gold = [.93, .72, .26], steel = [.82, .85, .9];
+    const m = new FM.Mesh(), turn = M.rz(-PI / 2), gold = [.93, .72, .26], steel = [.82, .85, .9];
     m.loft([[-.05, .058], [-.038, .062]], 12, { m: turn, col: steel });
     m.loft([[.038, .062], [.05, .058]], 12, { m: turn, col: steel });
     m.loft([[-.038, .046], [.038, .046]], 12, { m: turn, col: [.96, .9, .62] });
     for (const s of [-1, 1]) {
-      m.loft([[.0505, .058], [.053, .034]], 12, { m: M.rz(-s * Math.PI / 2), col: steel });
-      m.loft([[.053, .034], [.060, .004]], 12, { m: M.rz(-s * Math.PI / 2), col: gold });
+      m.loft([[.0505, .058], [.053, .034]], 12, { m: M.rz(-s * PI / 2), col: steel });
+      m.loft([[.053, .034], [.060, .004]], 12, { m: M.rz(-s * PI / 2), col: gold });
     }
     m.box(0, 0, -.062, .03, .15, .014, steel);
     return m;
   }
   const crankMesh = () => new FM.Mesh().box(-.066, .026, 0, .012, .075, .016, [.9, .92, .95])
-    .loft([[0, .010], [.05, .017], [.058, .004]], 8, { m: M.mul(M.move(-.07, .055, 0), M.rz(Math.PI / 2)), col: [.12, .12, .14] });
+    .loft([[0, .010], [.05, .017], [.058, .004]], 8, { m: M.mul(M.move(-.07, .055, 0), M.rz(PI / 2)), col: [.12, .12, .14] });
 
   // A lei: blossoms strung on an ellipse in the xz plane, radius 1.
   function leiMesh() {
     const m = new FM.Mesh(), cols = [[1, .36, .55], [1, .95, .9], [1, .8, .25], [.95, .3, .42]];
     for (let i = 0; i < 26; i++) {
-      const a = i / 26 * Math.PI * 2, q = .19 + (i % 3) * .02;
-      m.loft([[-q / 2, .01], [0, q], [q / 2, .01]], 5, { m: M.put(Math.sin(a), 0, Math.cos(a), a, i * 1.3), col: cols[i % 4] });
+      const a = i / 26 * PI * 2, q = .19 + (i % 3) * .02;
+      m.loft([[-q / 2, .01], [0, q], [q / 2, .01]], 5, { m: M.put(sin(a), 0, cos(a), a, i * 1.3), col: cols[i % 4] });
     }
     return m;
   }
 
   // Two-bone reach: where the elbow goes so the fist lands on `to`.
   function reach(from, to, a, b, pole) {
-    const v = V.sub(to, from), d = clamp(V.len(v), Math.abs(a - b) + .01, a + b - .002), u = V.norm(v);
-    const c = (a * a + d * d - b * b) / (2 * a * d), h = a * Math.sqrt(Math.max(0, 1 - c * c));
+    const v = V.sub(to, from), d = clamp(V.len(v), abs(a - b) + .01, a + b - .002), u = V.norm(v);
+    const c = (a * a + d * d - b * b) / (2 * a * d), h = a * sqrt(max(0, 1 - c * c));
     const p = V.norm(V.mad(pole, u, -V.dot(pole, u)));
     return { elbow: V.add(V.mad(from, u, a * c), V.mul(p, h)), hand: V.mad(from, u, d), p };
   }
@@ -198,7 +199,7 @@
   FM.drawRod = ({ R, master: A, dyn }, root, o) => {
     // It leaves the belt socket straight, then bends towards the fish.
     const e = o.lift, s = o.swing || 0, LEN = 1.95, N = 13;
-    const butt = M.at(root, [0, .07 + (o.raise || 0), .19]), dir = V.norm(M.dir(root, [Math.sin(s) * Math.cos(e), Math.sin(e), Math.cos(s) * Math.cos(e)]));
+    const butt = M.at(root, [0, .07 + (o.raise || 0), .19]), dir = V.norm(M.dir(root, [sin(s) * cos(e), sin(e), cos(s) * cos(e)]));
     const pts = [butt];
     let p = butt;
     for (let i = 1; i <= N; i++) {
@@ -285,7 +286,7 @@
   };
 
   function fishMesh(spec) {
-    const m = new FM.Mesh(), dark = spec.fin, lift = M.rx(Math.PI / 2);
+    const m = new FM.Mesh(), dark = spec.fin, lift = M.rx(PI / 2);
     m.loft(spec.body, 12, { m: lift, v: z => .5 - z });
     const tex = { uv: [[.49, .5], [.51, .5], [.51, .52], [.49, .52]] }; // the pale belly, so a fin shows its own colour
     for (const f of spec.fins) for (let i = 0; i < f.length - 1; i++) {
@@ -311,8 +312,8 @@
   // The lure: a pink and silver skirt that a marlin takes for a squid.
   FM.makeLure = () => {
     const m = new FM.Mesh(), pink = [1, .25, .55];
-    m.loft([[-.5, .10], [-.2, .13], [0, .11], [.1, .10]], 10, { m: M.rx(Math.PI / 2), bump: u => [Math.sin(u * 50) * .05, 0], col: (j, i) => i % 2 ? pink : [.7, .8, 1] });
-    m.loft([[.1, .10], [.2, .11], [.36, .07], [.4, .01]], 8, { m: M.rx(Math.PI / 2), col: [.9, .95, 1] });
+    m.loft([[-.5, .10], [-.2, .13], [0, .11], [.1, .10]], 10, { m: M.rx(PI / 2), bump: u => [sin(u * 50) * .05, 0], col: (j, i) => i % 2 ? pink : [.7, .8, 1] });
+    m.loft([[.1, .10], [.2, .11], [.36, .07], [.4, .01]], 8, { m: M.rx(PI / 2), col: [.9, .95, 1] });
     return m;
   };
 
@@ -321,7 +322,7 @@
   FM.makeHonu = R => {
     const skin = [.36, .46, .26], shell = new FM.Mesh(), head = new FM.Mesh(), flip = new FM.Mesh();
     shell.loft([[-.12, .1], [-.09, .36, .44], [0, .46, .56], [.12, .42, .50], [.22, .28, .33], [.26, .03]], 16);
-    head.loft([[.4, .10], [.54, .11, .10], [.68, .145, .12, .13], [.80, .13, .10, .11], [.88, .07], [.90, .01]], 10, { m: M.put(0, .02, 0, 0, Math.PI / 2 - .32), col: skin.map(x => x * 1.25) });
+    head.loft([[.4, .10], [.54, .11, .10], [.68, .145, .12, .13], [.80, .13, .10, .11], [.88, .07], [.90, .01]], 10, { m: M.put(0, .02, 0, 0, PI / 2 - .32), col: skin.map(x => x * 1.25) });
     for (const s of [-1, 1]) {
       head.box(s * .115, .33, .70, .05, .07, .07, [.96, .96, .9]).box(s * .132, .33, .72, .035, .045, .05, [.04, .04, .05]);
       head.poly([[0, .13, .53], [s * .16, .21, .52], [s * .16, .05, .52]], [0, 0, 1], [.85, .1, .1]);
@@ -331,7 +332,7 @@
     return { draw(m, slap, other = .15) {
       R.draw(S, { m, tex: FM.T.honu }); R.draw(H, { m });
       R.draw(F, { m: M.mul(m, M.move(.36, .04, .26), M.rz(slap)) });
-      R.draw(F, { m: M.mul(m, M.move(-.36, .04, .26), M.ry(Math.PI), M.scale(1, 1, -1), M.rz(other)) });
+      R.draw(F, { m: M.mul(m, M.move(-.36, .04, .26), M.ry(PI), M.scale(1, 1, -1), M.rz(other)) });
       for (const s of [-1, 1]) R.draw(F, { m: M.mul(m, M.move(s * .24, -.02, -.42), M.scale(s, 1, 1), M.ry(.95), M.rz(-.12 + (other === .15 ? 0 : slap * .3)), M.scale(.52)) });
     } };
   };
@@ -411,9 +412,9 @@
 
   // Flag flying from the hardtop. Rebuilt every frame so that it can wave.
   FM.drawFlag = (R, dyn, boat, t, wind = 1) => {
-    const at = (i, j) => { const u = i / 8; return [u * 1.9, 6.95 - j * .55 - u * .1, -1.3 + u * 1.2 + Math.sin(t * 7 - u * 6) * .22 * u * wind]; };
+    const at = (i, j) => { const u = i / 8; return [u * 1.9, 6.95 - j * .55 - u * .1, -1.3 + u * 1.2 + sin(t * 7 - u * 6) * .22 * u * wind]; };
     for (let i = 0; i < 8; i++) for (let j = 0; j < 2; j++) {
-      const k = .8 + .25 * Math.sin(t * 7 - i / 8 * 6 + 1);
+      const k = .8 + .25 * sin(t * 7 - i / 8 * 6 + 1);
       dyn.quad(at(i, j), at(i + 1, j), at(i + 1, j + 1), at(i, j + 1), [i / 8, j / 2, (i + 1) / 8, (j + 1) / 2], [k, k, k]);
     }
     R.flush(dyn, { m: boat, tex: FM.T.flag, kind: 2 });
@@ -425,16 +426,16 @@
   // ---------- Hawaiʻi: three volcanoes on the horizon, bow side ----------
 
   FM.makeIsland = () => {
-    const m = new FM.Mesh(), N = 90, bump = (a, c, w, h) => h * Math.exp(-(((a - c) / w) ** 2)), r = FM.rng(77);
+    const m = new FM.Mesh(), N = 90, bump = (a, c, w, h) => h * exp(-(((a - c) / w) ** 2)), r = FM.rng(77);
     const far = [], near = [];
     for (let i = 0; i <= N; i++) {
       const a = mix(-108, 104, i / N), end = clamp((a + 108) / 12) * clamp((104 - a) / 16);
-      const j = (r() - .5), x = Math.sin(a * D2R), z = -Math.cos(a * D2R);
+      const j = (r() - .5), x = sin(a * D2R), z = -cos(a * D2R);
       const hi = end * (bump(a, 42, 40, 74) + bump(a, -52, 24, 62) + bump(a, -53, 4, 5) + 3) * 1.4 + j * 1.2;      // Mauna Loa, Mauna Kea
       const lo = end * (bump(a, -8, 20, 44) + bump(a, 66, 22, 14) + bump(a, -70, 26, 12) + 4) * 1.4 + j * 2.4;      // Hualālai and the coast
       far.push([[x * 700, -3, z * 700], [x * 700, hi, z * 700]]); near.push([[x * 640, -3, z * 640], [x * 640, lo * .45, z * 640], [x * 640, lo, z * 640]]);
     }
-    const strip = (P, cols) => m.grid(P[0].map((_, j) => P.map(p => p[j])), { ref: () => [0, -40, 0], col: (j, i) => cols[j].map(x => x * (1 + .12 * Math.sin(i * 1.7 + j)) ) });
+    const strip = (P, cols) => m.grid(P[0].map((_, j) => P.map(p => p[j])), { ref: () => [0, -40, 0], col: (j, i) => cols[j].map(x => x * (1 + .12 * sin(i * 1.7 + j)) ) });
     strip(far, [[.50, .64, .84], [.31, .43, .69]]);
     strip(near, [[.34, .50, .40], [.22, .40, .34], [.26, .40, .52]]);
     return m;

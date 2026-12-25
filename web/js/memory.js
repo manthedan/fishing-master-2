@@ -2,13 +2,14 @@
    eaten by something, so only what makes sense is read from it. */
 (FM => {
   'use strict';
+  const { min, max, round, imul } = Math;
   const SAVE = 'fishing-master-2', COPY = SAVE + '-copy', SLOTS = ['now', 'weekend', 'deep'], COUNTS = { days: 'd', champ: 'c', palace: 'p' }, PLACES = ['print', 'sheet', 'talk', 'shop', 'sleep'];
   const box = v => v && typeof v === 'object' && !Array.isArray(v) ? v : {}, list = v => Array.isArray(v) ? v : [];
-  const num = (v, top = 1e7) => typeof v === 'number' && v > 0 ? Math.min(v, top) : 0, whole = (v, top) => Math.round(num(v, top)), weight = v => whole(v, 9999);
+  const num = (v, top = 1e7) => typeof v === 'number' && v > 0 ? min(v, top) : 0, whole = (v, top) => round(num(v, top)), weight = v => whole(v, 9999);
 
   // Every game has a number, which is the moment it began. One from before they had numbers gets it from what is in it.
-  let newest = 0; FM.number = () => newest = Math.max(Date.now(), newest + 1);
-  const numbered = (o, id) => { o.id = whole(id, 1e15) || [...JSON.stringify(o)].reduce((h, c) => Math.imul(h, 31) + c.charCodeAt(0) >>> 0, 7) + 1; return o; };
+  let newest = 0; FM.number = () => newest = max(Date.now(), newest + 1);
+  const numbered = (o, id) => { o.id = whole(id, 1e15) || [...JSON.stringify(o)].reduce((h, c) => imul(h, 31) + c.charCodeAt(0) >>> 0, 7) + 1; return o; };
 
   const readCup = saved => {
     const c = box(saved), day = whole(c.day), evening = !!c.evening; if (c !== saved || !FM.DAYS[day]) return null;
@@ -31,7 +32,7 @@
     for (const k of ['till', 'coffee']) if (num(r[k])) run[k] = num(r[k], 24);
     if (run.over && (cup || typeof r.best === 'number')) run.best = whole(r.best); // there once the day has been counted
     if (!cup) numbered(run, r.id);
-    return { mode: typeof mode === 'string' ? mode : '', place: PLACES.includes(place) ? place : undefined, run, clock: Math.max(7, num(clock, 24)), cup };
+    return { mode: typeof mode === 'string' ? mode : '', place: PLACES.includes(place) ? place : undefined, run, clock: max(7, num(clock, 24)), cup };
   };
 
   const parse = text => { try { return box(JSON.parse(text)); } catch (e) { return {}; } }; // it is not a memory card
@@ -75,8 +76,8 @@
   FM.lookAgain = card => { // and says whether there is something in this hand that is not on the card
     const text = load(SAVE), raw = parse(text); if (!text || text === last) return false; if (!Object.keys(raw).length) return true;
     const was = FM.readCard(last), mine = FM.readCard(JSON.stringify(card)), theirs = FM.readCard(text), news = theirs.over.filter(t => !mine.over.includes(t) && !(mine.over.length === KEPT && order(t, mine.over[0]) < 0)); last = text;
-    for (const k of ['best', 'pearls', 'man', 'film']) card[k] = Math.max(mine[k], theirs[k]);
-    for (const k in COUNTS) card[k] = Math.max(theirs[k], mine[k] + news.filter(t => t.endsWith(COUNTS[k])).length);
+    for (const k of ['best', 'pearls', 'man', 'film']) card[k] = max(mine[k], theirs[k]);
+    for (const k in COUNTS) card[k] = max(theirs[k], mine[k] + news.filter(t => t.endsWith(COUNTS[k])).length);
     for (const k in theirs.fish) if (theirs.fish[k] > (card.fish[k] || 0)) { card.fish[k] = theirs.fish[k]; card.when[k] = theirs.when[k]; }
     Object.assign(card.seen, theirs.seen); card.over = [...mine.over, ...news];
     for (const k of ['shirt', 'beard']) if (k in raw && mine[k] === was[k]) card[k] = theirs[k];

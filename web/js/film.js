@@ -3,11 +3,12 @@
    pull in the middle of a fight. shore.js adds the harbour and the ending. */
 (FM => {
   'use strict';
-  const { M, clamp, mix, calm } = FM, D2R = Math.PI / 180;
+  const { PI, sin, cos, floor } = Math;
+  const { M, clamp, mix, calm } = FM, D2R = PI / 180;
   const NO_HANDS = { x: 0, y: 0, reel: false, kiai: false, tap: false, bow: false, less: false, more: false, hit: {}, at: null, go: false };
 
   // Something that is heard again and again in a shot: the step of one.
-  FM.every = (gap, sound) => (g, w, dt, t) => { if (Math.floor(t / gap) !== Math.floor((t - dt) / gap)) g.fx(sound); };
+  FM.every = (gap, sound) => (g, w, dt, t) => { if (floor(t / gap) !== floor((t - dt) / gap)) g.fx(sound); };
 
   // ---------- The understudy ----------
 
@@ -48,13 +49,13 @@
     { len: 3.7, draw(g, w, t) { at(w, { eye: [-6 + t, 21, 76], to: [0, 3, 0], fov: 34 }, FM.light(8.6)); const b = w.pose(0, 0, .6); w.drift(M.mul(b, M.ry(.6))); w.drawBoat(b); w.drawMaster(b, { lift: .8, load: .1, pull: [0, 0, 30] }); } },
     { len: 4, draw(g, w, t, k) { const b = M.move(0, .1, 0); at(w, { eye: [.3, 1.92, 2.5 - .8 * k], to: [0, 1.87, .4], fov: 24, sun: [.5, .55, .8] }, FM.light(9)); w.drawBoat(b, { cabin: true }); w.drawMaster(b, { lift: -.1, swing: .5, load: 0, pull: [2, 0, 5], look: t > 2.2 && t < 2.36 ? 'shut' : 'face' }); } },
     { len: 3.4, draw(g, w, t, k) {
-      at(w, { eye: [0, .7, 6], to: [0, 4.2, -8], fov: 62 }, FM.light(8)); const q = clamp(k * 1.25 - .1), a = q * Math.PI, p = [mix(5.6, -5.6, q), -1 + Math.sin(a) * 6, -7 + q * 5];
-      w.drawFish('marlin', w.fishAt(p, [-1, Math.cos(a) * 1.5, .4], 4.6, -.3), { arch: -.4, speed: 9 }); if (q > 0 && q < 1 && Math.random() < .6) w.spray(p, [Math.random() - .5, 1, Math.random() - .5], .3, 1, .9); w.drawSpray([1, .95, .85]);
+      at(w, { eye: [0, .7, 6], to: [0, 4.2, -8], fov: 62 }, FM.light(8)); const q = clamp(k * 1.25 - .1), a = q * PI, p = [mix(5.6, -5.6, q), -1 + sin(a) * 6, -7 + q * 5];
+      w.drawFish('marlin', w.fishAt(p, [-1, cos(a) * 1.5, .4], 4.6, -.3), { arch: -.4, speed: 9 }); if (q > 0 && q < 1 && Math.random() < .6) w.spray(p, [Math.random() - .5, 1, Math.random() - .5], .3, 1, .9); w.drawSpray([1, .95, .85]);
     } },
     ...['run', 'bow', 'slap', 'taiso'].map(cutTo),
     { len: .56, draw(g, w) { at(w, { eye: [2.2, 2.7, -.6], to: [2.6, 2.7, 4], fov: 46, sun: [-.3, .6, -.8] }, FM.light(16.8)); w.drawHarbor(FM.CORNER); } },
     { len: .7, draw(g, w) { g.closeUp('fierce', 11); } },
-    { len: 4.2, draw(g, w, t, k) { const b = M.move(0, .1 + Math.sin(t) * .02, 0); at(w, { eye: [.5 - k * .3, 1.92, -2.7], to: [0, 1.72, 4], fov: 40 }, FM.light(17.75)); w.drawBoat(b, { cabin: false }); w.drawMaster(b, { ...FM.fightPose(.1, -.9), load: 0, pull: [9, 0, 30] }); w.birds(-6, 26, 1, 5); } },
+    { len: 4.2, draw(g, w, t, k) { const b = M.move(0, .1 + sin(t) * .02, 0); at(w, { eye: [.5 - k * .3, 1.92, -2.7], to: [0, 1.72, 4], fov: 40 }, FM.light(17.75)); w.drawBoat(b, { cabin: false }); w.drawMaster(b, { ...FM.fightPose(.1, -.9), load: 0, pull: [9, 0, 30] }); w.birds(-6, 26, 1, 5); } },
     { len: .8, soft: true, plain: true, draw(g) { g.hud.fill('#000'); } },
   ];
   [0, 1, 2, 3, , , , , , , 4].forEach((n, i) => { OPENING[i].say = FM.OPENING[n]; });
@@ -107,11 +108,11 @@
       this.idle = i.go || i.x || i.y ? 0 : this.idle + dt; if (this.idle > WAIT) return this.opening();
       const was = this.cur, [y, gap] = this.spread(), k = this.t > .35 ? this.pick(i, this.rows.map(r => r[0]), { x: 158, y: y - 4, w: 162, gap }) : -1; if (this.sure && this.cur !== was) { this.sure = 0; this.rows = this.choices(); } if (k >= 0) { this.fx('start'); this.rows[k][1](); }
     },
-    spread() { const n = this.rows.length; return n < 6 ? [133, 17] : [127, Math.floor(98 / n)]; }, // the more he has started, the closer they stand
+    spread() { const n = this.rows.length; return n < 6 ? [133, 17] : [127, floor(98 / n)]; }, // the more he has started, the closer they stand
     draw_title() {
-      const w = this.world, t = w.t, b = M.move(0, .1 + Math.sin(t * .8) * .03, 0); at(w, { eye: [-.95, 1.98, -2.35], to: [-1.02, 1.86, 6], fov: 45 }, FM.light(17.35), .6);
-      const q = this.t % 7 / 1.7; if (q < 1) { const a = q * Math.PI, p = [-21 - q * 9, -1.5 + Math.sin(a) * 7, 46]; w.drawFish('marlin', w.fishAt(p, [-1, Math.cos(a) * 1.4, .1], 7), { arch: -.4 }); if (q > .04) this.splashed = false; } else if (q < 1.1 && !this.splashed) { this.splashed = true; w.splash([-30, 0, 46], 3, 40); }
-      w.birds(4, 40, 2, 6); w.drawRings(); w.drawBoat(b, { cabin: false }); w.drawMaster(b, { ...FM.fightPose(.15 + Math.sin(t * 1.1) * .04, -1), elbows: .35, load: .05, pull: [14, 0, 30] }); w.drawSpray([1, .8, .7]);
+      const w = this.world, t = w.t, b = M.move(0, .1 + sin(t * .8) * .03, 0); at(w, { eye: [-.95, 1.98, -2.35], to: [-1.02, 1.86, 6], fov: 45 }, FM.light(17.35), .6);
+      const q = this.t % 7 / 1.7; if (q < 1) { const a = q * PI, p = [-21 - q * 9, -1.5 + sin(a) * 7, 46]; w.drawFish('marlin', w.fishAt(p, [-1, cos(a) * 1.4, .1], 7), { arch: -.4 }); if (q > .04) this.splashed = false; } else if (q < 1.1 && !this.splashed) { this.splashed = true; w.splash([-30, 0, 46], 3, 40); }
+      w.birds(4, 40, 2, 6); w.drawRings(); w.drawBoat(b, { cabin: false }); w.drawMaster(b, { ...FM.fightPose(.15 + sin(t * 1.1) * .04, -1), elbows: .35, load: .05, pull: [14, 0, 30] }); w.drawSpray([1, .8, .7]);
       this.hud.logo(203, 52, .46); this.hud.menu(this.rows.map(r => r[0]), this.cur, 174, ...this.spread(), 156); this.hud.mid('(C) 1998 SEA COMPUTER ENTERTAINMENT', 160, 229);
     },
 
@@ -134,7 +135,7 @@
     },
     draw_vs() {
       const w = this.world, { kind, lb } = this.bout, sp = FM.SPECIES[kind], t = this.t, off = this.corners(t);
-      FM.drawFree(w, M.put(-1.12 - off, -1.0, 0, .3, 0, 2.5), { left: [-.16, .27, .2], right: [.16, .31, .22], nod: .04, lean: Math.sin(t * 2) * .01 });
+      FM.drawFree(w, M.put(-1.12 - off, -1.0, 0, .3, 0, 2.5), { left: [-.16, .27, .2], right: [.16, .31, .22], nod: .04, lean: sin(t * 2) * .01 });
       const len = kind === 'vend' ? 1.62 : kind === 'mola' ? 1.5 : 2.2; w.drawCatch(sp.model, [1.2 + off, kind === 'vend' ? 0 : .5, 0], kind === 'vend' ? [-.35, 0, 1] : [-1, .12, .42], len, { speed: 6, swim: .7 });
       this.hud.versus(kind, lb, t);
     },

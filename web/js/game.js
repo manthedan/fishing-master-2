@@ -3,7 +3,8 @@
    cover is here too. film.js and shore.js add what happens before and after. */
 (FM => {
   'use strict';
-  const { V, M, clamp, mix, ease, seaH, block } = FM;
+  const { PI, sin, cos, abs, min, max, floor, exp, sign } = Math;
+  const { V, M, clamp, mix, ease, seaH, block, BARE } = FM;
   const { WARN, APEX, LEAP } = FM.JUMP;
   const $ = id => document.getElementById(id);
   // The cover: deep summer blue, hard sun, the marlin hanging clear of the rod.
@@ -38,7 +39,7 @@
       if (this.paused) this.input.rest();
       else {
         const i = this.input.read();
-        this.t += dt; this.wipe = Math.max(0, this.wipe - dt * 3.4);
+        this.t += dt; this.wipe = max(0, this.wipe - dt * 3.4);
         this.world.step(dt);
         this['step_' + this.mode](dt, i);
       }
@@ -57,7 +58,7 @@
     chat(name, always) { if (always || !this.hud.note) this.hud.comment(name); }
     // A list on the screen: up and down, then the reel, or a finger on the row. Gives the row chosen, or -1.
     pick(i, rows, { x, y, w, gap, twice = false }) {
-      const n = rows.length, was = this.cur, k = i.at && i.at[0] > x && i.at[0] < x + w ? Math.floor((i.at[1] - y) / gap) : -1, on = k >= 0 && k < n;
+      const n = rows.length, was = this.cur, k = i.at && i.at[0] > x && i.at[0] < x + w ? floor((i.at[1] - y) / gap) : -1, on = k >= 0 && k < n;
       this.cur = on ? k : (this.cur + i.hit.down - i.hit.up + n) % n;
       if (this.cur !== was) { this.fx('ui'); this.tell(rows[this.cur]); }
       return i.tap || on && (!twice || k === was) ? this.cur : -1;
@@ -69,21 +70,21 @@
       const w = this.world, was = this.leapT;
       this.leapT = (was + dt / 8) % 1;
       const u = clamp(this.leapT / .84), q = 2 * u - 1;
-      this.leapS = .5 + .5 * Math.sign(q) * Math.abs(q) ** 2.4;          // hangs at the top, as covers do
+      this.leapS = .5 + .5 * sign(q) * abs(q) ** 2.4;          // hangs at the top, as covers do
       const at = FM.leap(FM.coverCam(M.move(0, .1, 0), FM.COVER), this.leapS, 4, COVER_LEAP);
       if (this.leapT < was || (was < .84 && this.leapT >= .84)) w.splash(at.back, 1.6, 80);
       if (this.leapT < .84 && Math.random() < dt * 34) w.splash(at.back, .5 + Math.random() * .7, 5);
       if (Math.random() < dt * .8) w.splash([4.35, .1, .5], .6, 26);
     }
     draw_cover() {
-      const w = this.world, L = { ...FM.light(10.6), ...COVER_LIGHT }, boat = M.mul(M.move(0, .1 + Math.sin(w.t * .8) * .035, 0), M.rz(Math.sin(w.t * .6) * .012)), cam = FM.coverCam(M.move(0, .1, 0), FM.COVER);
+      const w = this.world, L = { ...FM.light(10.6), ...COVER_LIGHT }, boat = M.mul(M.move(0, .1 + sin(w.t * .8) * .035, 0), M.rz(sin(w.t * .6) * .012)), cam = FM.coverCam(M.move(0, .1, 0), FM.COVER);
       w.flow = [0, -w.t * 1.6];
       w.begin({ ...cam, sun: [-.66, .62, .34] }, L); w.sea(); w.drift(boat); w.drawRings();
       const at = FM.leap(cam, this.leapS, 4, COVER_LEAP), fish = w.fishAt(at.p, at.head, 4.1, .15);
       if (this.leapT < .84) w.drawFish('marlin', fish, { swim: .9, arch: -.55, speed: 5 });
       w.drawBoat(boat, { cabin: false });
-      const mouth = V.mad(at.p, at.head, 1.35), k = Math.sin(w.t * 1.3), lift = .4 + k * .02, swing = .9;
-      const hips = M.mul(boat, M.move(...FM.HIPS)), along = M.dir(hips, [Math.sin(swing) * Math.cos(lift), Math.sin(lift), Math.cos(swing) * Math.cos(lift)]);
+      const mouth = V.mad(at.p, at.head, 1.35), k = sin(w.t * 1.3), lift = .4 + k * .02, swing = .9;
+      const hips = M.mul(boat, M.move(...FM.HIPS)), along = M.dir(hips, [sin(swing) * cos(lift), sin(lift), cos(swing) * cos(lift)]);
       const rightHand = V.mad(M.at(hips, [0, .07, .19]), along, .1); // on the grip, so that the reel shows
       const m = w.drawMaster(boat, { shirt: false, lift, swing, twist: -.25, turn: .22, nod: -.1, lean: .02 + k * .015, load: .5, crank: 2.2, rightHand, pull: this.leapT < .84 ? mouth : at.foot });
       w.line(m.tip, this.leapT < .84 ? mouth : at.foot, .25); w.drawSpray();
@@ -107,7 +108,7 @@
     // At every fish, landed or lost. The last one ends the day, which counts once, and at once, in case the page goes away.
     settle() {
       const { run: r, card, cup } = this;
-      if (r.over && r.best === undefined) { r.best = card.best; card.best = Math.max(r.best, r.points); FM.finish(card, cup ? `${cup.id}.${cup.day}.${cup.tries}` : r.id, 'd'); if (cup) cup.endDay(r.points, r.money); }
+      if (r.over && r.best === undefined) { r.best = card.best; card.best = max(r.best, r.points); FM.finish(card, cup ? `${cup.id}.${cup.day}.${cup.tries}` : r.id, 'd'); if (cup) cup.endDay(r.points, r.money); }
       this.keep();
     }
     resume({ mode, place, run, clock = 7, cup, deep }) {
@@ -128,8 +129,8 @@
     }
     step_troll(dt, i) {
       const tr = this.troll, w = this.world, { day, run } = this; tr.step(dt, i);
-      const c = this.clock = Math.min(this.clock + dt / FM.HOUR, tr.big ? 17.5 : 24), till = run.till ?? c, past = h => till < h && c >= h; run.till = c; // a fish takes a while, and what happened meanwhile still counts
-      if (Math.floor(c) > Math.floor(till)) this.keep(); // on the hour, in case the page goes without a word
+      const c = this.clock = min(this.clock + dt / FM.HOUR, tr.big ? 17.5 : 24), till = run.till ?? c, past = h => till < h && c >= h; run.till = c; // a fish takes a while, and what happened meanwhile still counts
+      if (floor(c) > floor(till)) this.keep(); // on the hour, in case the page goes without a word
       if (!tr.big && c > 16.6) { tr.callBoss(day.boss); this.say(day.boss, 2.8); this.chat(day.boss, true); this.snd.music('strike'); this.fx('clap'); }
       if (!tr.big && !run.found && c > day.find && !tr.schools.some(s => s.kind === 'vend')) { // it waits for him, all day if it has to
         tr.spawn(0, 'vend'); if (!run.told) { run.told = true; this.say('vend', 2.6, true); this.chat('vend', true); }
@@ -141,7 +142,7 @@
       this.camHead = ease(this.camHead, tr.head, 2.2, dt); this.snd.level('engine', .5 + tr.speed * .03, .7 + tr.speed * .05);
       const [dx, dz] = tr.dir(), sx = tr.x - dx * 2.7, sz = tr.z - dz * 2.7;
       this.dist = (this.dist || 0) + tr.speed * dt;
-      if (!this.trail.length || this.dist - this.trail[0].d > 1.4) { this.trail.unshift({ x: sx, z: sz, d: this.dist }); this.trail.length = Math.min(this.trail.length, 40); }
+      if (!this.trail.length || this.dist - this.trail[0].d > 1.4) { this.trail.unshift({ x: sx, z: sz, d: this.dist }); this.trail.length = min(this.trail.length, 40); }
       if (tr.speed > 10) for (const s of [-1, 1]) w.spray([tr.x + dx * 6 - dz * s * 1.5, .5, tr.z + dz * 6 + dx * s * 1.5], [-dz * s * 3 + dx * 5, 2.5 + Math.random() * 2, dx * s * 3 + dz * 5], .7, 1, .6);
       if (this.pod && (this.pod.t += dt) > 7) this.pod = null;
       tr.read({ tooFast: () => this.say('tooFast', 1.4, true), bite: e => this.enter('strike', e) });
@@ -149,7 +150,7 @@
     get bowAt() { return this.day.rain ? this.day.rain + 1.9 : 15.7; } // when the rainbow is brightest
     draw_troll(dt) {
       const w = this.world, tr = this.troll, L = FM.light(this.clock), [cx, cz] = tr.dir(this.camHead), boat = w.pose(tr.x, tr.z, tr.head), { rain } = this.day;
-      const cam = { eye: [tr.x - cx * 13.5, 6.1, tr.z - cz * 13.5], to: [tr.x + cx * 9, 2.6, tr.z + cz * 9], fov: 52, rainbow: Math.exp(-(((this.clock - this.bowAt) / .7) ** 2)) };
+      const cam = { eye: [tr.x - cx * 13.5, 6.1, tr.z - cz * 13.5], to: [tr.x + cx * 9, 2.6, tr.z + cz * 9], fov: 52, rainbow: exp(-(((this.clock - this.bowAt) / .7) ** 2)) };
       w.flow = [0, 0]; w.begin(cam, L); w.sea();
       const last = this.trail.length, head = { x: M.at(boat, [0, 0, 2.6])[0], z: M.at(boat, [0, 0, 2.6])[2], d: this.dist };
       if (last > 1) w.wake([head, ...this.trail].map((p, i) => ({ x: p.x, z: p.z, w: 1 + i * .13, k: .85 * (1 - i / last), v: p.d })));
@@ -158,12 +159,12 @@
         const sp = FM.SPECIES[s.kind];
         if (s.kind === 'vend') w.glow(s.x, s.z);
         if (sp.model !== 'marlin') continue;
-        const a = s.turn, p = [s.x + Math.cos(a) * 6, 0, s.z + Math.sin(a) * 6], big = FM.fishLength(s.kind, sp.boss ? sp.lb[1] * .86 : 400) * 1.3; p[1] = seaH(p[0], p[2], w.t) - big * .1;
-        w.drawFish('marlin', w.fishAt(p, [-Math.sin(a), 0, Math.cos(a)], big));
+        const a = s.turn, p = [s.x + cos(a) * 6, 0, s.z + sin(a) * 6], big = FM.fishLength(s.kind, sp.boss ? sp.lb[1] * .86 : 400) * 1.3; p[1] = seaH(p[0], p[2], w.t) - big * .1;
+        w.drawFish('marlin', w.fishAt(p, [-sin(a), 0, cos(a)], big));
       }
       if (this.pod) for (let i = 0; i < 4; i++) {
-        const q = (this.pod.t * .62 + i * .23) % 1, s = this.pod.side, side = s * (3.6 + i * 1.15), f = 1.5 + i * 2.6 + (q - .5) * 5, [dx, dz] = tr.dir(), y = -.5 + Math.sin(q * Math.PI) * 2.3, pitch = Math.cos(q * Math.PI) * .9;
-        w.drawFish('dolphin', w.fishAt([tr.x + dx * f - dz * side, y, tr.z + dz * f + dx * side], [dx * Math.cos(pitch), Math.sin(pitch), dz * Math.cos(pitch)], 2.1, i === 1 ? q * 12 : 0), { swim: .3 });
+        const q = (this.pod.t * .62 + i * .23) % 1, s = this.pod.side, side = s * (3.6 + i * 1.15), f = 1.5 + i * 2.6 + (q - .5) * 5, [dx, dz] = tr.dir(), y = -.5 + sin(q * PI) * 2.3, pitch = cos(q * PI) * .9;
+        w.drawFish('dolphin', w.fishAt([tr.x + dx * f - dz * side, y, tr.z + dz * f + dx * side], [dx * cos(pitch), sin(pitch), dz * cos(pitch)], 2.1, i === 1 ? q * 12 : 0), { swim: .3 });
       }
       w.drawBoat(boat);
       const [lx, lz] = tr.lure(), m = w.drawMaster(boat, { lift: .75, load: .2, pull: [lx, 0, lz] });
@@ -193,20 +194,20 @@
       }
     }
     draw_strike(dt) {
-      const w = this.world, s = this.strike, sp = FM.SPECIES[s.kind], len = FM.fishLength(s.kind, this.lb), R = this.R, t = w.t, far = Math.max(1, len / 2.5);
+      const w = this.world, s = this.strike, sp = FM.SPECIES[s.kind], len = FM.fishLength(s.kind, this.lb), R = this.R, t = w.t, far = max(1, len / 2.5);
       const deep = [.02, .17, .38], cam = { eye: [4.3 * far, .35, .9 * far], to: [0, .1, .95 * far], fov: 50 };
       w.cam = { ...cam, f: [-1, 0, 0], right: [0, 0, -1], up: [0, 1, 0] };
-      R.begin({ ...cam, eye: cam.eye, near: .1, far: 90, fov: 50 * Math.PI / 180, sun: [.35, 1, .2], sunC: [.75, .95, 1], amb: [.42, .62, .8], fog: [4, 30], fogC: deep, time: t });
+      R.begin({ ...cam, eye: cam.eye, near: .1, far: 90, fov: 50 * PI / 180, sun: [.35, 1, .2], sunC: [.75, .95, 1], amb: [.42, .62, .8], fog: [4, 30], fogC: deep, time: t });
       const d = w.dyn; // light through the surface, then shafts of it
       for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) { const x = -26 + i * 5, z = -18 + j * 5; d.quad([x, 3.1, z], [x + 5, 3.1, z], [x + 5, 3.1, z + 5], [x, 3.1, z + 5], [i * .5 + t * .1, j * .5 + t * .7, i * .5 + .5 + t * .1, j * .5 + .5 + t * .7], [.35, .8, 1]); }
       R.flush(d, { tex: FM.T.sea, kind: 2, aff: 0, tint: [1.6, 1.5, 1.2] });
-      for (let i = 0; i < 9; i++) { const z = -8.5 + i * 2 + Math.sin(t * .4 + i * 2) * .5, x = -6 - i % 3 * 2, q = .3 + (i * 7 % 5) * .13; d.quad([x, 3.1, z], [x, 3.1, z + q], [x, -5, z + q + 2.6], [x, -5, z + 1.9], [0, 0, 1, 1], [.05, .12, .15], [0, 0, 0]); }
+      for (let i = 0; i < 9; i++) { const z = -8.5 + i * 2 + sin(t * .4 + i * 2) * .5, x = -6 - i % 3 * 2, q = .3 + (i * 7 % 5) * .13; d.quad([x, 3.1, z], [x, 3.1, z + q], [x, -5, z + q + 2.6], [x, -5, z + 1.9], [0, 0, 1, 1], [.05, .12, .15], [0, 0, 0]); }
       R.flush(d, { kind: 2, blend: 2, aff: 0 });
-      const c = this.done && s.done === 'gone' ? Math.max(0, 1 - this.wait) * .3 : s.closeness(), gap = len * .47 + (1 - c) * (4.5 + len), wob = Math.sin(t * 3) * .1 * (1 - c);
-      if (!(this.done && s.done === 'hooked')) R.draw(w.lure, { m: M.mul(M.put(0, Math.sin(t * 5) * .05, 0, Math.PI), M.rz(t * 3), M.scale(.55)) });
+      const c = this.done && s.done === 'gone' ? max(0, 1 - this.wait) * .3 : s.closeness(), gap = len * .47 + (1 - c) * (4.5 + len), wob = sin(t * 3) * .1 * (1 - c);
+      if (!(this.done && s.done === 'hooked')) R.draw(w.lure, { m: M.mul(M.put(0, sin(t * 5) * .05, 0, PI), M.rz(t * 3), M.scale(.55)) });
       w.line([0, 0, -.2], [-.4, 1.6, -9], 0);
       const pull = this.done && s.done === 'hooked' ? this.wait * 6 : 0;
-      w.drawCatch(sp.model, [-.05 + pull * .3, wob - pull * .15, gap + pull], s.kind === 'vend' ? [1, 0, -.3] : this.done && s.done === 'gone' ? [-.6, -.3, 1] : pull ? [.5, -.1, 1] : [0, .04 * Math.sin(t * 2), -1], len, { speed: 7 + c * 9 });
+      w.drawCatch(sp.model, [-.05 + pull * .3, wob - pull * .15, gap + pull], s.kind === 'vend' ? [1, 0, -.3] : this.done && s.done === 'gone' ? [-.6, -.3, 1] : pull ? [.5, -.1, 1] : [0, .04 * sin(t * 2), -1], len, { speed: 7 + c * 9 });
       w.drawSpray([.7, .95, 1]);
       this.hud.mid(s.chances > 1 ? 'WAIT FOR THE BITE' : 'LAST CHANCE', 160, 12, s.chances > 1 ? '#fff' : '#ff9a7a', { s: 2 }); this.hud.mid(`THEN PRESS ${FM.KEY.reel}`, 160, 32, '#a8e4ff'); this.hud.captions(dt, 176);
     }
@@ -222,9 +223,9 @@
       const f = this.fight, w = this.world, drag = clamp(f.drag + i.more - i.less, 1, 5); f.step(dt, i);
       if (drag !== f.drag) { f.drag = drag; this.fx('ui'); this.tell(`Drag ${drag} of 5`); }
       if (i.reel) this.crank += dt * 12;
-      this.snd.level('reel', f.phase.name !== 'jump' && Math.abs(f.out) > .4 ? (f.out > 0 ? .5 : .2) : 0, clamp(Math.abs(f.out) * .2 + .4, .5, 3));
+      this.snd.level('reel', f.phase.name !== 'jump' && abs(f.out) > .4 ? (f.out > 0 ? .5 : .2) : 0, clamp(abs(f.out) * .2 + .4, .5, 3));
       this.quiet -= dt; this.bow = ease(this.bow, this.bowTo, 9, dt);
-      if (f.kiaiOn > 0) for (let k = 0; k < 2; k++) { const a = Math.random() * 6.28; w.spray([Math.cos(a) * .7, 1 + Math.random(), .4 + Math.sin(a) * .7], [-Math.sin(a) * 1.6, 2.2, Math.cos(a) * 1.6], .085, 3, .9, -1); }
+      if (f.kiaiOn > 0) for (let k = 0; k < 2; k++) { const a = Math.random() * 6.28; w.spray([cos(a) * .7, 1 + Math.random(), .4 + sin(a) * .7], [-sin(a) * 1.6, 2.2, cos(a) * 1.6], .085, 3, .9, -1); }
       const talk = (n, now) => { if (now || this.quiet < 0) { this.quiet = 5; this.chat(n, true); } }, away = f.phase.dir < 0 ? 'right' : 'left', drags = e => { talk(e.type); this.tell(`He pulls ${f.phase.dir < 0 ? 'left' : 'right'}. Lean ${away}${e.type === 'run' ? ', and do not reel' : ''}.`); };
       f.read({
         run: drags, surge: drags, rest: () => { talk(f.sp.shy ? 'mola' : f.sp.calm ? 'machine' : 'rest'); this.tell(f.sp.shy ? 'He has not noticed. Reel a little, then rest.' : f.sp.calm ? 'It is not fighting. Reel.' : 'He is resting. Reel!'); },
@@ -244,9 +245,9 @@
       if (at.y > -.7 && f.phase.name !== 'jump' && Math.random() < dt * (4 + f.pullNow * 14)) w.splash([at.p[0], at.top, at.p[2]], .35 + f.pullNow * .4, 5);
     }
     leaping() { const p = this.fight.phase; return p.name === 'jump' && p.age > WARN - .05; }
-    stage(s) { const L = FM.fishLength(this.fight.kind, this.fight.lb), dist = 5.5 + L * 1.25; return FM.leap(FM.coverCam(M.move(0, .1, 0)), s, L, { dist, sx: dist * .275, high: 1.7 + L * .55, nod: this.nod ? Math.exp(-(((s - .62) / .13) ** 2)) * .9 : 0 }); }
+    stage(s) { const L = FM.fishLength(this.fight.kind, this.fight.lb), dist = 5.5 + L * 1.25; return FM.leap(FM.coverCam(M.move(0, .1, 0)), s, L, { dist, sx: dist * .275, high: 1.7 + L * .55, nod: this.nod ? exp(-(((s - .62) / .13) ** 2)) * .9 : 0 }); }
     fishSpot() { // where the fish is when it is not in the air
-      const f = this.fight, a = f.x * .62, D = f.line + 3.5, x = -Math.sin(a) * D, z = 2 + Math.cos(a) * D, top = seaH(x, z, this.world.t), y = f.sp.calm ? -.1 : -clamp(f.depth * .17, .12, 7);
+      const f = this.fight, a = f.x * .62, D = f.line + 3.5, x = -sin(a) * D, z = 2 + cos(a) * D, top = seaH(x, z, this.world.t), y = f.sp.calm ? -.1 : -clamp(f.depth * .17, .12, 7);
       return { p: [x, top + y, z], y, top, a };
     }
     // Where the hook is. In the machine it is in the coin slot.
@@ -258,7 +259,7 @@
       if (this.leaping()) { // cut to the cover shot, so he can bow properly
         const age = p.age - WARN, s = clamp(age / LEAP), at = this.stage(s), boat = M.move(0, .1, 0);
         w.begin(FM.coverCam(boat), L); w.sea(); w.drift(boat); w.drawRings();
-        if (age > 0) w.drawFish(f.sp.model, w.fishAt(at.p, at.head, len, Math.sin(age * 9) * .3), { swim: 1.6, arch: -.45, speed: 13 });
+        if (age > 0) w.drawFish(f.sp.model, w.fishAt(at.p, at.head, len, sin(age * 9) * .3), { swim: 1.6, arch: -.45, speed: 13 });
         w.drawBoat(boat, { cabin: false });
         const b = this.bow, mouth = age > 0 ? V.mad(at.p, at.head, len * .33) : at.foot;
         const m = w.drawMaster(boat, { lift: mix(.62, .02, b), swing: .5, twist: mix(-.2, 0, b), turn: mix(.2, 0, b), nod: b * .45, lean: .06 - b * .82, load: .5 - b * .35, crank: this.crank, pull: mouth });
@@ -268,8 +269,8 @@
       } else {
         this.nod = false; this.bowTo = 0;
         const boat = w.pose(0, 0, 0), at = this.fishSpot(), y = boat[13], shake = calm || !dt ? 0 : clamp((f.load - .95) * .12, 0, .05), j = () => (Math.random() - .5) * shake;
-        const cam = { eye: [.78 + j(), 2.62 + y + j(), -1.85], to: [-Math.sin(at.a) * 3.2, 1.35 + y, 5 + j()], fov: 54 };
-        const want = { run: [-p.dir * .8, 0, .7], surge: [-p.dir, 0, .25], dive: [0, -.7, .7], rest: [Math.sin(t * .7) * .6, 0, -.8], jump: [-.4, .5, .3] }[p.name];
+        const cam = { eye: [.78 + j(), 2.62 + y + j(), -1.85], to: [-sin(at.a) * 3.2, 1.35 + y, 5 + j()], fov: 54 };
+        const want = { run: [-p.dir * .8, 0, .7], surge: [-p.dir, 0, .25], dive: [0, -.7, .7], rest: [sin(t * .7) * .6, 0, -.8], jump: [-.4, .5, .3] }[p.name];
         this.fishHead = V.norm(V.lerp(this.fishHead, want, clamp(dt * 3)));
         w.begin(cam, L); w.sea(); w.drift(boat, 1.3);
         w.drawRings(); w.drawCatch(f.sp.model, at.p, this.fishHead, len, { speed: 6 + f.pullNow * 9 }); w.drawBoat(boat, { cabin: false });
@@ -305,9 +306,9 @@
     }
     draw_count(dt) {
       const w = this.world, f = this.fight, c = this.count, t = w.t, L = FM.light(this.clock), boat = w.pose(0, 0, 0), len = clamp(FM.fishLength(f.kind, f.lb), 1.3, 3.5);
-      const kick = c.done === 'kick' ? this.wait : 0, h = seaH(-.4, 5.1, t), flop = Math.sin(t * 11) * .12;
+      const kick = c.done === 'kick' ? this.wait : 0, h = seaH(-.4, 5.1, t), flop = sin(t * 11) * .12;
       w.flow = [0, -t]; w.begin({ eye: [1.5, 2.2, 10.2], to: [.2, .75, 3.6], fov: 46 }, L); w.sea(); w.drift(boat, .5); w.drawRings(); w.drawBoat(boat);
-      const p = [-.7 - kick * 2, h + .06 + Math.sin(Math.min(kick * 2, 3.14)) * 1.6, 5.1 + kick * 1.5], head = V.norm([-1, .08 + kick * .3, .25]);
+      const p = [-.7 - kick * 2, h + .06 + sin(min(kick * 2, 3.14)) * 1.6, 5.1 + kick * 1.5], head = V.norm([-1, .08 + kick * .3, .25]);
       w.drawCatch(f.sp.model, p, f.kind === 'vend' ? [.35, 0, 1] : head, len, { roll: 1.05 + flop + kick * 5, swim: .8 + kick, speed: 10 });
       const mouth = this.mouth(p, head, len), m = w.drawMaster(boat, { lift: .8, swing: -.15, lean: -.3, nod: .3, load: .45, crank: 0, pull: mouth }); w.line(m.tip, mouth, .1);
       const beat = c.when(clamp(c.next, 0, 2)) - c.t, up = c.done ? (this.wait < .12 ? -.35 : .25) : clamp(1 - beat / (c.iv * .8)) * 1.35 * (beat > .05 ? 1 : 0) - .2;
@@ -326,16 +327,16 @@
       const w = this.world, c = this.shot, t = w.t, L = FM.light(11), boat = M.move(0, .06, 0), d = w.dyn;
       w.flow = [0, -t]; w.begin({ eye: [.55, 1.95, 3.9], to: [.55, 1.86, 0], fov: 45, sun: [.4, .7, .8] }, L); w.sea(); w.drawBoat(boat, { cabin: false });
       for (let i = 0; i < 10; i++) for (let j = 0; j < 3; j++) {
-        const q = (a, b) => [-2.6 + a * .64, 4.15 - b * 1.14, -1.35 + Math.sin(t * 2 + a * .8 + b) * .07], k = .86 + .12 * Math.sin(t * 2 + i * .8 + j);
+        const q = (a, b) => [-2.6 + a * .64, 4.15 - b * 1.14, -1.35 + sin(t * 2 + a * .8 + b) * .07], k = .86 + .12 * sin(t * 2 + i * .8 + j);
         d.quad(q(i, j), q(i + 1, j), q(i + 1, j + 1), q(i, j + 1), [i / 10, j / 3, (i + 1) / 10, (j + 1) / 3], [k, k, k]);
       }
       this.R.flush(d, { tex: FM.T.flag, kind: 2 });
       const stands = c.kind === 'vend', len = clamp(c.metres, 1.25, c.kind === 'mola' ? 1.4 : 2.3); // the machine is on the deck beside him
-      const m = w.drawCatch(c.sp.model, stands ? [1.3, FM.DECK + .06 + len * .3, 1] : [.9, 2.2, .85], stands ? [-.22, 0, 1] : [1, .05, .14], len, { roll: stands ? 0 : Math.sin(t * 1.4) * .1, swim: .25, speed: 3, still: true }); w.drawLei(m, c.sp.model);
+      const m = w.drawCatch(c.sp.model, stands ? [1.3, FM.DECK + .06 + len * .3, 1] : [.9, 2.2, .85], stands ? [-.22, 0, 1] : [1, .05, .14], len, { roll: stands ? 0 : sin(t * 1.4) * .1, swim: .25, speed: 3, still: true }); w.drawLei(m, c.sp.model);
       w.drawMaster(boat, { lift: 1.22, swing: -.55, twist: .1, turn: .06, lean: .06, load: 0, crank: 1, lei: true, pull: [-3, 6, 3] }); w.drawSpray();
       this.hud.photo(c, this.t);
       const g = this.hud.g, k = calm ? 0 : 1 - this.t * 2.6; if (k > 0) { block(g, `rgba(255,255,255,${k})`, 0, 0, 320, 240); }
-      if (this.t > 2.6 && FM.blink(this.t, 2)) this.hud.mid(`PRESS ${FM.KEY.reel}`, 160, 232, '#0c1638', { edge: null });
+      this.hud.press(this.t, 2.6, 160, 232, '#0c1638', BARE);
     }
 
     // ---------- The one that got away ----------
@@ -344,7 +345,7 @@
     draw_lost(dt) {
       const w = this.world, L = FM.light(this.clock), boat = w.pose(0, 0, 0), y = boat[13], s = (this.t * .45) % 1, len = FM.fishLength(this.fight.kind, this.fight.lb);
       w.begin({ eye: [.78, 2.62 + y, -1.85], to: [-.3, 1.35 + y, 5], fov: 54 }, L); w.sea(); w.drift(boat, .4); w.drawRings();
-      if (this.t < 2.2) { const a = s * Math.PI; w.drawCatch(this.fight.sp.model, [2 + s * 7, Math.sin(a) * 2.6 - .5, 26 + s * 9], [.6, Math.cos(a) * .9, .7], len); }
+      if (this.t < 2.2) { const a = s * PI; w.drawCatch(this.fight.sp.model, [2 + s * 7, sin(a) * 2.6 - .5, 26 + s * 9], [.6, cos(a) * .9, .7], len); }
       w.drawBoat(boat, { cabin: false }); w.drawMaster(boat, { ...FM.fightPose(-.4, 0), nod: .2, load: 0, crank: this.crank, pull: [0, 0, 4] }); w.drawSpray();
       if (this.t > 1.3) { this.hud.mid(this.lies[0], 160, 162); if (this.t > 2.3) this.hud.mid(this.lies[1], 160, 176, '#ffd84a', { s: 1 }); }
       this.hud.captions(dt, 96);
@@ -429,7 +430,7 @@
     try {
       const game = FM.game = new FM.Game(saved || {});
       let last = performance.now();
-      const loop = now => { const dt = Math.min(.05, (now - last) / 1000); if (dt > 0) { last = now; if (!game.still) game.frame(dt); } requestAnimationFrame(loop); }; // some browsers round their clocks, so two frames can share a time
+      const loop = now => { const dt = min(.05, (now - last) / 1000); if (dt > 0) { last = now; if (!game.still) game.frame(dt); } requestAnimationFrame(loop); }; // some browsers round their clocks, so two frames can share a time
       game.frame(1 / 60); requestAnimationFrame(loop); document.body.classList.add('ready');
       try { window.claude?.hot?.snapshot(() => game.snapshot()); } catch (e) { /* only there on claude.ai */ }
       // The lettering comes when it comes, and what has been painted without it is painted again.

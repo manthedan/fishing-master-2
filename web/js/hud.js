@@ -1,6 +1,7 @@
 /* hud.js: everything drawn over the 3D picture, at the same 320 x 240. */
 (FM => {
   'use strict';
+  const { sin, cos, abs, min, floor, round, hypot } = Math;
   const { clamp, block, frame, disc, ring, shape } = FM;
 
   // 5 x 7 letters, one byte per column, top row in the lowest bit.
@@ -14,6 +15,9 @@
     U: '3F4040403F', V: '1F2040201F', W: '3F4038403F', X: '6314081463', Y: '0304780403', Z: '6159494D43',
     $: '242A7F2A12', '→': '08082A1C08', '←': '081C2A0808', '↑': '04027F0204', '↓': '10207F2010', 'Ā': '7915151579', 'Ē': '7D55555545', 'Ī': '00457D4500', 'Ō': '3945454539', 'Ū': '3D4141413D',
   };
+
+  // Letters without an outline, and big ones when he is cool and when he is not.
+  const BARE = FM.BARE = { edge: null }, COOL = FM.COOL = ['#f2fbff', '#8fd3ff', '#2a6fe0'], HOT = FM.HOT = ['#fff', '#ffd23a', '#ff5a3c'];
 
   // What the prompts call each control: a key on a keyboard, a pad on a touch screen.
   FM.KEY = matchMedia('(pointer: coarse)').matches
@@ -55,10 +59,11 @@
         put(0, 0, col);
         this.cache.set(key, c);
       }
-      this.g.drawImage(c, Math.round(x - (str.length * 6 * s - s) * align) - 1, Math.round(y) - 1);
+      this.g.drawImage(c, round(x - (str.length * 6 * s - s) * align) - 1, round(y) - 1);
     }
     mid(str, x, y, col, o) { this.text(str, x, y, col, { ...o, align: .5 }); }
     right(str, x, y, col, o) { this.text(str, x, y, col, { ...o, align: 1 }); }
+    press(t, from, x, y, col, o, then = '') { if (t > from && blink(t, 2)) this.mid(`PRESS ${FM.KEY.reel} ${then}`.trim(), x, y, col, o); }
 
     // Big lettering in the poster face, with the double outline of a TV caption.
     big(str, x, y, px, { fill = ['#fff8c8', '#ffd23a', '#f0641e'], rot = 0, max = 306, alpha = 1, align = 'center' } = {}) {
@@ -86,17 +91,17 @@
       if (c) {
         c.t += dt;
         const pop = c.t < .14 ? 1.7 - c.t * 5 : 1, a = clamp((c.hold - c.t) * 5);
-        this.big(c.jp, x, y, 44 * pop, { rot: -.045, alpha: a, max: Math.min(306, x * 2 - 4), fill: c.cool ? ['#f2fbff', '#8fd3ff', '#2a6fe0'] : undefined });
-        if (a > .3) this.mid(c.en, x, y + 28, '#fff', { s: c.en.length * 12 < Math.min(264, x * 2 - 4) ? 2 : 1 });
+        this.big(c.jp, x, y, 44 * pop, { rot: -.045, alpha: a, max: min(306, x * 2 - 4), fill: c.cool ? COOL : undefined });
+        if (a > .3) this.mid(c.en, x, y + 28, '#fff', { s: c.en.length * 12 < min(264, x * 2 - 4) ? 2 : 1 });
         if (c.t > c.hold) this.call = null;
       }
       if (n) {
         n.t += dt;
-        const g = this.g, typed = n.str.slice(0, Math.floor(n.t * 42));
+        const g = this.g, typed = n.str.slice(0, floor(n.t * 42));
         block(g, 'rgba(8,14,40,.78)', 0, 224, 320, 16);
         block(g, n.live ? '#1f62c4' : '#d8331c', 0, 224, 26, 16);
         g.fillStyle = '#fff'; g.font = `10px ${FM.JPFONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(n.live ? '実況' : '解説', 13, 232.5);
-        this.text(typed, 30, 229, '#fff', { edge: null });
+        this.text(typed, 30, 229, '#fff', BARE);
         if (n.t > n.str.length / 42 + (n.live ? 1.5 : 3.4)) { this.note = this.reply ? { str: this.reply, t: 0 } : null; this.reply = null; }
       }
     }
@@ -104,31 +109,31 @@
     bar(x, y, w, h, v, cols, flip) {
       const g = this.g;
       block(g, '#fff', x - 2, y - 2, w + 4, h + 4); block(g, '#0c1638', x - 1, y - 1, w + 2, h + 2);
-      const q = Math.round(w * clamp(v)), f = g.createLinearGradient(0, y, 0, y + h);
+      const q = round(w * clamp(v)), f = g.createLinearGradient(0, y, 0, y + h);
       f.addColorStop(0, cols[0]); f.addColorStop(1, cols[1]); block(g, f, flip ? x + w - q : x, y, q, h);
     }
 
     // ---------- Trolling ----------
     troll(tr, clock, points, t, color) {
-      const g = this.g, h = Math.floor(clock), m = Math.floor((clock - h) * 60 / 5) * 5;
+      const g = this.g, h = floor(clock), m = floor((clock - h) * 60 / 5) * 5;
       this.text(`${(h + 11) % 12 + 1}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`, 8, 8, '#fff', { s: 2 });
       this.text(`${points.toLocaleString('en-US')} PTS`, 8, 27, '#ffd84a');
-      this.text(`${Math.round(tr.speed * 1.05)} KNOTS`, 8, 38, tr.speed > 11 ? '#ff9a7a' : '#a8e4ff');
+      this.text(`${round(tr.speed * 1.05)} KNOTS`, 8, 38, tr.speed > 11 ? '#ff9a7a' : '#a8e4ff');
       // Fish finder: the boat in the middle, bow up.
-      const X = 283, Y = 37, S = 30, c = Math.cos(tr.head), s = Math.sin(tr.head);
+      const X = 283, Y = 37, S = 30, c = cos(tr.head), s = sin(tr.head);
       disc(g, 'rgba(4,34,40,.82)', X, Y, S);
       ring(g, '#7df5cf', 1, X, Y, S);
       g.strokeStyle = 'rgba(125,245,207,.35)'; g.beginPath(); g.arc(X, Y, S / 2, 0, 7); g.stroke();
-      const sw = t * 2.4; g.beginPath(); g.moveTo(X, Y); g.lineTo(X + Math.cos(sw) * S, Y + Math.sin(sw) * S); g.stroke();
+      const sw = t * 2.4; g.beginPath(); g.moveTo(X, Y); g.lineTo(X + cos(sw) * S, Y + sin(sw) * S); g.stroke();
       block(g, '#fff', X - 1, Y - 3, 3, 6);
       for (const f of tr.schools) {
         const dx = f.x - tr.x, dz = f.z - tr.z, rx = dx * c + dz * s, up = dx * s - dz * c;
-        const d = Math.hypot(rx, up), k = Math.min(d / 170, .93) / (d || 1) * S, sp = FM.SPECIES[f.kind], r = sp.boss ? 6 : FINDER[f.kind][0], x = X + rx * k, y = Y - up * k;
+        const d = hypot(rx, up), k = min(d / 170, .93) / (d || 1) * S, sp = FM.SPECIES[f.kind], r = sp.boss ? 6 : FINDER[f.kind][0], x = X + rx * k, y = Y - up * k;
         if (f.kind === 'vend') { this.text('?', x - 2, y - 3, '#fff'); continue; }
         if (!FM.calm && (t * 3 | 0) % 4 === 3 && r < 6) continue;
         disc(g, r > 5 ? '#ff5a3c' : color ? FINDER[f.kind][1] : '#d9ff5a', x, y, r);
       }
-      const near = color && tr.schools.map(f => [Math.hypot(f.x - tr.x, f.z - tr.z), f.kind]).sort((a, b) => a[0] - b[0])[0];
+      const near = color && tr.schools.map(f => [hypot(f.x - tr.x, f.z - tr.z), f.kind]).sort((a, b) => a[0] - b[0])[0];
       this.mid(near ? near[1] === 'vend' ? 'UNKNOWN' : FM.SPECIES[near[1]].name.replace(/^AʻU, |, THE SUNFISH/, '') : 'FISH FINDER', X, 72, near && !FM.SPECIES[near[1]].boss ? FINDER[near[1]][1] : '#a8f5dc');
     }
 
@@ -141,7 +146,7 @@
       this.bar(198, 18, 112, 9, v, hot ? ['#ffd0a0', '#d8331c'] : ['#9be6ff', '#1f62c4']);
       this.text(him, 10, 6); this.right(them, 310, 6);
       this.text(his, 10, 32, worried ? '#ff6a4a' : '#ffd84a'); this.right(theirs, 310, 32, hot ? '#ffb08a' : '#9be6ff');
-      this.mid(`${Math.round(f.line)}`, 160, 6, f.line < near ? '#ffd84a' : '#fff', { s: 3 }); this.mid('METERS', 160, 31);
+      this.mid(`${round(f.line)}`, 160, 6, f.line < near ? '#ffd84a' : '#fff', { s: 3 }); this.mid('METERS', 160, 31);
     }
     tension(X, Y, W, load) {
       this.bar(X, Y, W, 10, 0, ['#000', '#000']);
@@ -162,7 +167,7 @@
     closing(off, now, x, y, r, far, jp, px, word, low) {
       ring(this.g, now ? '#ffd84a' : '#fff', 3, x, y, off < 0 ? r + clamp(-off) * far : r);
       ring(this.g, '#d8331c', 2, x, y, r);
-      this.big(jp, x, y + 1, now ? px + 5 : px, { fill: now ? ['#fff', '#ffd23a', '#ff5a3c'] : ['#fff', '#cfe6ff', '#8ab8f0'] });
+      this.big(jp, x, y + 1, now ? px + 5 : px, { fill: now ? HOT : ['#fff', '#cfe6ff', '#8ab8f0'] });
       this.mid(now ? word : 'WAIT...', x, y + low, now ? '#ffd84a' : '#fff', { s: 2 });
     }
     tally(n, x, gap, y) { for (let i = 0; i < 3; i++) this.big(String(i + 1), x + i * gap, y, i < n ? 42 : 30, { fill: i < n ? undefined : ['#8a94b8', '#5a648c', '#3a4468'] }); }
@@ -182,14 +187,14 @@
       if (hint) this.mid(hint, 160, 176, '#ffef9a');
       if (p.name === 'run' || p.name === 'surge') this.lean(-p.dir, 128, t);
     }
-    bowing(off) { this.closing(off, Math.abs(off) < .17, 160, 158, 20, 74, '礼', 22, 'BOW!', 28); }
+    bowing(off) { this.closing(off, abs(off) < .17, 160, 158, 20, 74, '礼', 22, 'BOW!', 28); }
 
     count(c, t) {
       const off = c.t - c.when(c.beat);
       this.tally(c.hits.length, 110, 50, 34);
       if (!c.done) {
         ring(this.g, '#fff', 3, 160, 150, 17 + clamp(-off / c.iv, 0, 2) * 40);
-        ring(this.g, Math.abs(off) < c.slop ? '#ffd84a' : '#d8331c', 4, 160, 150, 17);
+        ring(this.g, abs(off) < c.slop ? '#ffd84a' : '#d8331c', 4, 160, 150, 17);
         this.mid(c.next < 0 ? 'TWO KNOCKS, THEN THREE SLAPS' : `PRESS ${FM.KEY.reel} ON EACH SLAP`, 160, 209, '#ffef9a');
       }
     }
@@ -212,11 +217,11 @@
       if (t > 1.2) this.fill(`rgba(8,14,40,${dark})`, left, top, w, rows.length * gap + pad);
       rows.forEach(([k, v, col], i) => { if (t > 1.2 + i * .25) { this.text(k, left + 4, top + pad + i * gap, col); this.right(v.toLocaleString('en-US'), left + w - 4, top + pad + i * gap, '#ffd84a'); } });
       this.text(date, 20, 203, '#ff8a2a', { edge: '#6a1c08' });
-      this.fill('rgba(8,14,40,.78)', 9, 215, 302, 16); this.mid(words, 160, 220, '#ffef9a', { edge: null });
+      this.fill('rgba(8,14,40,.78)', 9, 215, 302, 16); this.mid(words, 160, 220, '#ffef9a', BARE);
     }
     photo({ sp, kind, lb, metres, money, score, date }, t) {
       const rows = [['FISH', score.fish], ['GOOD MANNERS', score.bows], ['CLEAN THREE-COUNT', score.clean], ['PERFECT TIMING', score.just], ['LOOSE CHANGE', score.change], ['KONA RECORD!', score.record, '#ff9a7a'], ['FISH MARKET', money && `$${money.toFixed(2)}`]].filter(r => r[1]);
-      this.print(t, [sp.jp, sp.name, 160, 210], [Math.round(lb * clamp((t - .7) / .8)).toLocaleString('en-US'), 238, 140, 140, `${metres.toFixed(2)} METERS`, 159], rows, [168, 167, 139, 9, 3, .5], date, FM.CAUGHT[kind]);
+      this.print(t, [sp.jp, sp.name, 160, 210], [round(lb * clamp((t - .7) / .8)).toLocaleString('en-US'), 238, 140, 140, `${metres.toFixed(2)} METERS`, 159], rows, [168, 167, 139, 9, 3, .5], date, FM.CAUGHT[kind]);
     }
 
     results(run, best, t, next) {
@@ -232,7 +237,7 @@
       if (t > 1.6) { // the stamp a Japanese teacher puts on good homework
         this.flower(248, 169, .88 * (t < 1.72 && !FM.calm ? 1 + (1.72 - t) * 6 : 1), r.stamp); this.mid(r.say, 248, 208, '#ffb3a0');
       }
-      if (t > 2.4 && blink(t, 2)) this.mid(`PRESS ${FM.KEY.reel} ${next}`, 104, 200);
+      this.press(t, 2.4, 104, 200, '#fff', {}, next);
     }
   };
 })(globalThis.FM ??= {});

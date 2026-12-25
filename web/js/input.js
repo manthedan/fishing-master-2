@@ -3,6 +3,7 @@
    lets go of another, and a press counts however short it was. */
 (FM => {
   'use strict';
+  const { abs, sign } = Math;
   FM.KEYS = {
     ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down',
     Space: 'reel', Enter: 'reel', KeyF: 'kiai', ShiftLeft: 'kiai', KeyQ: 'less', KeyE: 'more', KeyP: 'pause', Escape: 'pause', KeyM: 'mute',
@@ -32,7 +33,7 @@
       const now = new Map();
       if (p) {
         for (const n in BUTTONS) if (p.buttons[n]?.pressed) now.set('pad ' + n, BUTTONS[n]);
-        const [x = 0, y = 0] = p.axes; if (Math.abs(x) > .4) now.set('pad x' + Math.sign(x), x < 0 ? 'left' : 'right'); if (Math.abs(y) > .4) now.set('pad y' + Math.sign(y), y < 0 ? 'up' : 'down');
+        const [x = 0, y = 0] = p.axes; if (abs(x) > .4) now.set('pad x' + sign(x), x < 0 ? 'left' : 'right'); if (abs(y) > .4) now.set('pad y' + sign(y), y < 0 ? 'up' : 'down');
       }
       for (const s of [...this.down.keys()]) if (s.startsWith('pad ') && !now.has(s)) this.release(s);
       for (const [s, a] of now) this.press(s, a);

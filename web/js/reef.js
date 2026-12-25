@@ -2,7 +2,8 @@
    gates and the street lights. */
 (FM => {
   'use strict';
-  const { V, M, clamp, mix, paint, noise, smooth, WAY, far, stroke } = FM, PI = Math.PI;
+  const { PI, sin, cos, abs, min, max, floor, ceil, hypot, sqrt, acos } = Math;
+  const { V, M, clamp, mix, paint, noise, smooth, WAY, far, stroke } = FM;
 
   // ---------- Reef fish ----------
 
@@ -10,34 +11,34 @@
      to the nose (1) and y from -.5 to .5. top and bot are the outline of the body, up
      and dn the fins, T the height of the tail and fork how deep it is cut. */
   const prof = (list, z) => { for (let i = 1; i < list.length; i++) if (z <= list[i][0]) { const a = list[i - 1], b = list[i]; return mix(a[1], b[1], clamp((z - a[0]) / (b[0] - a[0]))); } return list[list.length - 1][1]; };
-  const near = (x, at, w) => Math.abs(x - at) < w, K = [.05, .05, .09], W = [.97, .98, .95], GOLD = [1, .84, .05];
+  const near = (x, at, w) => abs(x - at) < w, K = [.05, .05, .09], W = [.97, .98, .95], GOLD = [1, .84, .05];
   const both = l => ({ top: l, bot: l }), fins = l => ({ up: l, dn: l });
   const REEF = {
-    lau: { ...both([[.18, .03], [.3, .17], [.5, .25], [.68, .22], [.85, .09], [.98, .015]]), ...fins([[.2, 0], [.3, .31], [.55, .4], [.74, .3], [.8, 0]]), T: .15, fork: .04, eye: [.8, .06, .026], body: (z, y) => near(y, 0, .013) && z < .3 ? W : GOLD, fin: z => [1, .7 + .1 * Math.sin(z * 90), .02] },
+    lau: { ...both([[.18, .03], [.3, .17], [.5, .25], [.68, .22], [.85, .09], [.98, .015]]), ...fins([[.2, 0], [.3, .31], [.55, .4], [.74, .3], [.8, 0]]), T: .15, fork: .04, eye: [.8, .06, .026], body: (z, y) => near(y, 0, .013) && z < .3 ? W : GOLD, fin: z => [1, .7 + .1 * sin(z * 90), .02] },
     manini: { ...both([[.18, .03], [.32, .13], [.55, .19], [.75, .16], [.9, .07], [.98, .012]]), ...fins([[.2, 0], [.3, .21], [.6, .25], [.76, 0]]), T: .12, fork: .05, eye: [.875, .04, .022], body: z => [.29, .41, .53, .65, .77, .88].some(b => near(z, b, .015)) ? K : [.88, .95, .76], fin: () => [.7, .82, .52] },
     humu: { top: [[.16, .035], [.32, .11], [.52, .2], [.66, .2], [.82, .11], [.95, .03], [.99, .015]], bot: [[.16, .035], [.32, .11], [.52, .19], [.68, .16], [.84, .09], [.95, .035], [.99, .02]], ...fins([[.2, 0], [.26, .2], [.44, .26], [.52, 0]]), T: .1, fork: 0, eye: [.68, .13, .022],
       body: (z, y) => {
-        const d = y - .14 + (.72 - z) * 1.02; if (z < .36 && Math.abs(y) < (z - .17) * .55) return K; if (near(d, 0, .05) && z < .76) return K; if (near(Math.abs(d), .062, .013) && z < .76) return [.2, .62, .95];
+        const d = y - .14 + (.72 - z) * 1.02; if (z < .36 && abs(y) < (z - .17) * .55) return K; if (near(d, 0, .05) && z < .76) return K; if (near(abs(d), .062, .013) && z < .76) return [.2, .62, .95];
         if (z > .74 && near(y, -.005 + (z - .9) * .1, .012)) return [1, .8, .1]; if (z > .9 && y > 0) return [.2, .5, .9]; return y > .04 ? [.76, .64, .4] : [.98, .96, .88];
-      }, fin: z => [.8, .86, .84 + .1 * Math.sin(z * 100)] },
+      }, fin: z => [.8, .86, .84 + .1 * sin(z * 100)] },
     kihikihi: { ...both([[.18, .03], [.28, .2], [.45, .28], [.6, .25], [.75, .13], [.84, .055], [.99, .02]]), up: [[.2, 0], [.3, .3], [.5, .47], [.58, .4], [.64, 0]], dn: [[.22, 0], [.3, .36], [.4, .4], [.56, 0]], T: .15, fork: .02, eye: [.755, .07, .02],
       body: (z, y) => z > .84 ? y > .012 ? [1, .55, .08] : W : z > .69 ? K : z > .56 ? W : z > .49 ? [1, .92, .4] : z > .3 ? K : z > .23 ? [1, .8, .1] : W, fin: z => z > .47 ? W : z > .3 ? K : [1, .85, .25], tail: z => z < .05 ? W : K, extra: (z, y) => z < .5 && near(y, .455 - (.5 - z) ** 2 * .55, .011) ? W : null },
     uhu: { ...both([[.18, .05], [.3, .11], [.55, .155], [.78, .13], [.92, .065], [.99, .028]]), up: [[.24, 0], [.3, .15], [.7, .2], [.78, 0]], dn: [[.24, 0], [.3, .15], [.48, .19], [.54, 0]], T: .15, fork: .06, eye: [.86, .045, .02],
-      body: (z, y) => z > .955 ? W : z > .8 && near(y, -.02 + (z - .9) * .3, .009) ? [1, .5, .66] : Math.sin(z * 74 + Math.cos(y * 70) * 1.6) > .62 ? [1, .5, .64] : V.lerp([.08, .62, .66], [.2, .9, .62], clamp(.5 - y * 3)), fin: (z, y) => Math.abs(y) > prof([[.24, 0], [.3, .13], [.7, .175], [.78, 0]], z) ? [1, .45, .62] : [.1, .8, .86], tail: z => z > .1 && z < .14 ? [1, .5, .64] : [.1, .75, .84] },
+      body: (z, y) => z > .955 ? W : z > .8 && near(y, -.02 + (z - .9) * .3, .009) ? [1, .5, .66] : sin(z * 74 + cos(y * 70) * 1.6) > .62 ? [1, .5, .64] : V.lerp([.08, .62, .66], [.2, .9, .62], clamp(.5 - y * 3)), fin: (z, y) => abs(y) > prof([[.24, 0], [.3, .13], [.7, .175], [.78, 0]], z) ? [1, .45, .62] : [.1, .8, .86], tail: z => z > .1 && z < .14 ? [1, .5, .64] : [.1, .75, .84] },
     kika: { ...both([[.18, .04], [.28, .17], [.5, .25], [.68, .21], [.85, .08], [.99, .013]]), ...fins([[.2, 0], [.28, .24], [.5, .33], [.7, .26], [.76, 0]]), T: .12, fork: 0, eye: [.79, .06, .022], body: (z, y) => near(z, .79, .05) && y > -.07 ? K : near(z, .71, .026) ? W : y > .24 - z * .22 && z < .66 ? [.42, .24, .05] : [1, .72, .1], fin: () => [1, .6, .06] },
-    uu: { ...both([[.18, .03], [.3, .09], [.55, .155], [.76, .14], [.9, .08], [.98, .03]]), up: [[.26, 0], [.32, .19], [.56, .25], [.66, 0]], dn: [[.24, 0], [.3, .2], [.4, 0]], T: .15, fork: .1, eye: [.82, .045, .055], body: (z, y) => [1, .22 + .12 * Math.sin(y * 120), .15], fin: z => [1, .34 + .16 * Math.sin(z * 110), .24] },
+    uu: { ...both([[.18, .03], [.3, .09], [.55, .155], [.76, .14], [.9, .08], [.98, .03]]), up: [[.26, 0], [.32, .19], [.56, .25], [.66, 0]], dn: [[.24, 0], [.3, .2], [.4, 0]], T: .15, fork: .1, eye: [.82, .045, .055], body: (z, y) => [1, .22 + .12 * sin(y * 120), .15], fin: z => [1, .34 + .16 * sin(z * 110), .24] },
     kala: { ...both([[.18, .025], [.32, .12], [.55, .17], [.74, .16], [.86, .1], [.94, .05], [.985, .015]]), ...fins([[.22, 0], [.3, .2], [.74, .22], [.8, 0]]), T: .16, fork: .08, eye: [.8, .06, .022], body: (z, y) => z < .3 && near(y, 0, .016) ? [.2, .6, .95] : [.45, .55, .62], fin: () => [.75, .74, .3], extra: (z, y) => z > .82 && near(y, .12, .02 * (1.05 - z) * 5) ? [.62, .72, .78] : null },
     nehu: { ...both([[.18, .02], [.35, .055], [.7, .07], [.9, .045], [.99, .01]]), up: [[.42, 0], [.46, .1], [.56, 0]], dn: [[.3, 0], [.34, .1], [.44, 0]], T: .1, fork: .11, eye: [.9, .01, .02], body: (z, y) => y > .02 ? [.3, .55, .8] : [.88, .97, 1], fin: () => [.7, .82, .9] },
-    hinalea: { ...both([[.18, .04], [.35, .075], [.65, .095], [.88, .06], [.99, .015]]), up: [[.24, 0], [.3, .11], [.74, .135], [.8, 0]], dn: [[.24, 0], [.3, .11], [.56, .13], [.6, 0]], T: .09, fork: .03, eye: [.87, .025, .018], body: (z, y) => z > .74 ? [.16, .4, .95] : z > .6 ? [1, .42, .12] : Math.sin(z * 100) > .1 ? [.2, .75, .45] : [.62, .2, .5], fin: () => [.9, .4, .4] },
-    kingyo: { ...both([[.2, .04], [.34, .14], [.55, .2], [.75, .17], [.9, .1], [.98, .03]]), up: [[.34, 0], [.42, .3], [.6, .28], [.68, 0]], dn: [[.3, 0], [.36, .24], [.46, 0]], T: .34, fork: .1, eye: [.83, .05, .035], body: (z, y) => near(z, .46, .1) && y < .06 || z > .92 ? W : [1, .38, .06], fin: z => [1, .6 + .15 * Math.sin(z * 80), .3], tail: (z, y) => [1, .6 + .16 * Math.sin(y * 60), .34] },
+    hinalea: { ...both([[.18, .04], [.35, .075], [.65, .095], [.88, .06], [.99, .015]]), up: [[.24, 0], [.3, .11], [.74, .135], [.8, 0]], dn: [[.24, 0], [.3, .11], [.56, .13], [.6, 0]], T: .09, fork: .03, eye: [.87, .025, .018], body: (z, y) => z > .74 ? [.16, .4, .95] : z > .6 ? [1, .42, .12] : sin(z * 100) > .1 ? [.2, .75, .45] : [.62, .2, .5], fin: () => [.9, .4, .4] },
+    kingyo: { ...both([[.2, .04], [.34, .14], [.55, .2], [.75, .17], [.9, .1], [.98, .03]]), up: [[.34, 0], [.42, .3], [.6, .28], [.68, 0]], dn: [[.3, 0], [.36, .24], [.46, 0]], T: .34, fork: .1, eye: [.83, .05, .035], body: (z, y) => near(z, .46, .1) && y < .06 || z > .92 ? W : [1, .38, .06], fin: z => [1, .6 + .15 * sin(z * 80), .3], tail: (z, y) => [1, .6 + .16 * sin(y * 60), .34] },
     mask: { ...both([[.18, .03], [.4, .12], [.6, .13], [.85, .08], [.99, .012]]), ...fins([[.24, 0], [.36, .2], [.62, .16], [.7, 0]]), T: .1, fork: .03, eye: [.86, .02, .02], body: (z, y) => y > .045 ? K : near(z, .5, .03) ? W : [.93, .9, .8], fin: () => [.12, .1, .12] },
   };
   FM.REEF = Object.keys(REEF);
   const sheet = () => {
     const n = noise(16, 91), all = Object.values(REEF);
     return paint(256, 256, (u, v, px, py) => {
-      const f = all[(py >> 6) * 4 + (px >> 6)]; if (!f) return [0, 0, 0, 0]; const z = (px & 63) / 63, y = .5 - (py & 63) / 63, h = Math.abs(y), on = l => z >= l[0][0] && z <= l[l.length - 1][0];
-      const [ez, ey, er] = f.eye, d = Math.hypot(z - ez, y - ey); if (d < er) return z - ez > er * .1 && y - ey > er * .1 ? W : K; if (d < er + .014) return [1, .95, .7];
+      const f = all[(py >> 6) * 4 + (px >> 6)]; if (!f) return [0, 0, 0, 0]; const z = (px & 63) / 63, y = .5 - (py & 63) / 63, h = abs(y), on = l => z >= l[0][0] && z <= l[l.length - 1][0];
+      const [ez, ey, er] = f.eye, d = hypot(z - ez, y - ey); if (d < er) return z - ez > er * .1 && y - ey > er * .1 ? W : K; if (d < er + .014) return [1, .95, .7];
       const x = f.extra?.(z, y); if (x) return x; const side = y > 0 ? f.top : f.bot, b = on(side) ? prof(side, z) - h : -1; if (b > 0) return V.mul(f.body(z, y), (b < .02 ? .66 : 1.02) * (.94 + .12 * n(u * 4, v * 4)));
       const fin = y > 0 ? f.up : f.dn; if (on(fin) && h < prof(fin, z)) return V.mul(f.fin(z, y), .9);
       if (z < .2 && h < mix(f.T, .035, z / .2) && z > f.fork * (1 - h / f.T)) return V.mul((f.tail || f.fin)(z, y), .92); return [0, 0, 0, 0];
@@ -49,24 +50,24 @@
   function coralTex() { // four cells: polyps, a black coral tree, seaweed, folds
     const n = noise(8, 21), c = paint(128, 128, (u, v, x, y) => {
       const a = (x & 63) / 63, b = (y & 63) / 63;
-      if (y < 64) { if (x > 63) return [0, 0, 0, 0]; const p = (x & 63) / 7, q = (y & 63) / 7, r = Math.hypot((p + (Math.floor(q) & 1) * .5) % 1 - .5, q % 1 - .5), s = .62 + .55 * clamp(1 - r * 2.1) + .15 * n(a, b); return [s, s, s]; }
-      if (x < 64) { for (let k = 0; k < 6; k++) { const at = .12 + k * .152 + .06 * Math.sin((1 - b) * 5 + k * 1.7) * (1 - b), top = .08 + .13 * (k * 7 % 4); if (b > top && Math.abs(a - at) < .045 * Math.min(1, (b - top) * 5)) { const s = .55 + .6 * (1 - b) + (Math.abs(a - at) < .012 ? .2 : 0); return [s, s, s * .8]; } } return [0, 0, 0, 0]; }
-      const s = .6 + .5 * Math.abs(Math.sin(a * 19 + 5 * n(a, b) + b * 6)); return [s, s, s];
+      if (y < 64) { if (x > 63) return [0, 0, 0, 0]; const p = (x & 63) / 7, q = (y & 63) / 7, r = hypot((p + (floor(q) & 1) * .5) % 1 - .5, q % 1 - .5), s = .62 + .55 * clamp(1 - r * 2.1) + .15 * n(a, b); return [s, s, s]; }
+      if (x < 64) { for (let k = 0; k < 6; k++) { const at = .12 + k * .152 + .06 * sin((1 - b) * 5 + k * 1.7) * (1 - b), top = .08 + .13 * (k * 7 % 4); if (b > top && abs(a - at) < .045 * min(1, (b - top) * 5)) { const s = .55 + .6 * (1 - b) + (abs(a - at) < .012 ? .2 : 0); return [s, s, s * .8]; } } return [0, 0, 0, 0]; }
+      const s = .6 + .5 * abs(sin(a * 19 + 5 * n(a, b) + b * 6)); return [s, s, s];
     }), g = c.getContext('2d'), r = FM.rng(5);
-    g.lineCap = 'round'; const twig = (x, y, a, len, w) => { if (len < 2.4) return; const X = x + Math.cos(a) * len, Y = y + Math.sin(a) * len; stroke(g, w > 1.6 ? '#8a7468' : r() < .5 ? '#fff' : '#ffd9c0', w, [x, y], [X, Y]); for (let k = 0; k < 3; k++) twig(mix(x, X, .55 + k * .22), mix(y, Y, .55 + k * .22), a + (r() - .5) * 2.1, len * (.6 + r() * .18), w * .66); };
+    g.lineCap = 'round'; const twig = (x, y, a, len, w) => { if (len < 2.4) return; const X = x + cos(a) * len, Y = y + sin(a) * len; stroke(g, w > 1.6 ? '#8a7468' : r() < .5 ? '#fff' : '#ffd9c0', w, [x, y], [X, Y]); for (let k = 0; k < 3; k++) twig(mix(x, X, .55 + k * .22), mix(y, Y, .55 + k * .22), a + (r() - .5) * 2.1, len * (.6 + r() * .18), w * .66); };
     g.save(); g.beginPath(); g.rect(65, 1, 62, 62); g.clip(); twig(96, 63, -PI / 2, 21, 3.4); g.restore(); return c;
   }
   function causticTex() { // light through waves: the seams between cells
     const N = 5, r = FM.rng(12), pts = Array.from({ length: N * N }, () => [r(), r()]);
     return paint(64, 64, (u, v) => {
-      let a = 9, b = 9; const x = u * N, y = v * N, i = Math.floor(x), j = Math.floor(y);
-      for (let p = -1; p < 2; p++) for (let q = -1; q < 2; q++) { const [m, n] = pts[(j + q + N) % N * N + (i + p + N) % N], d = Math.hypot(i + p + m - x, j + q + n - y); if (d < a) { b = a; a = d; } else if (d < b) b = d; }
+      let a = 9, b = 9; const x = u * N, y = v * N, i = floor(x), j = floor(y);
+      for (let p = -1; p < 2; p++) for (let q = -1; q < 2; q++) { const [m, n] = pts[(j + q + N) % N * N + (i + p + N) % N], d = hypot(i + p + m - x, j + q + n - y); if (d < a) { b = a; a = d; } else if (d < b) b = d; }
       const s = clamp(1 - (b - a) * 3.4) ** 2; return [s * .7, s * .95, s];
     });
   }
-  const roadTex = () => { const n = noise(16, 40); return paint(64, 64, (u, v) => { const s = .5 + .16 * n(u, v) + .1 * n(u * 3, v * 3), a = Math.abs(u - .5); return a < .018 && v < .5 || near(a, .455, .012) ? [1.4 * s + .3, 1.4 * s + .3, 1.3 * s + .25] : [s, s, s * 1.06]; }); };
+  const roadTex = () => { const n = noise(16, 40); return paint(64, 64, (u, v) => { const s = .5 + .16 * n(u, v) + .1 * n(u * 3, v * 3), a = abs(u - .5); return a < .018 && v < .5 || near(a, .455, .012) ? [1.4 * s + .3, 1.4 * s + .3, 1.3 * s + .25] : [s, s, s * 1.06]; }); };
 
-  const glowTex = () => paint(32, 32, (u, v) => { const s = clamp(1 - Math.hypot(u - .5, v - .5) * 2) ** 1.7; return [s, s, s]; });
+  const glowTex = () => paint(32, 32, (u, v) => { const s = clamp(1 - hypot(u - .5, v - .5) * 2) ** 1.7; return [s, s, s]; });
   const rubbleTex = () => { const n = noise(8, 33), m = noise(16, 34); return paint(64, 64, (u, v) => { const s = .66 + .3 * n(u, v) + .28 * (m(u, v) - .4) + (m(u * 2 + .3, v * 2) > .8 ? .16 : 0); return [s, s, s]; }); };
 
   FM.reefArt = { glow: glowTex, reef: sheet, coral: coralTex, caustic: causticTex, road: () => far(roadTex()), rubble: () => far(rubbleTex()) };
@@ -76,31 +77,31 @@
   const CHUNK = 44, STEP = 2.2, U = [-24, -19.5, -16, -13.4, -11.6, -10.2, -9, -7.8, -6.6, -5.4, -4.2, -2.8, -1.4, 0, 1.4, 2.8, 4.2, 5.4, 6.6, 7.8, 9, 10.2, 11.6, 13.4, 16, 19.5, 24];
   const nA = noise(16, 61), nB = noise(16, 62), nC = noise(16, 63);
   const bedAt = FM.bedAt = (s, u) => {
-    const a = Math.abs(u), side = u < 0 ? WAY.left(s) : WAY.right(s), up = smooth(a, 3.4, 10.4), road = smooth(s, 694, 706) * (1 - smooth(a, 4, 7));
+    const a = abs(u), side = u < 0 ? WAY.left(s) : WAY.right(s), up = smooth(a, 3.4, 10.4), road = smooth(s, 694, 706) * (1 - smooth(a, 4, 7));
     return WAY.y(s) - WAY.gap(s) + side * up + ((nA(s / 74, u / 74) - .5) * 3 + (nB(s / 27, u / 27) - .5) * 1.1) * (.22 + .78 * up) * (1 - road);
   };
   const onBed = (s, u, h = 0) => [WAY.x(s) + u, bedAt(s, u) + h, -s];
   const SAND = [.92, .86, .72], ROCK = [.40, .36, .47], PINK = [.78, .38, .58], ALGA = [.24, .5, .44];
   const bedTone = (s, u) => {
-    const a = Math.abs(u), k = clamp(smooth(a, 2.4, 7) * 1.2 + (nB(s / 40, u / 40) - .55) * 1.7), p = nC(s / 52, u / 52), rock = V.lerp(ROCK, p > .5 ? PINK : ALGA, clamp(Math.abs(p - .5) * 2.6)), wall = smooth(s, 330, 372) * (1 - smooth(s, 500, 536)) * (u < 0 ? 1 : .4);
-    return V.mul(V.lerp(SAND, rock, Math.max(k, wall)), .8 + .4 * nA(s / 33 + .5, u / 33));
+    const a = abs(u), k = clamp(smooth(a, 2.4, 7) * 1.2 + (nB(s / 40, u / 40) - .55) * 1.7), p = nC(s / 52, u / 52), rock = V.lerp(ROCK, p > .5 ? PINK : ALGA, clamp(abs(p - .5) * 2.6)), wall = smooth(s, 330, 372) * (1 - smooth(s, 500, 536)) * (u < 0 ? 1 : .4);
+    return V.mul(V.lerp(SAND, rock, max(k, wall)), .8 + .4 * nA(s / 33 + .5, u / 33));
   };
 
   const CELL = { polyp: [0, 0], tree: [.5, 0], weed: [0, .5], fold: [.5, .5] };
   // A lump of coral, darker down in the folds.
   function dome(m, p, r, h, lo, hi, rough, cell, rand) {
     const C = 9, q = Array.from({ length: 5 }, () => Array.from({ length: C }, () => 1 + (rand() - .5) * rough)), [cu, cv] = CELL[cell], a = j => j / 4 * PI / 2, t = i => i / C * PI * 2;
-    m.grid(q.map((row, j) => Array.from({ length: C + 1 }, (_, i) => [p[0] + Math.cos(t(i)) * r * Math.cos(a(j)) * row[i % C], p[1] + h * Math.sin(a(j)) * (.7 + .3 * row[i % C]), p[2] + Math.sin(t(i)) * r * Math.cos(a(j)) * row[i % C]])),
-      { ref: () => p, wrap: true, uv: (j, i) => [cu + .25 + .235 * Math.cos(t(i)) * Math.cos(a(j)), cv + .25 + .235 * Math.sin(t(i)) * Math.cos(a(j))], col: (j, i) => V.lerp(lo, hi, clamp(.1 + j * .16 + (q[j][i % C] - 1) / rough * 1.1)) });
+    m.grid(q.map((row, j) => Array.from({ length: C + 1 }, (_, i) => [p[0] + cos(t(i)) * r * cos(a(j)) * row[i % C], p[1] + h * sin(a(j)) * (.7 + .3 * row[i % C]), p[2] + sin(t(i)) * r * cos(a(j)) * row[i % C]])),
+      { ref: () => p, wrap: true, uv: (j, i) => [cu + .25 + .235 * cos(t(i)) * cos(a(j)), cv + .25 + .235 * sin(t(i)) * cos(a(j))], col: (j, i) => V.lerp(lo, hi, clamp(.1 + j * .16 + (q[j][i % C] - 1) / rough * 1.1)) });
   }
   const tube = (m, a, b, r, lo, hi, tip = .35, n = 5) => { const L = V.len(V.sub(b, a)); m.loft([[0, r], [L * .7, r * .86], [L, r * tip]], n, { m: M.bone(a, b, [.3, .1, 1]), uv: [.02, .02, .4, .4], col: j => [lo, V.lerp(lo, hi, .6), hi][j] }); };
-  const cut = (m, p, w, h, cell, col, turn, lean = 0) => { const [u, v] = CELL[cell], c = Math.cos(turn) * w / 2, s = Math.sin(turn) * w / 2, top = [p[0] + lean, p[1] + h, p[2]]; m.poly([[top[0] - c, top[1], top[2] - s], [top[0] + c, top[1], top[2] + s], [p[0] + c, p[1], p[2] + s], [p[0] - c, p[1], p[2] - s]], [0, .3, 1], col, { uv: [[u + .01, v + .01], [u + .49, v + .01], [u + .49, v + .49], [u + .01, v + .49]] }); };
+  const cut = (m, p, w, h, cell, col, turn, lean = 0) => { const [u, v] = CELL[cell], c = cos(turn) * w / 2, s = sin(turn) * w / 2, top = [p[0] + lean, p[1] + h, p[2]]; m.poly([[top[0] - c, top[1], top[2] - s], [top[0] + c, top[1], top[2] + s], [p[0] + c, p[1], p[2] + s], [p[0] - c, p[1], p[2] - s]], [0, .3, 1], col, { uv: [[u + .01, v + .01], [u + .49, v + .01], [u + .49, v + .49], [u + .01, v + .49]] }); };
   const KIND = {
-    lobe(m, p, r, k) { const c = [[[.3, .34, .16], [.86, .92, .42]], [[.24, .26, .4], [.62, .66, .95]], [[.36, .26, .16], [.95, .72, .4]]][Math.floor(r() * 3)]; for (let i = 0; i < 3; i++) dome(m, [p[0] + (r() - .5) * k * 1.5, p[1] - .15, p[2] + (r() - .5) * k * 1.5], k * (.5 + r() * .5), k * (.6 + r() * .7), c[0], c[1], .3, 'polyp', r); },
+    lobe(m, p, r, k) { const c = [[[.3, .34, .16], [.86, .92, .42]], [[.24, .26, .4], [.62, .66, .95]], [[.36, .26, .16], [.95, .72, .4]]][floor(r() * 3)]; for (let i = 0; i < 3; i++) dome(m, [p[0] + (r() - .5) * k * 1.5, p[1] - .15, p[2] + (r() - .5) * k * 1.5], k * (.5 + r() * .5), k * (.6 + r() * .7), c[0], c[1], .3, 'polyp', r); },
     flower(m, p, r, k) { const c = r() < .6 ? [[.46, .1, .3], [1.05, .5, .72]] : [[.3, .2, .12], [1.05, .86, .56]]; dome(m, [p[0], p[1] - .1, p[2]], k * .7, k * .85, c[0], c[1], .95, 'polyp', r); },
-    finger(m, p, r, k) { const c = r() < .5 ? [[.3, .24, .46], [.86, .74, 1.05]] : [[.22, .34, .26], [.8, 1.05, .7]]; for (let i = 0; i < 7; i++) { const a = i * 2.4 + r(), d = k * .12 * Math.sqrt(i); const b = [p[0] + Math.cos(a) * d, p[1] - .1, p[2] + Math.sin(a) * d]; tube(m, b, [b[0] + Math.cos(a) * d * .9, b[1] + k * (1.1 - d * .5 + r() * .5), b[2] + Math.sin(a) * d * .9], k * .13, c[0], c[1], .55); } },
-    plate(m, p, r, k) { for (let i = 0; i < 3; i++) { const h = p[1] + k * (.15 + i * .34), q = k * (1.05 - i * .24), x = p[0] + (r() - .5) * .3, z = p[2] + (r() - .5) * .3; m.grid([0, 1, 2].map(j => Array.from({ length: 10 }, (_, a) => { const t = a / 9 * PI * 2, w = [.1, .75, 1][j] * q * (1 + .12 * Math.sin(t * 3 + i)); return [x + Math.cos(t) * w, h + [-.3, 0, .09][j] * k, z + Math.sin(t) * w]; })), { ref: (j, a) => [x, h - 3, z], wrap: true, uv: (j, a) => [.75 + .23 * Math.cos(a / 9 * PI * 2) * j / 2, .75 + .23 * Math.sin(a / 9 * PI * 2) * j / 2], col: j => [[.3, .28, .2], [.7, .58, .36], [1.1, 1, .74]][j] }); } },
-    urchin(m, p, r, k) { const c = [p[0], p[1] + .16, p[2]]; for (let i = 0; i < 13; i++) { const a = i * 2.4, e = Math.acos(1 - 1.25 * (i + .5) / 13), d = [Math.cos(a) * Math.sin(e), Math.cos(e), Math.sin(a) * Math.sin(e)]; tube(m, V.mad(c, d, .06), V.mad(c, d, .5), .05, [.5, .05, .05], [1.25, .24, .16], .7, 3); } },
+    finger(m, p, r, k) { const c = r() < .5 ? [[.3, .24, .46], [.86, .74, 1.05]] : [[.22, .34, .26], [.8, 1.05, .7]]; for (let i = 0; i < 7; i++) { const a = i * 2.4 + r(), d = k * .12 * sqrt(i); const b = [p[0] + cos(a) * d, p[1] - .1, p[2] + sin(a) * d]; tube(m, b, [b[0] + cos(a) * d * .9, b[1] + k * (1.1 - d * .5 + r() * .5), b[2] + sin(a) * d * .9], k * .13, c[0], c[1], .55); } },
+    plate(m, p, r, k) { for (let i = 0; i < 3; i++) { const h = p[1] + k * (.15 + i * .34), q = k * (1.05 - i * .24), x = p[0] + (r() - .5) * .3, z = p[2] + (r() - .5) * .3; m.grid([0, 1, 2].map(j => Array.from({ length: 10 }, (_, a) => { const t = a / 9 * PI * 2, w = [.1, .75, 1][j] * q * (1 + .12 * sin(t * 3 + i)); return [x + cos(t) * w, h + [-.3, 0, .09][j] * k, z + sin(t) * w]; })), { ref: (j, a) => [x, h - 3, z], wrap: true, uv: (j, a) => [.75 + .23 * cos(a / 9 * PI * 2) * j / 2, .75 + .23 * sin(a / 9 * PI * 2) * j / 2], col: j => [[.3, .28, .2], [.7, .58, .36], [1.1, 1, .74]][j] }); } },
+    urchin(m, p, r, k) { const c = [p[0], p[1] + .16, p[2]]; for (let i = 0; i < 13; i++) { const a = i * 2.4, e = acos(1 - 1.25 * (i + .5) / 13), d = [cos(a) * sin(e), cos(e), sin(a) * sin(e)]; tube(m, V.mad(c, d, .06), V.mad(c, d, .5), .05, [.5, .05, .05], [1.25, .24, .16], .7, 3); } },
     weed(m, p, r, k) { const c = r() < .5 ? [.36, .74, .3] : [.72, .4, .26], a = r() * 3; cut(m, p, k * 1.2, k * 1.3, 'weed', c, a); cut(m, p, k * 1.2, k * 1.3, 'weed', V.mul(c, .8), a + 1.5); },
     cup(m, p, r, k) { for (let i = 0; i < 4; i++) dome(m, [p[0] + (r() - .5) * k, p[1] - .05 + (r() - .5) * k * .5, p[2] + (r() - .5) * k], k * .3, k * .34, [.6, .16, .02], [1.5, .72, .1], .8, 'polyp', r); },
     rock(m, p, r, k) { dome(m, [p[0], p[1] - .3, p[2]], k * 1.1, k * 1.2, [.2, .18, .26], [.52, .47, .58], .6, 'fold', r); if (r() < .7) KIND[r() < .5 ? 'flower' : 'lobe'](m, [p[0], p[1] + k * .75, p[2]], r, k * .5); },
@@ -111,12 +112,12 @@
 
   function chunk(no) {
     const s0 = no * CHUNK, bed = new FM.Mesh(), life = new FM.Mesh(), r = FM.rng(900 + no), rows = Array.from({ length: CHUNK / STEP + 1 }, (_, j) => s0 + j * STEP);
-    bed.grid(rows.map(s => U.map(u => onBed(s, u))), { ref: (j, i) => onBed(rows[j], U[i], -9), uv: (j, i) => [U[i] * .19 + (Math.abs(U[i]) > 3 ? bedAt(rows[j], U[i]) * .16 : 0), rows[j] * .19], col: (j, i) => bedTone(rows[j], U[i]) });
+    bed.grid(rows.map(s => U.map(u => onBed(s, u))), { ref: (j, i) => onBed(rows[j], U[i], -9), uv: (j, i) => [U[i] * .19 + (abs(U[i]) > 3 ? bedAt(rows[j], U[i]) * .16 : 0), rows[j] * .19], col: (j, i) => bedTone(rows[j], U[i]) });
     for (let i = 0; i < 46; i++) {
-      const s = s0 + r() * CHUNK, zone = s > 696 ? 3 : s > 530 ? 2 : s > 334 ? 1 : 0; if (zone > 1 && r() < .5) continue; const list = MIX[zone], kind = list[Math.floor(r() * list.length)], wall = zone === 1, u = wall ? -(4.4 + r() * 6) : (r() < .5 ? -1 : 1) * ((zone === 3 ? 5.4 : zone === 2 ? 4.4 : 3) + r() ** 1.6 * 13);
-      if (wall && s > 505 && u > -6 || s > FM.TUBE[0] - 3 && s < FM.TUBE[1] + 6) continue; KIND[kind](life, onBed(s, u), r, kind === 'urchin' ? 1 : .55 + r() * .75 * (Math.abs(u) > 4 ? 1.5 : .8));
+      const s = s0 + r() * CHUNK, zone = s > 696 ? 3 : s > 530 ? 2 : s > 334 ? 1 : 0; if (zone > 1 && r() < .5) continue; const list = MIX[zone], kind = list[floor(r() * list.length)], wall = zone === 1, u = wall ? -(4.4 + r() * 6) : (r() < .5 ? -1 : 1) * ((zone === 3 ? 5.4 : zone === 2 ? 4.4 : 3) + r() ** 1.6 * 13);
+      if (wall && s > 505 && u > -6 || s > FM.TUBE[0] - 3 && s < FM.TUBE[1] + 6) continue; KIND[kind](life, onBed(s, u), r, kind === 'urchin' ? 1 : .55 + r() * .75 * (abs(u) > 4 ? 1.5 : .8));
     }
-    if (s0 + CHUNK > 540 && s0 < 700) for (let s = Math.ceil(s0 / 10.4) * 10.4; s < s0 + CHUNK; s += 10.4) if (s > 545 && s < 690) for (const e of [-1, 1]) KIND.lantern(life, onBed(s + 2.6, e * 4.9));
+    if (s0 + CHUNK > 540 && s0 < 700) for (let s = ceil(s0 / 10.4) * 10.4; s < s0 + CHUNK; s += 10.4) if (s > 545 && s < 690) for (const e of [-1, 1]) KIND.lantern(life, onBed(s + 2.6, e * 4.9));
     const done = { bed: bed, life: life };
     if (s0 + CHUNK > 696) { const road = new FM.Mesh(), S = rows.filter(s => s >= 700); if (S.length > 1) { road.grid(S.map(s => [-3.6, -1.2, 1.2, 3.6].map(u => [WAY.x(s) + u, WAY.y(s) - WAY.gap(s) + .12, -s])), { ref: (j, i) => [0, -999, -S[j]], uv: (j, i) => [i / 3, S[j] / 5.5], col: [.78, .78, .95] }); done.road = road; } }
     return done;
@@ -125,13 +126,13 @@
   // The lava tube: a hole through the last ridge before the bottom drops away.
   function lavaTube() {
     const m = new FM.Mesh(), [a, b] = FM.TUBE, C = 18, rows = []; for (let s = a; s <= b; s += 3.5) rows.push(s);
-    const at = (s, i, k = 1, back = 0) => { const t = i % C / C * PI * 2, q = k * (1 + (nB(s / 31, i % C / C) - .5) * .5); return WAY.at(s + back, Math.cos(t) * 5.3 * q, Math.sin(t) * (Math.sin(t) > 0 ? 4.7 : 3.9) * q + .3); };
+    const at = (s, i, k = 1, back = 0) => { const t = i % C / C * PI * 2, q = k * (1 + (nB(s / 31, i % C / C) - .5) * .5); return WAY.at(s + back, cos(t) * 5.3 * q, sin(t) * (sin(t) > 0 ? 4.7 : 3.9) * q + .3); };
     const P = rows.map(s => Array.from({ length: C + 1 }, (_, i) => at(s, i))), mid = j => WAY.at(rows[j], 0, .3);
     m.grid(P, { ref: (j, i) => V.sub(V.mul(P[j][i], 2), mid(j)), wrap: true, uv: (j, i) => [i / C * 7, rows[j] * .22], col: (j, i) => V.mul(nC(rows[j] / 40, i % C / C) > .56 ? [.62, .34, .3] : [.42, .4, .5], .7 + .6 * nA(rows[j] / 20, i % C / C)) });
     const F = [[1, 0], [1.22, -1.6], [1.7, -.6], [2.6, 1.5], [5.4, 5]], Q = F.map(([k, back]) => Array.from({ length: C + 1 }, (_, i) => at(a, i, k, back))); // the cliff round the mouth
     m.grid(Q, { ref: (j, i) => V.add(Q[j][i], [0, 0, -9]), wrap: true, uv: (j, i) => [Q[j][i][0] * .2, Q[j][i][1] * .2], col: (j, i) => V.mul(V.lerp(ROCK, j === 1 ? [1, .5, .16] : PINK, j === 1 ? .5 + .5 * nC(i % C / C, .3) : .35 * nC(j / 5, i % C / C)), .8 + .35 * nA(j / 5, i % C / C)) });
-    const life = new FM.Mesh(), r = FM.rng(77); for (let i = 0; i < 26; i++) { const k = 1.02 + r() * .3, t = r() * C, p = at(a, Math.floor(t), k, -1.2 * r()); KIND.cup(life, p, r, .5 + r() * .6); }
-    return { rock: m, life: life, glow: Array.from({ length: 90 }, () => { const s = mix(a + 2, b - 1, r()), i = Math.floor(r() * C); return { p: V.lerp(at(s, i), WAY.at(s, 0, .3), .05), f: r() * 6 }; }) };
+    const life = new FM.Mesh(), r = FM.rng(77); for (let i = 0; i < 26; i++) { const k = 1.02 + r() * .3, t = r() * C, p = at(a, floor(t), k, -1.2 * r()); KIND.cup(life, p, r, .5 + r() * .6); }
+    return { rock: m, life: life, glow: Array.from({ length: 90 }, () => { const s = mix(a + 2, b - 1, r()), i = floor(r() * C); return { p: V.lerp(at(s, i), WAY.at(s, 0, .3), .05), f: r() * 6 }; }) };
   }
 
   // ---------- Models ----------
@@ -144,7 +145,7 @@
     beam(4.28, .3, .26, 4.3, red); beam(4.58, .26, .34, 4.7, black); return m;
   }
   function jelly() { // a paper lantern that is alive
-    const m = new FM.Mesh(), rings = 9; m.loft(Array.from({ length: rings }, (_, j) => { const a = j / (rings - 1) * PI * .56; return [Math.cos(a) * .62 - (j === rings - 1 ? .04 : 0), Math.sin(a) * .62]; }).reverse(), 12, { col: (j, i) => V.mul([1, 1, 1], (j % 2 ? .62 : .26) + (i % 3 ? 0 : .1) + (j === 0 ? .3 : 0)) });
+    const m = new FM.Mesh(), rings = 9; m.loft(Array.from({ length: rings }, (_, j) => { const a = j / (rings - 1) * PI * .56; return [cos(a) * .62 - (j === rings - 1 ? .04 : 0), sin(a) * .62]; }).reverse(), 12, { col: (j, i) => V.mul([1, 1, 1], (j % 2 ? .62 : .26) + (i % 3 ? 0 : .1) + (j === 0 ? .3 : 0)) });
     m.loft([[.02, .1], [.2, .26], [.42, .1]], 6, { col: [.95, .95, .95] }); return m;
   }
   function angler() { // paid by the hour
@@ -160,7 +161,7 @@
     const m = new FM.Mesh(), c = [.95, .42, .3], d = [.62, .2, .18];
     m.loft([[.1, .3], [.32, .26, .28], [.5, .24, .26], [.74, .33, .28], [1, .3, .26], [1.18, .12], [1.2, .01]], 10, { at: y => [0, { .74: -.06, 1: -.12, 1.18: -.16, 1.2: -.16 }[y] || 0], col: (j, i) => V.lerp(c, d, (j * 3 + i * 5) % 7 / 9) });
     for (const s of [-1, 1]) m.box(s * .17, .5, .22, .14, .12, .1, [1, .95, .7]).box(s * .17, .5, .275, .11, .035, .02, K);
-    for (let k = 0; k < 8; k++) { const a = k / 8 * PI * 2 + .3, at = q => { const r = .2 + q * 1.15, b = a + Math.sin(q * 4 + k) * .3; return [Math.cos(b) * r, .16 - .16 * Math.sin(q * 3) + (q > .7 ? (q - .7) * 1.3 : 0), Math.sin(b) * r]; }; for (let i = 0; i < 5; i++) tube(m, at(i / 5), at((i + 1) / 5), .13 - i * .022, V.lerp(c, d, i % 2), V.lerp(c, d, (i + 1) % 2), .8, 5); }
+    for (let k = 0; k < 8; k++) { const a = k / 8 * PI * 2 + .3, at = q => { const r = .2 + q * 1.15, b = a + sin(q * 4 + k) * .3; return [cos(b) * r, .16 - .16 * sin(q * 3) + (q > .7 ? (q - .7) * 1.3 : 0), sin(b) * r]; }; for (let i = 0; i < 5; i++) tube(m, at(i / 5), at((i + 1) / 5), .13 - i * .022, V.lerp(c, d, i % 2), V.lerp(c, d, (i + 1) % 2), .8, 5); }
     return m;
   }
   function moray() {
@@ -170,12 +171,12 @@
   }
   function whale(R) {
     const m = new FM.Mesh(), tail = new FM.Mesh(), fin = new FM.Mesh(), back = [.24, .32, .44], pale = [.78, .88, .96], T = M.rx(PI / 2);
-    m.loft([[-.47, .012, .014, .014], [-.3, .034, .045, .05], [-.12, .08, .095, .08], [.08, .108, .13, .095], [.24, .1, .125, .08], [.38, .07, .085, .055], [.47, .035, .035, .03], [.5, .01, .01, .01]], 14, { m: T, uv: [0, 0, 2, 2], col: (j, i) => { const f = Math.abs(i - 7); return j > 2 && f < 3 ? V.mul(pale, f % 2 ? .72 : 1) : f < 4 ? V.lerp(back, pale, .3) : back; } });
+    m.loft([[-.47, .012, .014, .014], [-.3, .034, .045, .05], [-.12, .08, .095, .08], [.08, .108, .13, .095], [.24, .1, .125, .08], [.38, .07, .085, .055], [.47, .035, .035, .03], [.5, .01, .01, .01]], 14, { m: T, uv: [0, 0, 2, 2], col: (j, i) => { const f = abs(i - 7); return j > 2 && f < 3 ? V.mul(pale, f % 2 ? .72 : 1) : f < 4 ? V.lerp(back, pale, .3) : back; } });
     m.poly([[0, .075, -.12], [0, .125, -.17], [0, .06, -.21]], [1, 0, 0], back); for (const s of [-1, 1]) m.box(s * .088, -.01, .33, .01, .012, .016, K);
     tail.poly([[0, 0, .03], [.17, .01, -.07], [.15, 0, -.1], [0, 0, -.05]], [0, 1, 0], back).poly([[0, 0, .03], [-.17, .01, -.07], [-.15, 0, -.1], [0, 0, -.05]], [0, 1, 0], back);
     fin.poly([[0, 0, .05], [.16, -.015, .03], [.33, 0, -.1], [.2, 0, -.07], [0, 0, -.05]], [0, 1, 0], [pale, pale, W, back, back]);
     const B = m, F = tail, P = fin;
-    return (m, t, o) => { R.draw(B, { m, ...o }); R.draw(F, { m: M.mul(m, M.move(0, 0, -.45), M.rx(Math.sin(t) * .42)), ...o }); for (const s of [-1, 1]) R.draw(P, { m: M.mul(m, M.move(s * .085, -.06, .22), M.scale(s, 1, 1), M.rz(-.35 + Math.sin(t * .7 + 1) * .3)), ...o }); };
+    return (m, t, o) => { R.draw(B, { m, ...o }); R.draw(F, { m: M.mul(m, M.move(0, 0, -.45), M.rx(sin(t) * .42)), ...o }); for (const s of [-1, 1]) R.draw(P, { m: M.mul(m, M.move(s * .085, -.06, .22), M.scale(s, 1, 1), M.rz(-.35 + sin(t * .7 + 1) * .3)), ...o }); };
   }
   function booth() { // the toll
     const m = new FM.Mesh(), bar = new FM.Mesh(), w = [.8, .86, .92]; m.box(0, .1, 0, 1.9, .3, 2.3, [1, .8, .1]).box(0, .75, 0, 1.5, 1.1, 1.9, w).box(0, 2.75, 0, 1.9, .26, 2.3, [.95, .3, .2]); for (const [x, z] of [[-.7, -.88], [.7, -.88], [-.7, .88], [.7, .88]]) m.box(x, 1.95, z, .1, 1.4, .1, w);
@@ -189,7 +190,7 @@
       chunk: no => chunks[no] ||= chunk(no),
       // The part of the sea bed that can be seen from s. Made as he gets to it.
       bed(s, { ahead = 60, light = 0, t = 0 } = {}) {
-        const T = FM.T, list = []; for (let no = Math.max(0, Math.floor((s - 8) / CHUNK)); no * CHUNK < s + ahead; no++) list.push(this.chunk(no));
+        const T = FM.T, list = []; for (let no = max(0, floor((s - 8) / CHUNK)); no * CHUNK < s + ahead; no++) list.push(this.chunk(no));
         for (const c of list) { R.draw(c.bed, { tex: T.rubble }); if (c.road) R.draw(c.road, { tex: T.road }); R.draw(c.life, { tex: T.coral }); }
         if (light > .01) for (const c of list) for (const m of [c.bed, c.life]) R.draw(m, { tex: T.caustic, kind: 3, blend: 2, alpha: light, fogC: [0, 0, 0] });
         if (s + ahead > FM.TUBE[0] && s < FM.TUBE[1] + 8) { R.draw(this.tube.rock, { tex: T.rubble }); R.draw(this.tube.life, { tex: T.coral }); }

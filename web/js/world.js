@@ -2,8 +2,9 @@
    spray, birds, and the camera set-ups the game cuts between. */
 (FM => {
   'use strict';
+  const { PI, sin, cos, abs, min, max, round, sqrt, atan, atan2 } = Math;
   const { V, M, clamp, mix, seaH } = FM;
-  const D2R = Math.PI / 180;
+  const D2R = PI / 180;
 
   // Kona by the clock: zenith, middle sky, horizon, sunlight, shade, sea tint.
   const HOURS = [
@@ -20,7 +21,7 @@
     const a = HOURS[k - 1], b = HOURS[k], t = clamp((c - a[0]) / (b[0] - a[0]));
     const [top, mid, hor, sunC, amb, sea] = [1, 2, 3, 4, 5, 6].map(i => V.lerp(a[i], b[i], t));
     const phi = mix(12, 176, (c - 7) / 11.6) * D2R;            // up over the island, down over the stern
-    return { top, mid, hor, sunC, amb, sea, sun: V.norm([-.32, Math.sin(phi), -Math.cos(phi)]) };
+    return { top, mid, hor, sunC, amb, sea, sun: V.norm([-.32, sin(phi), -cos(phi)]) };
   };
 
   // Two skies the clock does not reach: before the sun is up, and after the lanterns are lit.
@@ -30,7 +31,7 @@
 
   // The sky is a dome round the camera, 20 panes by 7. What never changes about it: how high each corner is and which way it lies, and whose corners they are.
   const DOME = [], PANES = [], FLAT = [0, 0];
-  for (const e of [-6, 0, 5, 12, 22, 40, 64, 90]) for (let i = 0; i <= 20; i++) { const az = i / 20 * 6.2832, up = Math.cos(e * D2R); DOME.push([e, Math.sin(az) * up, Math.sin(e * D2R), Math.cos(az) * up]); }
+  for (const e of [-6, 0, 5, 12, 22, 40, 64, 90]) for (let i = 0; i <= 20; i++) { const az = i / 20 * 6.2832, up = cos(e * D2R); DOME.push([e, sin(az) * up, sin(e * D2R), cos(az) * up]); }
   for (let j = 0; j < 7; j++) for (let i = 0; i < 20; i++) { const k = j * 21 + i; PANES.push(k, k + 1, k + 22, k, k + 22, k + 21); }
 
   FM.World = class {
@@ -43,7 +44,7 @@
       const near = new FM.Mesh(), far = new FM.Mesh(), N = 52, S = 2.6, G = [];
       for (let j = 0; j <= N; j++) { G.push([]); for (let i = 0; i <= N; i++) G[j].push([(i - N / 2) * S, 0, (j - N / 2) * S]); }
       near.grid(G, { ref: () => [0, -99, 0] }); this.near = near; this.cell = S;
-      const F = [56, 90, 150, 260, 460, 880].map(r => Array.from({ length: 41 }, (_, i) => [Math.sin(i / 40 * 2 * Math.PI) * r, 0, Math.cos(i / 40 * 2 * Math.PI) * r]));
+      const F = [56, 90, 150, 260, 460, 880].map(r => Array.from({ length: 41 }, (_, i) => [sin(i / 40 * 2 * PI) * r, 0, cos(i / 40 * 2 * PI) * r]));
       far.grid(F, { ref: () => [0, -99, 0] }); this.far = far;
       const r = FM.rng(8);
       this.clouds = Array.from({ length: 17 }, (_, i) => ({ a: i / 17 * 360 + r() * 14, e: 4 + r() * 17, w: 70 + r() * 95, k: r() < .5 ? 0 : 1 }));
@@ -56,9 +57,9 @@
       this.cam = { ...cam, f, right, up: V.cross(right, f) }; this.L = L;
       R.begin({ eye: cam.eye, to: cam.to, up: cam.up, fov: cam.fov * D2R, near: .12, far: 1000, sun: cam.sun || L.sun, sunC: L.sunC, amb: L.amb, fog, fogC: L.hor, time: this.t, flow: this.flow });
       const d = this.dyn, eye = cam.eye, out = [9e4, 9e5], sun = L.sun;
-      const at = (az, el, r = 500) => [eye[0] + Math.sin(az) * Math.cos(el) * r, eye[1] + Math.sin(el) * r, eye[2] - Math.cos(az) * Math.cos(el) * r];
+      const at = (az, el, r = 500) => [eye[0] + sin(az) * cos(el) * r, eye[1] + sin(el) * r, eye[2] - cos(az) * cos(el) * r];
       const dome = DOME.map(([e, x, y, z]) => {
-        const c = e <= 0 ? L.hor : e < 22 ? V.lerp(L.hor, L.mid, (e / 22) ** .7) : V.lerp(L.mid, L.top, clamp((e - 22) / 44)), glow = Math.max(0, x * sun[0] + y * sun[1] - z * sun[2]) ** 7 * .38 * clamp(1.15 - sun[1]);
+        const c = e <= 0 ? L.hor : e < 22 ? V.lerp(L.hor, L.mid, (e / 22) ** .7) : V.lerp(L.mid, L.top, clamp((e - 22) / 44)), glow = max(0, x * sun[0] + y * sun[1] - z * sun[2]) ** 7 * .38 * clamp(1.15 - sun[1]);
         return [[eye[0] + x * 500, eye[1] + y * 500, eye[2] - z * 500], V.mad(c, L.sunC, glow)];
       });
       for (const k of PANES) d.vert(dome[k][0], FLAT, dome[k][1]);
@@ -66,20 +67,20 @@
       R.flush(d, sky);
       const disc = L.moon || sun;
       if (L.moon) {
-        for (const s of this.stars) { const k = s.k * (FM.calm ? 1 : .75 + .25 * Math.sin(this.t * 2.3 + s.f)), p = at(s.a, s.e, 490), rr = [Math.cos(s.a) * s.s, 0, Math.sin(s.a) * s.s]; d.quad(V.add(p, [0, s.s, 0]), V.add(p, rr), V.add(p, [0, -s.s, 0]), V.sub(p, rr), [0, 0, 1, 1], [k, k, k * 1.05]); }
+        for (const s of this.stars) { const k = s.k * (FM.calm ? 1 : .75 + .25 * sin(this.t * 2.3 + s.f)), p = at(s.a, s.e, 490), rr = [cos(s.a) * s.s, 0, sin(s.a) * s.s]; d.quad(V.add(p, [0, s.s, 0]), V.add(p, rr), V.add(p, [0, -s.s, 0]), V.sub(p, rr), [0, 0, 1, 1], [k, k, k * 1.05]); }
         R.flush(d, sky);
       }
       if (disc[1] < .62) { // the sun itself, once it is low enough to look at, or the moon
         const c = V.mad(eye, disc, 480), rr = V.norm(V.cross(disc, [0, 1, 0])), uu = V.cross(rr, disc);
         for (const [q, col] of L.moon ? [[60, [.16, .18, .24]], [23, [1, .97, .84]]] : [[46, V.mul(L.sunC, .3)], [22, [1, .93, .72]]]) {
-          for (let i = 0; i < 16; i++) { const a = i / 16 * 6.2832, b = (i + 1) / 16 * 6.2832, w = x => V.add(c, V.add(V.mul(rr, Math.cos(x) * q), V.mul(uu, Math.sin(x) * q))); d.vert(c, [0, 0], col); d.vert(w(a), [0, 0], q > 30 ? [0, 0, 0] : col); d.vert(w(b), [0, 0], q > 30 ? [0, 0, 0] : col); }
+          for (let i = 0; i < 16; i++) { const a = i / 16 * 6.2832, b = (i + 1) / 16 * 6.2832, w = x => V.add(c, V.add(V.mul(rr, cos(x) * q), V.mul(uu, sin(x) * q))); d.vert(c, [0, 0], col); d.vert(w(a), [0, 0], q > 30 ? [0, 0, 0] : col); d.vert(w(b), [0, 0], q > 30 ? [0, 0, 0] : col); }
           R.flush(d, { ...sky, blend: q > 30 ? 2 : 0 });
         }
       }
       if (cam.rainbow) this.rainbow(at, cam.rainbow, sky);
       const tint = L.cloud || V.lerp([1, 1, 1], L.hor, .45);
       for (const c of this.clouds) {
-        const az = (c.a + this.t * .12) * D2R, el = c.e * D2R, p = at(az, el, 470), rr = [Math.cos(az), 0, Math.sin(az)], w = c.w * .5, h = c.w * .26, u = [0, 1, 0];
+        const az = (c.a + this.t * .12) * D2R, el = c.e * D2R, p = at(az, el, 470), rr = [cos(az), 0, sin(az)], w = c.w * .5, h = c.w * .26, u = [0, 1, 0];
         const q = (x, y) => V.add(p, V.add(V.mul(rr, x * w), V.mul(u, y * h)));
         d.quad(q(-1, 1), q(1, 1), q(1, -1), q(-1, -1), [c.k * .5, 0, c.k * .5 + .5, 1], tint);
       }
@@ -90,22 +91,22 @@
     rainbow(at, k, sky) { // red outside, violet inside, over the island after a shower
       const cols = [[1, .2, .2], [1, .55, .15], [1, .95, .3], [.3, .95, .4], [.25, .55, 1], [.6, .3, .95]];
       for (let b = 0; b < 6; b++) for (let i = 0; i < 24; i++) {
-        const P = [[i, b], [i + 1, b], [i + 1, b + 1], [i, b + 1]].map(([x, y]) => { const a = (x / 24 * 180) * D2R, r = (41 - y * 1.15) * D2R; return at(-.1 - Math.cos(a) * r, Math.sin(a) * r * .95 - .30); });
+        const P = [[i, b], [i + 1, b], [i + 1, b + 1], [i, b + 1]].map(([x, y]) => { const a = (x / 24 * 180) * D2R, r = (41 - y * 1.15) * D2R; return at(-.1 - cos(a) * r, sin(a) * r * .95 - .30); });
         this.dyn.quad(...P, [0, 0, 1, 1], cols[b].map(x => x * k * .34));
       }
       this.R.flush(this.dyn, { ...sky, blend: 2 });
     }
 
     sea() {
-      const [x, , z] = this.cam.eye, S = this.cell, m = M.move(Math.round(x / S) * S, 0, Math.round(z / S) * S), o = { m, kind: 1, aff: 0, tex: FM.T.sea, tint: this.L.sea };
+      const [x, , z] = this.cam.eye, S = this.cell, m = M.move(round(x / S) * S, 0, round(z / S) * S), o = { m, kind: 1, aff: 0, tex: FM.T.sea, tint: this.L.sea };
       this.R.draw(this.far, o); this.R.draw(this.near, o);
     }
 
     // How the hull sits on the swell. heading 0 points the bow at -z.
     pose(x, z, head) {
-      const s = Math.sin(head), c = Math.cos(head), h = (a, b) => seaH(x + s * a + c * b, z - c * a + s * b, this.t);
+      const s = sin(head), c = cos(head), h = (a, b) => seaH(x + s * a + c * b, z - c * a + s * b, this.t);
       const bow = h(5, 0), aft = h(-4, 0), r = h(0, 1.8), l = h(0, -1.8);
-      return M.mul(M.put(x, (bow + aft + r + l) / 4 + .06, z, -head, Math.atan((bow - aft) / 9) * .75), M.rz(Math.atan((r - l) / 3.6) * .5));
+      return M.mul(M.put(x, (bow + aft + r + l) / 4 + .06, z, -head, atan((bow - aft) / 9) * .75), M.rz(atan((r - l) / 3.6) * .5));
     }
     drawBoat(m, { cabin = true, chair = true } = {}) {
       const R = this.R, b = this.boat, T = FM.T;
@@ -119,11 +120,11 @@
     drawHarbor({ stall, vend, palms = [], strings = [], torches = [], lit = false, land = false, shirt = true } = {}) {
       const R = this.R, s = this.shore, T = FM.T, d = this.dyn; if (lit) R.light(...LAMPS);
       if (land) R.draw(s.land); R.draw(s.pier, { tex: T.deck }); R.draw(s.rim);
-      palms.forEach(([x, z, a, k = 1], i) => R.draw(s.palm, { m: M.mul(M.put(x, .9, z, a), M.rz(Math.sin(this.t * .9 + i) * .02), M.scale(k)) }));
+      palms.forEach(([x, z, a, k = 1], i) => R.draw(s.palm, { m: M.mul(M.put(x, .9, z, a), M.rz(sin(this.t * .9 + i) * .02), M.scale(k)) }));
       if (stall) {
         for (const q of ['stall', 'goods', 'awning']) R.draw(s[q], { m: stall });
-        if (shirt) R.draw(s.shirt, { m: M.mul(stall, M.move(.78, 1.86, -.5), M.rz(Math.sin(this.t * 1.1) * .03)), tex: T.aloha, kind: 2 });
-        const sway = Math.sin(this.t * 1.6) * .05;
+        if (shirt) R.draw(s.shirt, { m: M.mul(stall, M.move(.78, 1.86, -.5), M.rz(sin(this.t * 1.1) * .03)), tex: T.aloha, kind: 2 });
+        const sway = sin(this.t * 1.6) * .05;
         d.quad([-1.2, 2.5, 1.0], [1.2, 2.5, 1.0], [1.2, 2.08, 1.02 + sway], [-1.2, 2.08, 1.02 - sway], [0, 0, 1, 1], [1, .97, .92]); R.flush(d, { m: stall, tex: T.noren, kind: 2, aff: 0 });
         d.quad([-1.95, 2.7, .95], [-1.42, 2.7, .95], [-1.42, 1.55, .97 + sway], [-1.95, 1.55, .97 - sway], [0, 0, 1, 1], [1, .97, .92]); R.flush(d, { m: stall, tex: T.ice, kind: 2, aff: 0 });
         d.quad([-1.97, 2.8, .95], [-1.93, 2.8, .95], [-1.93, 0, .95], [-1.97, 0, .95], [0, 0, 1, 1], [.5, .36, .22]); R.flush(d, { m: stall });
@@ -132,13 +133,13 @@
       for (const [a, b, n] of strings) {
         const on = q => { const p = V.lerp(a, b, q); p[1] -= V.len(V.sub(a, b)) * .22 * q * (1 - q); return p; };
         for (let i = 0; i < n; i++) d.line(on(i / n), on((i + 1) / n), [.2, .16, .16]); R.flush(d, { lines: true, kind: 2 });
-        for (let i = 0; i < n; i++) { const p = on((i + .5) / n); R.draw(s.lamp, { m: M.mul(M.move(p[0], p[1] - .3, p[2]), M.rz(Math.sin(this.t * 1.4 + i * 1.3) * .08), M.ry(i), M.scale(.8)), tex: T.lamp, kind: 2, tint: lit ? [1.15, 1.08, 1] : [.92, .9, .9] }); }
+        for (let i = 0; i < n; i++) { const p = on((i + .5) / n); R.draw(s.lamp, { m: M.mul(M.move(p[0], p[1] - .3, p[2]), M.rz(sin(this.t * 1.4 + i * 1.3) * .08), M.ry(i), M.scale(.8)), tex: T.lamp, kind: 2, tint: lit ? [1.15, 1.08, 1] : [.92, .9, .9] }); }
       }
       for (const [x, z, y = 1] of torches) { R.draw(s.torch, { m: M.move(x, y, z) }); this.flame([x, y + 2.12, z], .42); }
       this.R.flush(d, { tex: T.spray, kind: 2, blend: 2, aff: 0 });
     }
     flame(p, s) { // one puff of fire, always turned to the camera
-      const { right: r, up: u } = this.cam, k = FM.calm ? 1 : .86 + .14 * Math.sin(this.t * 13 + p[0] * 5), a = V.mul(r, s * .8), b = V.mul(u, s * 1.25 * k);
+      const { right: r, up: u } = this.cam, k = FM.calm ? 1 : .86 + .14 * sin(this.t * 13 + p[0] * 5), a = V.mul(r, s * .8), b = V.mul(u, s * 1.25 * k);
       for (const [q, c] of [[1.7, [.30, .12, .03]], [1, [1, .55, .14]], [.55, [1, .92, .5]]]) this.dyn.quad(V.add(V.mad(p, a, -q), V.mul(b, q)), V.add(V.mad(p, a, q), V.mul(b, q)), V.sub(V.mad(p, a, q), V.mul(b, q)), V.sub(V.mad(p, a, -q), V.mul(b, q)), [.02, .02, .48, .48], c);
     }
     who(name, x, z, face, pose = {}, y = 1) { return FM.drawFolk(this.R, this.folk[name], M.put(x, y + (pose.hop || 0), z, face), pose); }
@@ -173,8 +174,8 @@
     splash(p, size = 1, n = 56) {
       if (this.paused) return;
       for (let i = 0; i < n; i++) {
-        const a = Math.random() * 6.283, r = Math.random(), up = (3 + Math.random() * 6.5) * Math.sqrt(size), out = (.4 + r * 2.6) * Math.sqrt(size);
-        this.drops.push({ p: [p[0] + Math.cos(a) * r * .9 * size, p[1], p[2] + Math.sin(a) * r * .9 * size], v: [Math.cos(a) * out, up * (1.1 - r * .6), Math.sin(a) * out], t: 0, life: .7 + Math.random() * .8, s: (.3 + Math.random() * .75) * size * (i % 3 ? .55 : 1), k: i % 3 ? 1 : 0, g: 9.5 });
+        const a = Math.random() * 6.283, r = Math.random(), up = (3 + Math.random() * 6.5) * sqrt(size), out = (.4 + r * 2.6) * sqrt(size);
+        this.drops.push({ p: [p[0] + cos(a) * r * .9 * size, p[1], p[2] + sin(a) * r * .9 * size], v: [cos(a) * out, up * (1.1 - r * .6), sin(a) * out], t: 0, life: .7 + Math.random() * .8, s: (.3 + Math.random() * .75) * size * (i % 3 ? .55 : 1), k: i % 3 ? 1 : 0, g: 9.5 });
       }
       this.rings.push({ p: [p[0], 0, p[2]], t: 0, s: size });
       if (this.drops.length > 420) this.drops.splice(0, this.drops.length - 420);
@@ -206,7 +207,7 @@
     // ---------- Living things ----------
     // Place a fish: p its middle, head the way it points, L its length in metres.
     fishAt(p, head, L, roll = 0) {
-      const z = V.norm(head), x = V.norm(V.cross(Math.abs(z[1]) > .98 ? [1, 0, 0] : [0, 1, 0], z));
+      const z = V.norm(head), x = V.norm(V.cross(abs(z[1]) > .98 ? [1, 0, 0] : [0, 1, 0], z));
       return M.mul(M.basis(x, V.cross(z, x), z, p), M.rz(roll), M.scale(L));
     }
     drawFish(model, m, { swim = 1, arch = 0, speed = 9, tint } = {}) {
@@ -216,32 +217,32 @@
     }
     // Any catch at p, facing `head`, L long. The machine stays upright, whatever happens to it. still: it is on dry land.
     drawCatch(model, p, head, L, { roll = 0, still, ...o } = {}) {
-      const t = still ? 0 : this.t, m = model === 'vend' ? M.mul(M.put(p[0], p[1] + L * .2, p[2], Math.atan2(head[0], head[2])), M.rz(roll * .4 + Math.sin(t * 1.7) * .07), M.rx(Math.sin(t * 1.3) * .05), M.scale(L)) : this.fishAt(p, head, L, roll);
+      const t = still ? 0 : this.t, m = model === 'vend' ? M.mul(M.put(p[0], p[1] + L * .2, p[2], atan2(head[0], head[2])), M.rz(roll * .4 + sin(t * 1.7) * .07), M.rx(sin(t * 1.3) * .05), M.scale(L)) : this.fishAt(p, head, L, roll);
       this.drawFish(model, m, o); return m;
     }
     drawLei(fishM, model) {
       if (model === 'vend') return this.R.draw(this.master.lei, { m: M.mul(fishM, M.move(0, .36, 0), M.rx(.12), M.scale(.33, .3, .27)) });
       const r = { marlin: .112, mahi: .115, ahi: .15, ono: .07, ulua: .185, mola: .32 }[model] || .1;
-      this.R.draw(this.master.lei, { m: M.mul(fishM, M.move(0, 0, .2), M.rx(Math.PI / 2), M.scale(r * .8, r * .9, r * 1.08)) });
+      this.R.draw(this.master.lei, { m: M.mul(fishM, M.move(0, 0, .2), M.rx(PI / 2), M.scale(r * .8, r * .9, r * 1.08)) });
     }
 
     line(a, b, slack) {
-      const N = 16, d = this.dyn, c = [.95, .97, 1], sag = Math.min(V.len(V.sub(b, a)) * .16, 5) * clamp(slack);
+      const N = 16, d = this.dyn, c = [.95, .97, 1], sag = min(V.len(V.sub(b, a)) * .16, 5) * clamp(slack);
       let p = a;
       for (let i = 1; i <= N; i++) { const t = i / N, q = V.lerp(a, b, t); q[1] -= sag * 4 * t * (1 - t); d.line(p, q, c); p = q; }
       this.R.flush(d, { lines: true, kind: 2, aff: 0 });
     }
     glow(x, z) { // something under the water that is switched on
-      const d = this.dyn, t = this.t, on = FM.calm || Math.sin(t * 31) + Math.sin(t * 7.3) > -1.6 ? 1 : .35, y = seaH(x, z, t) + .08;
-      for (const [r, c] of [[5.5, [.42, .06, .05]], [2.6, [.75, .55, .45]]]) d.quad([x - r, y, z - r], [x + r, y, z - r], [x + r, y, z + r], [x - r, y, z + r], [.02, .02, .48, .48], V.mul(c, on * (.85 + .15 * Math.sin(t * 2))));
+      const d = this.dyn, t = this.t, on = FM.calm || sin(t * 31) + sin(t * 7.3) > -1.6 ? 1 : .35, y = seaH(x, z, t) + .08;
+      for (const [r, c] of [[5.5, [.42, .06, .05]], [2.6, [.75, .55, .45]]]) d.quad([x - r, y, z - r], [x + r, y, z - r], [x + r, y, z + r], [x - r, y, z + r], [.02, .02, .48, .48], V.mul(c, on * (.85 + .15 * sin(t * 2))));
       this.R.flush(d, { tex: FM.T.spray, kind: 2, blend: 2, depth: false, aff: 0 });
       if (Math.random() < .08) this.spray([x + (Math.random() - .5) * 2, y, z + (Math.random() - .5) * 2], [0, .7, 0], .3, 1, .8, .2);
     }
     birds(x, z, seed, n = 7) {
       const d = this.dyn, t = this.t;
       for (let i = 0; i < n; i++) {
-        const a = t * (.5 + i % 3 * .12) + i * 2.1 + seed, r = 5 + (i * 37 % 7), p = [x + Math.cos(a) * r, 7 + (i * 53 % 6) + Math.sin(t + i) * 1.2, z + Math.sin(a) * r];
-        const f = [-Math.sin(a), 0, Math.cos(a)], s = [Math.cos(a), 0, Math.sin(a)], w = Math.sin(t * 7 + i * 1.7) * .8, L = 1.7;
+        const a = t * (.5 + i % 3 * .12) + i * 2.1 + seed, r = 5 + (i * 37 % 7), p = [x + cos(a) * r, 7 + (i * 53 % 6) + sin(t + i) * 1.2, z + sin(a) * r];
+        const f = [-sin(a), 0, cos(a)], s = [cos(a), 0, sin(a)], w = sin(t * 7 + i * 1.7) * .8, L = 1.7;
         for (const q of [-1, 1]) { const m = V.add(p, V.add(V.mul(s, q * L * .5), [0, .3 + w * .3, 0])), e = V.add(p, V.add(V.mul(s, q * L), [0, w * .7, 0])); d.tri(V.mad(p, f, .4), V.mad(p, f, -.4), m, [1, 1, 1]); d.tri(V.mad(p, f, .1), m, V.mad(e, f, -.35), [.32, .36, .44]); }
       }
       this.R.flush(d, { kind: 2 });
@@ -264,6 +265,6 @@
     const base = V.add(cam.eye, V.add(V.mul(flat, dist), V.mul(r, sx - (s - .5) * 3.4)));
     const p = [base[0], sy - .9 + high * 4 * s * (1 - s), base[2]], pitch = mix(1.2, -1.05, s) + lift - nod;
     const go = V.add(V.mul(r, -.92), V.mul(flat, -.38));
-    return { p, head: V.add(V.mul(V.norm(go), Math.cos(pitch)), [0, Math.sin(pitch), 0]), foot: [base[0], 0, base[2]], back: [base[0] + flat[0] * 1.1, .1, base[2] + flat[2] * 1.1] };
+    return { p, head: V.add(V.mul(V.norm(go), cos(pitch)), [0, sin(pitch), 0]), foot: [base[0], 0, base[2]], back: [base[0] + flat[0] * 1.1, .1, base[2] + flat[2] * 1.1] };
   };
 })(globalThis.FM ??= {});

@@ -2,6 +2,7 @@
    rivals, a shop that takes fish money, and a stamp card for the exercises. */
 (FM => {
   'use strict';
+  const { abs, min, round } = Math;
   // waters: what swims past, and how often. find: the one thing that is not a fish.
   FM.DAYS = [
     { en: 'FRIDAY', jp: '金', date: "'98  7 31", kanji: '平成十年七月三十一日', boss: 'komusubi', waters: { mahi: .36, ono: .25, ahi: .2, ulua: .1, marlin: .09 } },
@@ -13,7 +14,7 @@
   FM.PER_FISH = .75; // and what one fish takes out of it, with the photograph
 
   // Dollars, to the cent. A computer thinks that $49.99 and a cent is a little less than $50.
-  const cents = FM.cents = v => Math.round(v * 100) / 100;
+  const cents = FM.cents = v => round(v * 100) / 100;
 
   // Totals after each day, at full speed. PAR is the Master's total that brings this out in them. The less he has, the less they hurry.
   FM.PAR = [13000, 28500, 46000];
@@ -70,8 +71,8 @@
 
     // Each day's catch is added at that day's speed, so nobody ever loses points. If Sunday has to be fished again, they take it easier each time.
     table() {
-      let sum = 0; const speed = FM.PAR.slice(0, this.day + 1).map((par, d) => (.2 + .8 * Math.min(1, (sum += this.days[d] || 0) / par)) * (d === 2 ? .7 ** this.tries : 1));
-      const rows = FM.RIVALS.map(r => ({ name: r.name, points: Math.round(speed.reduce((a, k, d) => a + k * (r.at[d] - (r.at[d - 1] || 0)), 0) / 10) * 10, say: r.say[this.day] }));
+      let sum = 0; const speed = FM.PAR.slice(0, this.day + 1).map((par, d) => (.2 + .8 * min(1, (sum += this.days[d] || 0) / par)) * (d === 2 ? .7 ** this.tries : 1));
+      const rows = FM.RIVALS.map(r => ({ name: r.name, points: round(speed.reduce((a, k, d) => a + k * (r.at[d] - (r.at[d - 1] || 0)), 0) / 10) * 10, say: r.say[this.day] }));
       rows.push({ name: 'THE MASTER', points: this.total, me: true });
       return rows.sort((a, b) => b.points - a.points || !!b.me - !!a.me).map((r, i) => ({ ...r, rank: FM.BANZUKE[i] }));
     }
@@ -92,7 +93,7 @@
       while (this.bars < this.moves.length + 2 && this.t >= this.when(this.bars - 2)) this.note('bar', { n: this.bars++ }); // two bars of piano, then a bar to a move
       const dir = input.x < 0 ? 'left' : input.x > 0 ? 'right' : input.y < 0 ? 'up' : input.y > 0 ? 'down' : null, press = dir && dir !== this.was, off = this.t - this.when(this.k);
       this.was = dir;
-      if (press && Math.abs(off) <= this.slop) this.next(dir === this.moves[this.k]); else if (off > this.slop) this.next(false);
+      if (press && abs(off) <= this.slop) this.next(dir === this.moves[this.k]); else if (off > this.slop) this.next(false);
     }
     next(hit) {
       this.marks.push(hit); if (hit) this.hits++;
