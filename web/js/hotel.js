@@ -73,7 +73,7 @@
     for (let i = 0; i < 9; i++) trim.box(-8 + i * 2, 21, -1.55, .34, 3.2, .16, { col: RED }); roof(trim, 11.5, 5.4, 22.4, 4.2, TILE); trim.box(0, 17, .22, 23.6, 4.6, .2, { col: [.05, .04, .1] });
     for (let i = 0; i < 8; i++) if (i !== 3 && i !== 4) glow.poly([[-16 + i * 4.1, 4.2, -.2], [-12.7 + i * 4.1, 4.2, -.2], [-12.7 + i * 4.1, .5, -.2], [-16 + i * 4.1, .5, -.2]], { col: [[1, .78, .42], [1, .78, .42], [.7, .36, .16], [.7, .36, .16]], out: [0, 0, 1] });
     glow.poly([[-2.6, 4, -.15], [2.6, 4, -.15], [2.6, .1, -.15], [-2.6, .1, -.15]], { col: [[1, .94, .72], [1, .94, .72], [1, .66, .3], [1, .66, .3]], out: [0, 0, 1] });
-    for (const x of [-4, 4]) for (const z of [1.2, 5.6]) trim.loft([{ y: 0, rx: .5 }, { y: .4, rx: .5 }, { y: .42, rx: .33 }, { y: 4.3, rx: .3 }, { y: 4.6, rx: .5 }], 8, { m: M.move(x, 0, z), col: j => j < 2 ? [.6, .6, .62] : RED });
+    for (const x of [-4, 4]) for (const z of [1.2, 5.6]) trim.loft([[0, .5], [.4, .5], [.42, .33], [4.3, .3], [4.6, .5]], 8, { m: M.move(x, 0, z), col: j => j < 2 ? [.6, .6, .62] : RED });
     trim.box(0, 4.75, 3.2, 10, .4, 6.6, { col: RED }); const porch = new FM.Mesh(); roof(porch, 6, 4.2, 5, 2.1, TILE, .5); trim.box(0, .1, 3.6, 9, .2, 7.4, { col: [.7, .68, .7] }).box(0, .22, 3.6, 3, .04, 7.4, { col: [.8, .1, .14] });
     return { slab: slab.done(R), trim: trim.done(R), glow: glow.done(R), porch: porch.done(R) };
   }
@@ -94,16 +94,16 @@
   }
   function desk(R) {
     const m = new FM.Mesh(), k = new FM.Mesh(); m.box(0, .5, 0, 6, 1, .9, { col: WOOD }).box(0, 1.04, .04, 6.3, .1, 1.1, { col: [.86, .84, .82] }); for (let i = 0; i < 7; i++) m.box(-2.7 + i * .9, .5, .47, .6, .7, .04, { col: [.56, .33, .2] });
-    m.loft([{ y: 1.09, rx: .1 }, { y: 1.15, rx: .085 }, { y: 1.2, rx: .02 }], 8, { m: M.move(.9, 0, .2), col: GOLD }).box(-.5, 1.12, .2, .5, .05, .34, { col: [.6, .1, .12] }).box(-.5, 1.15, .2, .44, .02, .3, { col: [.98, .96, .9] });
+    m.loft([[1.09, .1], [1.15, .085], [1.2, .02]], 8, { m: M.move(.9, 0, .2), col: GOLD }).box(-.5, 1.12, .2, .5, .05, .34, { col: [.6, .1, .12] }).box(-.5, 1.15, .2, .44, .02, .3, { col: [.98, .96, .9] });
     plane(k, [-1.5, 2.55, -2.3], [1.5, 2.55, -2.3], [1.5, 1.25, -2.3], [-1.5, 1.25, -2.3], 2, 1, [0, 0, 1]); return { wood: m.done(R), keys: k.done(R) };
   }
   function clocks(R) { const m = new FM.Mesh(); m.poly([[-.5, .5, 0], [.5, .5, 0], [.5, -.5, 0], [-.5, -.5, 0]], { out: [0, 0, 1] }); return m.done(R); }
   function trophy(R) { // the one that did not get away
-    const m = new FM.Mesh(), rub = [.2, .34, .24]; m.loft([{ y: 0, rx: .5, zf: .62 }, { y: .08, rx: .44, zf: .56 }], 8, { m: M.rx(PI / 2), col: WOOD }); m.loft([{ y: -.3, rx: .13, zf: .17 }, { y: -.12, rx: .12, zf: .14 }, { y: .3, rx: .13, zf: .15 }, { y: .32, rx: .1, zf: .12 }], 8, { m: M.move(0, .02, .2), col: rub }).loft([{ y: 0, rx: .12, zf: .1 }, { y: .26, rx: .11, zf: .1 }, { y: .34, rx: .04 }], 8, { m: M.mul(M.move(0, -.24, .22), M.rx(PI / 2)), col: rub }).box(0, -.5, .1, .4, .1, .03, { col: GOLD }); return m.done(R);
+    const m = new FM.Mesh(), rub = [.2, .34, .24]; m.loft([[0, .5, .62], [.08, .44, .56]], 8, { m: M.rx(PI / 2), col: WOOD }); m.loft([[-.3, .13, .17], [-.12, .12, .14], [.3, .13, .15], [.32, .1, .12]], 8, { m: M.move(0, .02, .2), col: rub }).loft([[0, .12, .1], [.26, .11, .1], [.34, .04]], 8, { m: M.mul(M.move(0, -.24, .22), M.rx(PI / 2)), col: rub }).box(0, -.5, .1, .4, .1, .03, { col: GOLD }); return m.done(R);
   }
-  function slippers(R) { const m = new FM.Mesh(), c = [.7, .1, .16]; for (const s of [-1, 1]) m.box(s * .07, .012, 0, .1, .024, .27, { col: [.86, .72, .5] }).loft([{ y: 0, rx: .056, zf: .055, zb: .0 }, { y: .12, rx: .054, zf: .035, zb: 0 }], 8, { m: M.mul(M.move(s * .07, .02, -.02), M.rx(PI / 2), M.ry(PI)), col: c }); return m.done(R); }
+  function slippers(R) { const m = new FM.Mesh(), c = [.7, .1, .16]; for (const s of [-1, 1]) m.box(s * .07, .012, 0, .1, .024, .27, { col: [.86, .72, .5] }).loft([[0, .056, .055, .0], [.12, .054, .035, 0]], 8, { m: M.mul(M.move(s * .07, .02, -.02), M.rx(PI / 2), M.ry(PI)), col: c }); return m.done(R); }
   function tie(R) { // for a marlin: the neck is just behind the gills
-    const m = new FM.Mesh(), stripe = j => j % 2 ? [.95, .95, .95] : [.6, .6, .66], T = M.rx(PI / 2); m.loft([{ y: .165, rx: .06, zf: .1, zb: .11 }, { y: .19, rx: .058, zf: .095, zb: .108 }], 12, { m: T, col: [1, 1, 1] });
+    const m = new FM.Mesh(), stripe = j => j % 2 ? [.95, .95, .95] : [.6, .6, .66], T = M.rx(PI / 2); m.loft([[.165, .06, .1, .11], [.19, .058, .095, .108]], 12, { m: T, col: [1, 1, 1] });
     const rows = [[.2, .02], [.165, .013], [.1, .02], [.03, .025], [-.04, .03], [-.11, .034], [-.15, .003]]; m.grid(rows.map(([z, w]) => [-1, 0, 1].map(i => [i * w, -.108 - (i ? 0 : .006), z])), { ref: j => [0, 0, rows[j][0]], col: stripe }); return m.done(R);
   }
   function box(R) { // the tamatebako. Do not open it
@@ -114,12 +114,12 @@
     const m = new FM.Mesh(), s = new FM.Mesh(), k = new FM.Mesh(), ball = new FM.Mesh(), mic = new FM.Mesh(), tray = new FM.Mesh(), cushion = new FM.Mesh();
     m.box(0, .15, -3.1, 11, .3, 3.4, { col: [.5, .3, .18] }).box(0, .31, -3.1, 11.1, .03, 3.5, { col: [.72, .48, .3] }); for (let i = 0; i < 6; i++) { const a = -4.5 + i * 1.5, za = i % 2 ? -4.45 : -4.15, zb = i % 2 ? -4.15 : -4.45; s.poly([[a, 2.9, za], [a + 1.5, 2.9, zb], [a + 1.5, .32, zb], [a, .32, za]], { uv: [[i / 6, 0], [(i + 1) / 6, 0], [(i + 1) / 6, 1], [i / 6, 1]], out: [0, 0, 1] }); m.box(a, 1.6, za, .06, 2.62, .06, { col: [.1, .05, .06] }); }
     k.box(0, .55, 0, 1, 1.1, .6, { col: [.26, .22, .26] }).box(0, 1.5, 0, .9, .8, .55, { col: [.16, .14, .17] }).box(0, 1.52, .28, .74, .58, .02, { col: [2.4, 1.2, 1.6] }).box(-.25, .75, .31, .34, .5, .02, { col: [.08, .08, .09] }).box(.25, .75, .31, .34, .5, .02, { col: [.08, .08, .09] }); for (let i = 0; i < 6; i++) k.box(-.35 + i * .14, .36, .31, .08, .08, .02, { col: [[2, .5, .4], [2, 1.7, .4], [.5, 2, .7], [.5, 1.2, 2.4]][i % 4] });
-    ball.loft(Array.from({ length: 9 }, (_, j) => { const a = (j / 8 - .5) * PI; return { y: Math.sin(a) * .34, rx: Math.max(.01, Math.cos(a) * .34) }; }), 14, { col: (j, i) => { const q = (i * 5 + j * 7) % 6; return q < 1 ? [2.4, 2.4, 2.6] : q < 3 ? [.9, .95, 1.1] : [.36, .4, .5]; } }).box(0, .7, 0, .03, .8, .03, { col: [.4, .4, .4] });
-    mic.loft([{ y: 0, rx: .014 }, { y: .13, rx: .02 }, { y: .14, rx: .032 }, { y: .175, rx: .034 }, { y: .2, rx: .016 }], 8, { col: j => j < 2 ? [.1, .1, .12] : [.8, .82, .86] });
-    tray.box(0, .26, 0, .5, .03, .42, { col: [.5, .06, .07] }); for (const x of [-.2, .2]) tray.box(x, .13, 0, .03, .26, .36, { col: [.12, .05, .06] }); tray.poly([[0, .42, .02], [.085, .285, .04], [-.085, .285, .04]], { col: [.98, .98, .95], out: [0, 0, 1] }).box(0, .31, .05, .07, .05, .01, { col: [.07, .12, .08] }).loft([{ y: .275, rx: .05 }, { y: .34, rx: .065 }], 8, { m: M.move(.16, 0, -.08), col: [.3, .5, .8] });
-    cushion.loft([{ y: 0, rx: .3 }, { y: .05, rx: .34, sq: .4 }, { y: .1, rx: .3, sq: .4 }, { y: .11, rx: .02 }], 12, { col: [.62, .2, .46] }); return { stage: m.done(R), screen: s.done(R), machine: k.done(R), ball: ball.done(R), mic: mic.done(R), tray: tray.done(R), cushion: cushion.done(R) };
+    ball.loft(Array.from({ length: 9 }, (_, j) => { const a = (j / 8 - .5) * PI; return [Math.sin(a) * .34, Math.max(.01, Math.cos(a) * .34)]; }), 14, { col: (j, i) => { const q = (i * 5 + j * 7) % 6; return q < 1 ? [2.4, 2.4, 2.6] : q < 3 ? [.9, .95, 1.1] : [.36, .4, .5]; } }).box(0, .7, 0, .03, .8, .03, { col: [.4, .4, .4] });
+    mic.loft([[0, .014], [.13, .02], [.14, .032], [.175, .034], [.2, .016]], 8, { col: j => j < 2 ? [.1, .1, .12] : [.8, .82, .86] });
+    tray.box(0, .26, 0, .5, .03, .42, { col: [.5, .06, .07] }); for (const x of [-.2, .2]) tray.box(x, .13, 0, .03, .26, .36, { col: [.12, .05, .06] }); tray.poly([[0, .42, .02], [.085, .285, .04], [-.085, .285, .04]], { col: [.98, .98, .95], out: [0, 0, 1] }).box(0, .31, .05, .07, .05, .01, { col: [.07, .12, .08] }).loft([[.275, .05], [.34, .065]], 8, { m: M.move(.16, 0, -.08), col: [.3, .5, .8] });
+    cushion.loft([[0, .3], [.05, .34], [.1, .3], [.11, .02]], 12, { square: y => y === .05 || y === .1 ? .4 : 1, col: [.62, .2, .46] }); return { stage: m.done(R), screen: s.done(R), machine: k.done(R), ball: ball.done(R), mic: mic.done(R), tray: tray.done(R), cushion: cushion.done(R) };
   }
-  function camera(R) { const m = new FM.Mesh(), k = [.12, .12, .14]; m.box(0, 0, 0, .17, .11, .06, { col: k }).box(0, .07, -.005, .06, .04, .05, { col: k }).box(0, .098, .005, .075, .035, .045, { col: [1.4, 1.4, 1.5] }).loft([{ y: .02, rx: .045 }, { y: .11, rx: .042 }, { y: .112, rx: .03 }, { y: .1, rx: .005 }], 8, { m: M.rx(PI / 2), col: j => j > 1 ? [.3, .4, .7] : [.2, .2, .23] }); return m.done(R); } // Bob's
+  function camera(R) { const m = new FM.Mesh(), k = [.12, .12, .14]; m.box(0, 0, 0, .17, .11, .06, { col: k }).box(0, .07, -.005, .06, .04, .05, { col: k }).box(0, .098, .005, .075, .035, .045, { col: [1.4, 1.4, 1.5] }).loft([[.02, .045], [.11, .042], [.112, .03], [.1, .005]], 8, { m: M.rx(PI / 2), col: j => j > 1 ? [.3, .4, .7] : [.2, .2, .23] }); return m.done(R); } // Bob's
   function shrine(R) { // what becomes of a vending machine if everybody is polite to it for long enough
     const m = new FM.Mesh(), N = 14, rope = Array.from({ length: N + 1 }, (_, i) => { const u = i / N * 2 - 1; return [u * .72, 2.02 - .1 * (1 - u * u), .46]; }), straw = [.95, .84, .52];
     m.grid(rope.map(([x, y, z], i) => Array.from({ length: 7 }, (_, k) => { const a = k / 6 * PI * 2, r = .075 * (1 - .55 * Math.abs(i / N * 2 - 1) ** 3) * (1 + .22 * Math.sin(a * 2 + i * 1.6)); return [x, y + Math.sin(a) * r, z + Math.cos(a) * r]; })), { ref: j => rope[j], wrap: true, col: (j, k) => V.mul(straw, (j + k) % 3 ? 1 : .68) });
@@ -129,15 +129,15 @@
 
   function scale(R) { // for weighing what has been caught. The chair is not deducted
     const m = new FM.Mesh(), flat = M.mul(M.move(0, 2.9, .1), M.rx(PI / 2)); for (const s of [-1, 1]) m.box(s * 1.15, 1.65, 0, .13, 3.3, .13, { col: RED }).box(s * 1.15, .06, 0, .46, .12, .9, { col: WOOD }); m.box(0, 3.36, 0, 2.8, .14, .16, { col: RED }).box(0, 3.47, 0, 3.1, .08, .3, { col: TILE });
-    m.loft([{ y: -.06, rx: .36 }, { y: .05, rx: .36 }, { y: .051, rx: .31 }, { y: .04, rx: .005 }], 18, { m: flat, col: j => j > 1 ? [1.15, 1.12, 1.02] : GOLD }); for (let i = 0; i < 12; i++) m.box(0, .25, .062, .016, .06, .01, { m: M.mul(M.move(0, 2.9, .1), M.rz(i * PI / 6)), col: [.1, .08, .1] });
+    m.loft([[-.06, .36], [.05, .36], [.051, .31], [.04, .005]], 18, { m: flat, col: j => j > 1 ? [1.15, 1.12, 1.02] : GOLD }); for (let i = 0; i < 12; i++) m.box(0, .25, .062, .016, .06, .01, { m: M.mul(M.move(0, 2.9, .1), M.rz(i * PI / 6)), col: [.1, .08, .1] });
     return m.box(0, .1, .07, .022, .24, .01, { m: M.mul(M.move(0, 2.9, .1), M.rz(-2.35)), col: RED }).box(0, 2.5, .1, .05, .16, .05, { col: [.7, .72, .76] }).done(R);
   }
-  function rope(R) { const m = new FM.Mesh(); for (const s of [-1, 1]) for (const z of [-.24, .16]) m.loft([{ y: 0, rx: .012 }, { y: 1.12, rx: .012 }], 5, { m: M.bone([0, -.03, 0], [s * .29, -1.12, z], [0, 0, 1]), col: [.93, .86, .66] }); return m.done(R); } // from the hook to the arms of the chair
+  function rope(R) { const m = new FM.Mesh(); for (const s of [-1, 1]) for (const z of [-.24, .16]) m.loft([[0, .012], [1.12, .012]], 5, { m: M.bone([0, -.03, 0], [s * .29, -1.12, z], [0, 0, 1]), col: [.93, .86, .66] }); return m.done(R); } // from the hook to the arms of the chair
 
   // The manageress. She has been here for some time.
   const otohime = R => FM.person(R, { robe: true, skin: [.97, .8, .68], shoe: [.8, .15, .2], sash: [.98, .76, .28], size: 1.02, sleeve: [.98, .5, .56], cuff: .46, cloth: robeTex(), face: { skin: '#f6cdb0', hair: '#120c14', eyes: 'happy' }, cap: (m, tube) => {
     const hair = [.07, .05, .09]; tube(m, [[-.34, .05, .0, .1], [-.1, .1, .0, .12], [.1, .1, .01, .115], [.19, .094, .07, .108], [.24, .06, .055, .066], [.262, .01]], 12, { col: hair });
-    for (const s of [-1, 1]) for (let i = 0; i < 7; i++) { const a = i / 7 * PI * 2, b = (i + 1) / 7 * PI * 2, p = q => [s * (.07 + Math.cos(q) * .062), .315 + Math.sin(q) * .075, -.02]; m.loft([{ y: 0, rx: .018 }, { y: .062, rx: .018 }], 5, { m: M.bone(p(a), p(b), [0, .1, 1]), col: hair }); }
+    for (const s of [-1, 1]) for (let i = 0; i < 7; i++) { const a = i / 7 * PI * 2, b = (i + 1) / 7 * PI * 2, p = q => [s * (.07 + Math.cos(q) * .062), .315 + Math.sin(q) * .075, -.02]; m.loft([[0, .018], [.062, .018]], 5, { m: M.bone(p(a), p(b), [0, .1, 1]), col: hair }); }
     m.box(0, .245, .062, .13, .03, .03, { col: GOLD }).box(0, .285, .06, .03, .07, .02, { col: GOLD }); for (const s of [-1, 1]) m.box(s * .105, .2, .03, .02, .09, .02, { col: GOLD }).box(s * .105, .145, .03, .03, .03, .03, { col: [1, .4, .45] });
   } });
 

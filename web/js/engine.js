@@ -47,6 +47,8 @@
     },
     move: (x, y, z) => [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 1],
     scale: (x, y = x, z = x) => [x, 0, 0, 0, 0, y, 0, 0, 0, 0, z, 0, 0, 0, 0, 1],
+    // A place to stand: where, which way it faces, how far it leans over, and how large it is.
+    put: (x, y, z, face = 0, lean = 0, size = 1) => M.mul(M.move(x, y, z), M.ry(face), M.rx(lean), M.scale(size)),
     rx(a) { const c = Math.cos(a), s = Math.sin(a); return [1, 0, 0, 0, 0, c, s, 0, 0, -s, c, 0, 0, 0, 0, 1]; },
     ry(a) { const c = Math.cos(a), s = Math.sin(a); return [c, 0, -s, 0, 0, 1, 0, 0, s, 0, c, 0, 0, 0, 0, 1]; },
     rz(a) { const c = Math.cos(a), s = Math.sin(a); return [c, s, 0, 0, -s, c, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]; },
@@ -285,6 +287,9 @@ void main(){
     line(a, b, ca, cb = ca) { this.vert(a, [0, 0], ca); this.vert(b, [0, 0], cb); }
   };
 
+  // The six sides of a box: which way each one looks, and which way is right and up on it.
+  const SIDES = [[[0, 0, 1], [1, 0, 0], [0, 1, 0]], [[0, 0, -1], [-1, 0, 0], [0, 1, 0]], [[1, 0, 0], [0, 0, -1], [0, 1, 0]], [[-1, 0, 0], [0, 0, 1], [0, 1, 0]], [[0, 1, 0], [1, 0, 0], [0, 0, -1]], [[0, -1, 0], [1, 0, 0], [0, 0, 1]]];
+
   /* Builds a mesh once. Everything is drawn double-sided, so only the normals
      need to point outwards, and each helper checks that for itself. */
   FM.Mesh = class {
@@ -306,15 +311,10 @@ void main(){
       return this;
     }
 
-    box(cx, cy, cz, sx, sy, sz, o = {}) {
-      const x = sx / 2, y = sy / 2, z = sz / 2, P = (a, b, c) => [cx + a * x, cy + b * y, cz + c * z];
-      const f = (a, b, c, d, out) => this.poly([a, b, c, d], { ...o, out });
-      f(P(-1, 1, 1), P(1, 1, 1), P(1, -1, 1), P(-1, -1, 1), [0, 0, 1]);
-      f(P(1, 1, -1), P(-1, 1, -1), P(-1, -1, -1), P(1, -1, -1), [0, 0, -1]);
-      f(P(1, 1, 1), P(1, 1, -1), P(1, -1, -1), P(1, -1, 1), [1, 0, 0]);
-      f(P(-1, 1, -1), P(-1, 1, 1), P(-1, -1, 1), P(-1, -1, -1), [-1, 0, 0]);
-      f(P(-1, 1, -1), P(1, 1, -1), P(1, 1, 1), P(-1, 1, 1), [0, 1, 0]);
-      f(P(-1, -1, 1), P(1, -1, 1), P(1, -1, -1), P(-1, -1, -1), [0, -1, 0]);
+    // Its middle, and how large it is.
+    box(x, y, z, w, h, d, o) {
+      const at = [x, y, z], half = [w / 2, h / 2, d / 2];
+      for (const [out, across, up] of SIDES) this.poly([[-1, 1], [1, 1], [1, -1], [-1, -1]].map(([a, b]) => at.map((c, k) => c + (out[k] + a * across[k] + b * up[k]) * half[k])), { ...o, out });
       return this;
     }
 
@@ -343,23 +343,14 @@ void main(){
 
     /* A tube of rings stacked up the y axis. Column 0 and column n are the back
        seam, column n/2 is the front (+z), so textures read left to right as
-       you face the model. Ring: {y,rx,zf,zb,x,z,sq,v,bump(u)->[dx,dy,dz]} */
-    loft(rings, n, { uv = [0, 0, 1, 1], col, m = null } = {}) {
-      const P = rings.map(r => {
-        const row = [], e = r.sq || 1, zf = r.zf === undefined ? r.rx : r.zf, zb = r.zb === undefined ? zf : r.zb;
-        for (let i = 0; i <= n; i++) {
-          const a = Math.PI + 2 * Math.PI * i / n, s = Math.sin(a), c = Math.cos(a);
-          const sx = Math.sign(s) * Math.abs(s) ** e, cz = Math.sign(c) * Math.abs(c) ** e;
-          const b = r.bump ? r.bump(i / n) || [0, 0, 0] : [0, 0, 0];
-          row.push([(r.x || 0) + sx * r.rx + b[0], r.y + b[1], (r.z || 0) + cz * (c > 0 ? zf : zb) + b[2]]);
-        }
-        return row;
-      });
-      const v = rings.map((r, j) => r.v === undefined ? 1 - j / (rings.length - 1) : r.v);
-      return this.grid(P, {
-        ref: j => [rings[j].x || 0, rings[j].y, rings[j].z || 0], wrap: true, col, m,
-        uv: (j, i) => [uv[0] + (uv[2] - uv[0]) * i / n, uv[1] + (uv[3] - uv[1]) * v[j]],
-      });
+       you face the model. Each ring is [height, half-width, front, back].
+       at(y): where the middle of it is, square(y): 1 is round and less is
+       square, v(y): how far up the texture, bump(u, j): what sticks out. */
+    loft(rings, n, { uv = [0, 0, 1, 1], at = () => [0, 0], square = () => 1, v = (y, j) => 1 - j / (rings.length - 1), bump = () => [0, 0], ...o } = {}) {
+      return this.grid(rings.map(([y, w, front = w, back = front], j) => Array.from({ length: n + 1 }, (_, i) => {
+        const a = Math.PI + 2 * Math.PI * i / n, s = Math.sin(a), c = Math.cos(a), e = square(y), [x, z] = at(y), [up, out] = bump(i / n, j);
+        return [x + Math.sign(s) * Math.abs(s) ** e * w, y + up, z + Math.sign(c) * Math.abs(c) ** e * (c > 0 ? front : back) + out];
+      })), { ref: j => { const [y] = rings[j], [x, z] = at(y); return [x, y, z]; }, wrap: true, uv: (j, i) => [uv[0] + (uv[2] - uv[0]) * i / n, uv[1] + (uv[3] - uv[1]) * v(rings[j][0], j)], ...o });
     }
 
     done(R) {

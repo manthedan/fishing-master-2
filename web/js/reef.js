@@ -95,7 +95,7 @@
     m.grid(q.map((row, j) => Array.from({ length: C + 1 }, (_, i) => [p[0] + Math.cos(t(i)) * r * Math.cos(a(j)) * row[i % C], p[1] + h * Math.sin(a(j)) * (.7 + .3 * row[i % C]), p[2] + Math.sin(t(i)) * r * Math.cos(a(j)) * row[i % C]])),
       { ref: () => p, wrap: true, uv: (j, i) => [cu + .25 + .235 * Math.cos(t(i)) * Math.cos(a(j)), cv + .25 + .235 * Math.sin(t(i)) * Math.cos(a(j))], col: (j, i) => V.lerp(lo, hi, clamp(.1 + j * .16 + (q[j][i % C] - 1) / rough * 1.1)) });
   }
-  const tube = (m, a, b, r, lo, hi, tip = .35, n = 5) => { const L = V.len(V.sub(b, a)); m.loft([{ y: 0, rx: r }, { y: L * .7, rx: r * .86 }, { y: L, rx: r * tip }], n, { m: M.bone(a, b, [.3, .1, 1]), uv: [.02, .02, .4, .4], col: j => [lo, V.lerp(lo, hi, .6), hi][j] }); };
+  const tube = (m, a, b, r, lo, hi, tip = .35, n = 5) => { const L = V.len(V.sub(b, a)); m.loft([[0, r], [L * .7, r * .86], [L, r * tip]], n, { m: M.bone(a, b, [.3, .1, 1]), uv: [.02, .02, .4, .4], col: j => [lo, V.lerp(lo, hi, .6), hi][j] }); };
   const cut = (m, p, w, h, cell, col, turn, lean = 0) => { const [u, v] = CELL[cell], c = Math.cos(turn) * w / 2, s = Math.sin(turn) * w / 2, top = [p[0] + lean, p[1] + h, p[2]]; m.poly([[top[0] - c, top[1], top[2] - s], [top[0] + c, top[1], top[2] + s], [p[0] + c, p[1], p[2] + s], [p[0] - c, p[1], p[2] - s]], { col, uv: [[u + .01, v + .01], [u + .49, v + .01], [u + .49, v + .49], [u + .01, v + .49]], out: [0, .3, 1] }); };
   const KIND = {
     lobe(m, p, r, k) { const c = [[[.3, .34, .16], [.86, .92, .42]], [[.24, .26, .4], [.62, .66, .95]], [[.36, .26, .16], [.95, .72, .4]]][Math.floor(r() * 3)]; for (let i = 0; i < 3; i++) dome(m, [p[0] + (r() - .5) * k * 1.5, p[1] - .15, p[2] + (r() - .5) * k * 1.5], k * (.5 + r() * .5), k * (.6 + r() * .7), c[0], c[1], .3, 'polyp', r); },
@@ -140,39 +140,39 @@
 
   function gate(R) {
     const m = new FM.Mesh(), red = [1, .25, .1], old = [.72, .2, .12], black = [.1, .09, .12], uv = [[0, 0], [.5, 0], [.5, .5], [0, .5]];
-    for (const s of [-1, 1]) m.loft([[-5.7, .33, black], [-4.5, .33, black], [-4.49, .29, old], [-1.5, .28, red], [2, .27, red], [4.3, .26, red]].map(([y, rx]) => ({ y, rx, x: s * (3.02 - y * .02) })), 8, { col: j => [black, black, old, red, red, [1.1, .3, .12]][j], uv: [0, 0, 1, 3] });
+    for (const s of [-1, 1]) m.loft([[-5.7, .33], [-4.5, .33], [-4.49, .29], [-1.5, .28], [2, .27], [4.3, .26]], 8, { at: y => [s * (3.02 - y * .02), 0], col: j => [black, black, old, red, red, [1.1, .3, .12]][j], uv: [0, 0, 1, 3] });
     m.box(0, 3.35, 0, 7.3, .36, .26, { col: red, uv }).box(0, 3.92, 0, .42, .66, .16, { col: [.9, .68, .2], uv }).box(0, 3.92, .02, .3, .52, .16, { col: [.12, .1, .14], uv });
     const beam = (y, h, d, w, col) => { const X = Array.from({ length: 9 }, (_, i) => mix(-w, w, i / 8)), P = X.map(x => [[-d, 0], [d, 0], [d * 1.15, h], [-d * 1.15, h], [-d, 0]].map(([z, q]) => [x, y + q + .42 * (x / 4.6) ** 2, z])); m.grid(P, { ref: j => [X[j], y + h / 2 + .42 * (X[j] / 4.6) ** 2, 0], wrap: true, col, uv: (j, i) => [j / 3, i / 4] }); };
     beam(4.28, .3, .26, 4.3, red); beam(4.58, .26, .34, 4.7, black); return m.done(R);
   }
   function jelly(R) { // a paper lantern that is alive
-    const m = new FM.Mesh(), rings = 9; m.loft(Array.from({ length: rings }, (_, j) => { const a = j / (rings - 1) * PI * .56; return { y: Math.cos(a) * .62 - (j === rings - 1 ? .04 : 0), rx: Math.sin(a) * .62 }; }).reverse(), 12, { col: (j, i) => V.mul([1, 1, 1], (j % 2 ? .62 : .26) + (i % 3 ? 0 : .1) + (j === 0 ? .3 : 0)) });
-    m.loft([{ y: .02, rx: .1 }, { y: .2, rx: .26 }, { y: .42, rx: .1 }], 6, { col: [.95, .95, .95] }); return m.done(R);
+    const m = new FM.Mesh(), rings = 9; m.loft(Array.from({ length: rings }, (_, j) => { const a = j / (rings - 1) * PI * .56; return [Math.cos(a) * .62 - (j === rings - 1 ? .04 : 0), Math.sin(a) * .62]; }).reverse(), 12, { col: (j, i) => V.mul([1, 1, 1], (j % 2 ? .62 : .26) + (i % 3 ? 0 : .1) + (j === 0 ? .3 : 0)) });
+    m.loft([[.02, .1], [.2, .26], [.42, .1]], 6, { col: [.95, .95, .95] }); return m.done(R);
   }
   function angler(R) { // paid by the hour
     const m = new FM.Mesh(), skin = [.42, .28, .34], T = M.rx(PI / 2), rings = [[-.62, .05, .06], [-.5, .12, .16], [-.28, .32, .36], [0, .5, .52], [.24, .53, .56], [.44, .46, .5], [.52, .3, .34]];
-    m.loft(rings.map(([y, rx, h]) => ({ y, rx, zf: h * 1.12, zb: h })), 12, { m: T, uv: [0, 0, 2, 2], col: (j, i) => j === 3 || j === 4 ? i % 6 === 3 ? [.85, .9, .95] : [1.05, .86, .05] : V.mul(skin, i === 6 ? 1.4 : 1) });
-    m.loft([{ y: .5, rx: .33, zf: .3, zb: .16 }, { y: .56, rx: .27, zf: .22, zb: .1 }], 10, { m: T, col: [.09, .02, .06] });
+    m.loft(rings.map(([y, rx, h]) => [y, rx, h * 1.12, h]), 12, { m: T, uv: [0, 0, 2, 2], col: (j, i) => j === 3 || j === 4 ? i % 6 === 3 ? [.85, .9, .95] : [1.05, .86, .05] : V.mul(skin, i === 6 ? 1.4 : 1) });
+    m.loft([[.5, .33, .3, .16], [.56, .27, .22, .1]], 10, { m: T, col: [.09, .02, .06] });
     for (let i = 0; i < 9; i++) { const t = i / 8 * 2 - 1, x = t * .3; m.poly([[x - .035, .08 - t * t * .06, .56], [x + .035, .08 - t * t * .06, .56], [x, -.1, .6]], { col: [.95, .95, .85], out: [0, 0, 1] }); m.poly([[x - .035, -.26 + t * t * .1, .55], [x + .035, -.26 + t * t * .1, .55], [x, -.09, .6]], { col: [.95, .95, .85], out: [0, 0, 1] }); }
-    for (const s of [-1, 1]) { m.loft([{ y: 0, rx: .1 }, { y: .05, rx: .075 }, { y: .07, rx: .01 }], 8, { m: M.mul(M.move(s * .34, .24, .36), M.ry(s * .7), T), col: j => j ? [.05, .05, .06] : [.95, .95, .8] }); m.poly([[s * .48, -.05, .05], [s * .86, .1, -.16], [s * .8, -.2, -.2]], { col: [.6, .4, .42], out: [0, 0, 1] }); }
+    for (const s of [-1, 1]) { m.loft([[0, .1], [.05, .075], [.07, .01]], 8, { m: M.mul(M.move(s * .34, .24, .36), M.ry(s * .7), T), col: j => j ? [.05, .05, .06] : [.95, .95, .8] }); m.poly([[s * .48, -.05, .05], [s * .86, .1, -.16], [s * .8, -.2, -.2]], { col: [.6, .4, .42], out: [0, 0, 1] }); }
     m.poly([[0, 0, -.56], [0, .34, -.92], [0, -.3, -.9]], { col: [.6, .4, .42], out: [1, 0, 0] });
     const S = [[0, .5, .1], [0, .82, .22], [0, .98, .5], [0, .98, .84], [0, .84, 1.06]]; for (let i = 1; i < S.length; i++) tube(m, S[i - 1], S[i], .05 - i * .006, skin, skin, .85, 4); return { mesh: m.done(R), tip: [0, .72, 1.1] };
   }
   function octopus(R) {
     const m = new FM.Mesh(), c = [.95, .42, .3], d = [.62, .2, .18];
-    m.loft([{ y: .1, rx: .3 }, { y: .32, rx: .26, zf: .28 }, { y: .5, rx: .24, zf: .26 }, { y: .74, rx: .33, zf: .28, z: -.06 }, { y: 1, rx: .3, zf: .26, z: -.12 }, { y: 1.18, rx: .12, z: -.16 }, { y: 1.2, rx: .01, z: -.16 }], 10, { col: (j, i) => V.lerp(c, d, (j * 3 + i * 5) % 7 / 9) });
+    m.loft([[.1, .3], [.32, .26, .28], [.5, .24, .26], [.74, .33, .28], [1, .3, .26], [1.18, .12], [1.2, .01]], 10, { at: y => [0, { .74: -.06, 1: -.12, 1.18: -.16, 1.2: -.16 }[y] || 0], col: (j, i) => V.lerp(c, d, (j * 3 + i * 5) % 7 / 9) });
     for (const s of [-1, 1]) m.box(s * .17, .5, .22, .14, .12, .1, { col: [1, .95, .7] }).box(s * .17, .5, .275, .11, .035, .02, { col: K });
     for (let k = 0; k < 8; k++) { const a = k / 8 * PI * 2 + .3, at = q => { const r = .2 + q * 1.15, b = a + Math.sin(q * 4 + k) * .3; return [Math.cos(b) * r, .16 - .16 * Math.sin(q * 3) + (q > .7 ? (q - .7) * 1.3 : 0), Math.sin(b) * r]; }; for (let i = 0; i < 5; i++) tube(m, at(i / 5), at((i + 1) / 5), .13 - i * .022, V.lerp(c, d, i % 2), V.lerp(c, d, (i + 1) % 2), .8, 5); }
     return m.done(R);
   }
   function moray(R) {
     const m = new FM.Mesh(), skin = (j, i) => (i * 5 + j * 3) % 4 ? [.5, .34, .14] : [1, .86, .35], T = M.rx(PI / 2);
-    m.loft([[-.5, .02, .03], [-.35, .06, .09], [-.1, .075, .105], [.2, .075, .1], [.34, .06, .08], [.42, .05, .055], [.5, .02, .02]].map(([y, rx, h]) => ({ y, rx, zf: h * .8, zb: h })), 10, { m: T, col: skin });
-    m.loft([[.3, .05, .03], [.4, .042, .025], [.49, .015, .01]].map(([y, rx, h]) => ({ y, rx, zf: h, z: .075 })), 8, { m: T, col: skin }); for (const s of [-1, 1]) m.box(s * .05, .045, .4, .014, .022, .022, { col: W }).box(s * .056, .045, .404, .01, .012, .012, { col: K }); return m.done(R);
+    m.loft([[-.5, .02, .03], [-.35, .06, .09], [-.1, .075, .105], [.2, .075, .1], [.34, .06, .08], [.42, .05, .055], [.5, .02, .02]].map(([y, rx, h]) => [y, rx, h * .8, h]), 10, { m: T, col: skin });
+    m.loft([[.3, .05, .03], [.4, .042, .025], [.49, .015, .01]], 8, { at: () => [0, .075], m: T, col: skin }); for (const s of [-1, 1]) m.box(s * .05, .045, .4, .014, .022, .022, { col: W }).box(s * .056, .045, .404, .01, .012, .012, { col: K }); return m.done(R);
   }
   function whale(R) {
     const m = new FM.Mesh(), tail = new FM.Mesh(), fin = new FM.Mesh(), back = [.24, .32, .44], pale = [.78, .88, .96], T = M.rx(PI / 2);
-    m.loft([[-.47, .012, .014, .014], [-.3, .034, .045, .05], [-.12, .08, .095, .08], [.08, .108, .13, .095], [.24, .1, .125, .08], [.38, .07, .085, .055], [.47, .035, .035, .03], [.5, .01, .01, .01]].map(([y, rx, zf, zb]) => ({ y, rx, zf, zb })), 14, { m: T, uv: [0, 0, 2, 2], col: (j, i) => { const f = Math.abs(i - 7); return j > 2 && f < 3 ? V.mul(pale, f % 2 ? .72 : 1) : f < 4 ? V.lerp(back, pale, .3) : back; } });
+    m.loft([[-.47, .012, .014, .014], [-.3, .034, .045, .05], [-.12, .08, .095, .08], [.08, .108, .13, .095], [.24, .1, .125, .08], [.38, .07, .085, .055], [.47, .035, .035, .03], [.5, .01, .01, .01]], 14, { m: T, uv: [0, 0, 2, 2], col: (j, i) => { const f = Math.abs(i - 7); return j > 2 && f < 3 ? V.mul(pale, f % 2 ? .72 : 1) : f < 4 ? V.lerp(back, pale, .3) : back; } });
     m.poly([[0, .075, -.12], [0, .125, -.17], [0, .06, -.21]], { col: back, out: [1, 0, 0] }); for (const s of [-1, 1]) m.box(s * .088, -.01, .33, .01, .012, .016, { col: K });
     tail.poly([[0, 0, .03], [.17, .01, -.07], [.15, 0, -.1], [0, 0, -.05]], { col: back, out: [0, 1, 0] }).poly([[0, 0, .03], [-.17, .01, -.07], [-.15, 0, -.1], [0, 0, -.05]], { col: back, out: [0, 1, 0] });
     fin.poly([[0, 0, .05], [.16, -.015, .03], [.33, 0, -.1], [.2, 0, -.07], [0, 0, -.05]], { col: [pale, pale, W, back, back], out: [0, 1, 0] });

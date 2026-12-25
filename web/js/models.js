@@ -21,12 +21,7 @@
     return [mix(a[1], b[1], t), mix(a[2], b[2], t), mix(a[3], b[3], t)];
   };
 
-  function headMesh(R) {
-    return new FM.Mesh().loft(HEAD.map(([y, rx, zf, zb, nose]) => ({
-      y, rx, zf, zb, sq: .92, v: 1 - Math.max(y, 0) / .235,
-      bump: u => Math.abs(u - .5) < .01 ? [0, 0, nose] : null,
-    })), 16).done(R);
-  }
+  const headMesh = R => new FM.Mesh().loft(HEAD, 16, { square: () => .92, v: y => 1 - Math.max(y, 0) / .235, bump: (u, j) => [0, u === .5 ? HEAD[j][4] : 0] }).done(R);
 
   function hairMesh(R) {
     // Where the hair starts, from the front of the head round to the nape.
@@ -54,7 +49,7 @@
 
   function earMesh(R) {
     const m = new FM.Mesh();
-    for (const s of [-1, 1]) m.loft([{ y: -.01, rx: .024, zf: .013 }, { y: .008, rx: .031, zf: .018 }, { y: .017, rx: .017, zf: .010 }, { y: .012, rx: .003, zf: .003 }], 8,
+    for (const s of [-1, 1]) m.loft([[-.01, .024, .013], [.008, .031, .018], [.017, .017, .010], [.012, .003, .003]], 8,
       { m: M.mul(M.move(s * .074, .112, -.012), M.rz(-s * Math.PI / 2)), col: [.95, .86, .82] });
     return m.done(R);
   }
@@ -63,30 +58,29 @@
     [-.02, .158, .112, .112], [.04, .153, .110, .104], [.10, .150, .110, .098], [.17, .158, .114, .104], [.24, .174, .118, .114],
     [.30, .188, .124, .122], [.335, .197, .138, .127], [.375, .209, .156, .131], [.42, .216, .157, .134], [.465, .214, .140, .131],
     [.505, .186, .112, .120], [.54, .118, .078, .096], [.57, .074, .063, .074], [.62, .062, .060, .064]];
-  const torsoMesh = R => new FM.Mesh().loft(TORSO.map(([y, rx, zf, zb]) => ({ y, rx, zf, zb, sq: .84, v: 1 - Math.max(y, 0) / .62 })), 16).done(R);
+  const torsoMesh = R => new FM.Mesh().loft(TORSO, 16, { square: () => .84, v: y => 1 - Math.max(y, 0) / .62 }).done(R);
   // The aloha shirt: the same man, a little looser. The open collar is cut out of the texture.
-  const shirtMesh = R => new FM.Mesh().loft([[-.085, .206, .150, .150], ...TORSO.slice(1, 11).map(([y, rx, zf, zb]) => [y, rx + .018, zf + .018, zb + .018]), [.545, .128, .096, .112], [.578, .092, .082, .092]]
-    .map(([y, rx, zf, zb]) => ({ y, rx, zf, zb, sq: .86, v: 1 - (y + .085) / .663 })), 16).done(R);
-  const sleeveMesh = R => new FM.Mesh().loft([[-.07, .035], [-.052, .075], [-.01, .098], [.05, .102], [.12, .1], [.17, .106]].map(([y, rx]) => ({ y, rx })), 10, { uv: [0, .45, 1, 1] }).done(R);
+  const shirtMesh = R => new FM.Mesh().loft([[-.085, .206, .150, .150], ...TORSO.slice(1, 11).map(([y, rx, zf, zb]) => [y, rx + .018, zf + .018, zb + .018]), [.545, .128, .096, .112], [.578, .092, .082, .092]], 16, { square: () => .86, v: y => 1 - (y + .085) / .663 }).done(R);
+  const sleeveMesh = R => new FM.Mesh().loft([[-.07, .035], [-.052, .075], [-.01, .098], [.05, .102], [.12, .1], [.17, .106]], 10, { uv: [0, .45, 1, 1] }).done(R);
 
   const armMesh = R => new FM.Mesh().loft([
-    { y: -.062, rx: .001 }, { y: -.048, rx: .052 }, { y: -.01, rx: .078 }, { y: .04, rx: .083 }, { y: .10, rx: .070, zf: .070, zb: .070 },
-    { y: .16, rx: .060, zf: .078, zb: .064 }, { y: .22, rx: .053, zf: .064, zb: .058 }, { y: .27, rx: .045, zf: .046, zb: .048 }, { y: .31, rx: .041 }], 10,
+    [-.062, .001], [-.048, .052], [-.01, .078], [.04, .083], [.10, .070, .070, .070],
+    [.16, .060, .078, .064], [.22, .053, .064, .058], [.27, .045, .046, .048], [.31, .041]], 10,
     { uv: [0, 0, 2, 2] }).done(R);
 
   const foreMesh = R => new FM.Mesh().loft([
-    { y: -.025, rx: .030 }, { y: 0, rx: .043 }, { y: .05, rx: .055, zf: .053 }, { y: .10, rx: .053, zf: .047 }, { y: .17, rx: .040, zf: .036 },
-    { y: .235, rx: .031, zf: .028 }, { y: .262, rx: .034, zf: .032 }, { y: .285, rx: .046, zf: .046, sq: .7 }, { y: .335, rx: .047, zf: .050, sq: .7 },
-    { y: .368, rx: .036, zf: .038, sq: .7 }, { y: .376, rx: .008 }], 10, { uv: [0, 0, 2, 2] }).done(R);
+    [-.025, .030], [0, .043], [.05, .055, .053], [.10, .053, .047], [.17, .040, .036], [.235, .031, .028], [.262, .034, .032],
+    [.285, .046], [.335, .047, .050], [.368, .036, .038], [.376, .008]], 10, { uv: [0, 0, 2, 2], square: y => y > .27 && y < .37 ? .7 : 1 }).done(R); // a wrist, and a fist
 
+  const shin = ([y, r]) => [y, r, r * .9, r * 1.12];
   function legsMesh(R) {
     const m = new FM.Mesh(), black = [.07, .07, .09], W = [1, 1, 1];
-    m.loft([{ y: -.11, rx: .10 }, { y: -.09, rx: .165, zf: .13, zb: .14 }, { y: -.03, rx: .172, zf: .13, zb: .14 }, { y: .035, rx: .162, zf: .118, zb: .118 }], 12, { col: black });
+    m.loft([[-.11, .10], [-.09, .165, .13, .14], [-.03, .172, .13, .14], [.035, .162, .118, .118]], 12, { col: black });
     for (const s of [-1, 1]) {
       const hip = [s * .092, -.035, .04], knee = [s * .185, .02, .5], foot = [s * .175, -.42, .60];
-      m.loft([[0, .105], [.08, .106], [.17, .102], [.19, .100], [.28, .088], [.37, .074], [.43, .068], [.47, .070], [.50, .052], [.515, .01]].map(([y, r]) => ({ y, rx: r })), 10,
+      m.loft([[0, .105], [.08, .106], [.17, .102], [.19, .100], [.28, .088], [.37, .074], [.43, .068], [.47, .070], [.50, .052], [.515, .01]], 10,
         { m: M.bone(hip, knee, [0, 1, 0]), uv: [0, 0, 3, 3], col: j => j < 3 ? black : W });
-      m.loft([[-.03, .05], [.02, .066], [.09, .068], [.15, .066], [.25, .05], [.35, .038], [.43, .036], [.46, .034]].map(([y, r]) => ({ y, rx: r, zf: r * .9, zb: r * 1.12 })), 10,
+      m.loft([[-.03, .05], [.02, .066], [.09, .068], [.15, .066], [.25, .05], [.35, .038], [.43, .036], [.46, .034]].map(shin), 10,
         { m: M.bone(knee, foot, [0, 0, 1]), uv: [0, 0, 3, 3] });
       m.box(s * .178, -.475, .66, .095, .065, .24, { uv: [[0, 0], [.2, 0], [.2, .2], [0, .2]] });
     }
@@ -96,11 +90,11 @@
   // His legs, standing. There was no call for these until 1998.
   function standMesh(R) {
     const m = new FM.Mesh(), black = [.07, .07, .09], W = [1, 1, 1];
-    m.loft([{ y: -.12, rx: .10 }, { y: -.10, rx: .165, zf: .12, zb: .135 }, { y: -.03, rx: .172, zf: .13, zb: .14 }, { y: .035, rx: .162, zf: .118, zb: .118 }], 12, { col: black });
+    m.loft([[-.12, .10], [-.10, .165, .12, .135], [-.03, .172, .13, .14], [.035, .162, .118, .118]], 12, { col: black });
     for (const s of [-1, 1]) {
       const hip = [s * .092, -.05, 0], knee = [s * .125, -.475, .03], foot = [s * .145, -.89, -.01];
-      m.loft([[0, .100], [.09, .108], [.2, .104], [.215, .098], [.30, .086], [.37, .070], [.42, .064], [.46, .05]].map(([y, r]) => ({ y, rx: r })), 10, { m: M.bone(hip, knee, [0, 0, 1]), uv: [0, 0, 3, 3], col: j => j < 3 ? black : W });
-      m.loft([[-.03, .05], [.02, .066], [.09, .068], [.15, .066], [.25, .05], [.34, .038], [.42, .035]].map(([y, r]) => ({ y, rx: r, zf: r * .9, zb: r * 1.12 })), 10, { m: M.bone(knee, foot, [0, 0, 1]), uv: [0, 0, 3, 3] });
+      m.loft([[0, .100], [.09, .108], [.2, .104], [.215, .098], [.30, .086], [.37, .070], [.42, .064], [.46, .05]], 10, { m: M.bone(hip, knee, [0, 0, 1]), uv: [0, 0, 3, 3], col: j => j < 3 ? black : W });
+      m.loft([[-.03, .05], [.02, .066], [.09, .068], [.15, .066], [.25, .05], [.34, .038], [.42, .035]].map(shin), 10, { m: M.bone(knee, foot, [0, 0, 1]), uv: [0, 0, 3, 3] });
       m.box(s * .15, -.905, .05, .095, .05, .25, { uv: [[0, 0], [.2, 0], [.2, .2], [0, .2]] });
     }
     return m.done(R);
@@ -108,7 +102,7 @@
 
   function beltMesh(R) {
     const m = new FM.Mesh(), k = [.1, .1, .12];
-    m.loft([{ y: -.005, rx: .176, zf: .132, zb: .130, sq: .86 }, { y: .085, rx: .172, zf: .129, zb: .124, sq: .86 }], 14, { col: k });
+    m.loft([[-.005, .176, .132, .130], [.085, .172, .129, .124]], 14, { square: () => .86, col: k });
     m.box(0, .035, .142, .21, .15, .045, { col: [.13, .13, .15] }).box(0, .05, .172, .075, .075, .03, { col: [.55, .57, .6] });
     m.box(0, .04, -.134, .09, .06, .02, { col: [.85, .7, .25] });
     return m.done(R);
@@ -116,25 +110,25 @@
 
   function reelMesh(R) { // x across the rod, y along it, z above it
     const m = new FM.Mesh(), turn = M.rz(-Math.PI / 2), gold = [.93, .72, .26], steel = [.82, .85, .9];
-    m.loft([{ y: -.05, rx: .058 }, { y: -.038, rx: .062 }], 12, { m: turn, col: steel });
-    m.loft([{ y: .038, rx: .062 }, { y: .05, rx: .058 }], 12, { m: turn, col: steel });
-    m.loft([{ y: -.038, rx: .046 }, { y: .038, rx: .046 }], 12, { m: turn, col: [.96, .9, .62] });
+    m.loft([[-.05, .058], [-.038, .062]], 12, { m: turn, col: steel });
+    m.loft([[.038, .062], [.05, .058]], 12, { m: turn, col: steel });
+    m.loft([[-.038, .046], [.038, .046]], 12, { m: turn, col: [.96, .9, .62] });
     for (const s of [-1, 1]) {
-      m.loft([{ y: .0505, rx: .058 }, { y: .053, rx: .034 }], 12, { m: M.rz(-s * Math.PI / 2), col: steel });
-      m.loft([{ y: .053, rx: .034 }, { y: .060, rx: .004 }], 12, { m: M.rz(-s * Math.PI / 2), col: gold });
+      m.loft([[.0505, .058], [.053, .034]], 12, { m: M.rz(-s * Math.PI / 2), col: steel });
+      m.loft([[.053, .034], [.060, .004]], 12, { m: M.rz(-s * Math.PI / 2), col: gold });
     }
     m.box(0, 0, -.062, .03, .15, .014, { col: steel });
     return m.done(R);
   }
   const crankMesh = R => new FM.Mesh().box(-.066, .026, 0, .012, .075, .016, { col: [.9, .92, .95] })
-    .loft([{ y: 0, rx: .010 }, { y: .05, rx: .017 }, { y: .058, rx: .004 }], 8, { m: M.mul(M.move(-.07, .055, 0), M.rz(Math.PI / 2)), col: [.12, .12, .14] }).done(R);
+    .loft([[0, .010], [.05, .017], [.058, .004]], 8, { m: M.mul(M.move(-.07, .055, 0), M.rz(Math.PI / 2)), col: [.12, .12, .14] }).done(R);
 
   // A lei: blossoms strung on an ellipse in the xz plane, radius 1.
   function leiMesh(R) {
     const m = new FM.Mesh(), cols = [[1, .36, .55], [1, .95, .9], [1, .8, .25], [.95, .3, .42]];
     for (let i = 0; i < 26; i++) {
       const a = i / 26 * Math.PI * 2, q = .19 + (i % 3) * .02;
-      m.loft([{ y: -q / 2, rx: .01 }, { y: 0, rx: q }, { y: q / 2, rx: .01 }], 5, { m: M.mul(M.move(Math.sin(a), 0, Math.cos(a)), M.ry(a), M.rx(i * 1.3)), col: cols[i % 4] });
+      m.loft([[-q / 2, .01], [0, q], [q / 2, .01]], 5, { m: M.mul(M.move(Math.sin(a), 0, Math.cos(a)), M.ry(a), M.rx(i * 1.3)), col: cols[i % 4] });
     }
     return m.done(R);
   }
@@ -292,7 +286,7 @@
 
   function fishMesh(R, spec) {
     const m = new FM.Mesh(), dark = spec.fin, lift = M.rx(Math.PI / 2);
-    m.loft(spec.body.map(([z, rx, belly, back]) => ({ y: z, rx, zf: belly, zb: back, v: .5 - z })), 12, { m: lift });
+    m.loft(spec.body, 12, { m: lift, v: z => .5 - z });
     const tex = { uv: [[.49, .5], [.51, .5], [.51, .52], [.49, .52]] }; // the pale belly, so a fin shows its own colour
     for (const f of spec.fins) for (let i = 0; i < f.length - 1; i++) {
       const [a, b, c, d] = f[i], [e, g, h, k] = f[i + 1];
@@ -317,8 +311,8 @@
   // The lure: a pink and silver skirt that a marlin takes for a squid.
   FM.makeLure = R => {
     const m = new FM.Mesh(), pink = [1, .25, .55];
-    m.loft([[-.5, .10], [-.2, .13], [0, .11], [.1, .10]].map(([y, r]) => ({ y, rx: r, bump: u => [0, Math.sin(u * 50) * .05, 0] })), 10, { m: M.rx(Math.PI / 2), col: (j, i) => i % 2 ? pink : [.7, .8, 1] });
-    m.loft([[.1, .10], [.2, .11], [.36, .07], [.4, .01]].map(([y, r]) => ({ y, rx: r })), 8, { m: M.rx(Math.PI / 2), col: [.9, .95, 1] });
+    m.loft([[-.5, .10], [-.2, .13], [0, .11], [.1, .10]], 10, { m: M.rx(Math.PI / 2), bump: u => [Math.sin(u * 50) * .05, 0], col: (j, i) => i % 2 ? pink : [.7, .8, 1] });
+    m.loft([[.1, .10], [.2, .11], [.36, .07], [.4, .01]], 8, { m: M.rx(Math.PI / 2), col: [.9, .95, 1] });
     return m.done(R);
   };
 
@@ -326,8 +320,8 @@
 
   FM.makeHonu = R => {
     const skin = [.36, .46, .26], shell = new FM.Mesh(), head = new FM.Mesh(), flip = new FM.Mesh();
-    shell.loft([{ y: -.12, rx: .1 }, { y: -.09, rx: .36, zf: .44 }, { y: 0, rx: .46, zf: .56 }, { y: .12, rx: .42, zf: .50 }, { y: .22, rx: .28, zf: .33 }, { y: .26, rx: .03 }], 16);
-    head.loft([{ y: .4, rx: .10 }, { y: .54, rx: .11, zf: .10 }, { y: .68, rx: .145, zf: .12, zb: .13 }, { y: .80, rx: .13, zf: .10, zb: .11 }, { y: .88, rx: .07 }, { y: .90, rx: .01 }], 10, { m: M.mul(M.move(0, .02, 0), M.rx(Math.PI / 2 - .32)), col: skin.map(x => x * 1.25) });
+    shell.loft([[-.12, .1], [-.09, .36, .44], [0, .46, .56], [.12, .42, .50], [.22, .28, .33], [.26, .03]], 16);
+    head.loft([[.4, .10], [.54, .11, .10], [.68, .145, .12, .13], [.80, .13, .10, .11], [.88, .07], [.90, .01]], 10, { m: M.mul(M.move(0, .02, 0), M.rx(Math.PI / 2 - .32)), col: skin.map(x => x * 1.25) });
     for (const s of [-1, 1]) {
       head.box(s * .115, .33, .70, .05, .07, .07, { col: [.96, .96, .9] }).box(s * .132, .33, .72, .035, .045, .05, { col: [.04, .04, .05] });
       head.poly([[0, .13, .53], [s * .16, .21, .52], [s * .16, .05, .52]], { col: [.85, .1, .1], out: [0, 0, 1] });
@@ -364,7 +358,7 @@
       // The latch from the cover, a cleat and two rod holders.
       hull.box(s * 1.665, .92, .62, .03, .2, .1, { col: steel }).box(s * 1.645, .86, .62, .03, .07, .06, { col: [.55, .6, .68] });
       hull.box(s * 1.82, 1.19, 1.9, .07, .05, .24, { col: steel });
-      for (const z of [.3, -.7]) hull.loft([{ y: 1.17, rx: .05 }, { y: 1.2, rx: .05 }, { y: 1.201, rx: .01 }], 8, { m: M.move(s * 1.83, 0, z), col: [.25, .28, .34] });
+      for (const z of [.3, -.7]) hull.loft([[1.17, .05], [1.2, .05], [1.201, .01]], 8, { m: M.move(s * 1.83, 0, z), col: [.25, .28, .34] });
     }
     hull.poly([[-1.85, 1.15, 2.6], [1.85, 1.15, 2.6], [1.62, 1.15, 2.32], [-1.62, 1.15, 2.32]], { col: white, out: [0, 1, 0] });
     hull.poly([[-1.62, 1.15, 2.32], [1.62, 1.15, 2.32], [1.62, DECK, 2.32], [-1.62, DECK, 2.32]], { col: inner, out: [0, 0, -1] });
@@ -400,13 +394,13 @@
     top.poly([[-1.55, 1.82, -6.5], [1.55, 1.82, -6.5], [.85, 2.12, -8.5], [-.85, 2.12, -8.5]], { col: white, out: [0, 1, 0] });
     top.poly([[-.85, 2.12, -8.5], [.85, 2.12, -8.5], [0, 2.34, -9.9]], { col: white, out: [0, 1, 0] });
     // The skipper, in his good shirt.
-    top.loft([{ y: 3.7, rx: .2 }, { y: 4.05, rx: .25, zf: .16 }, { y: 4.3, rx: .2, zf: .13 }, { y: 4.36, rx: .07 }], 8, { m: M.move(.1, 0, -3.1), col: (j, i) => (i + j) % 2 ? [.95, .35, .2] : [1, .85, .4] });
-    top.loft([{ y: 4.34, rx: .07 }, { y: 4.42, rx: .1 }, { y: 4.54, rx: .1 }], 8, { m: M.move(.1, 0, -3.1), col: [.7, .46, .32] });
-    top.loft([{ y: 4.52, rx: .2 }, { y: 4.54, rx: .12 }, { y: 4.64, rx: .1 }, { y: 4.65, rx: .01 }], 8, { m: M.move(.1, 0, -3.1), col: [.95, .85, .55] });
+    top.loft([[3.7, .2], [4.05, .25, .16], [4.3, .2, .13], [4.36, .07]], 8, { m: M.move(.1, 0, -3.1), col: (j, i) => (i + j) % 2 ? [.95, .35, .2] : [1, .85, .4] });
+    top.loft([[4.34, .07], [4.42, .1], [4.54, .1]], 8, { m: M.move(.1, 0, -3.1), col: [.7, .46, .32] });
+    top.loft([[4.52, .2], [4.54, .12], [4.64, .1], [4.65, .01]], 8, { m: M.move(.1, 0, -3.1), col: [.95, .85, .55] });
 
     // The fighting chair.
     const wood = [.55, .3, .16];
-    chair.loft([{ y: 0, rx: .2 }, { y: .05, rx: .08 }, { y: .4, rx: .07 }], 8, { col: steel });
+    chair.loft([[0, .2], [.05, .08], [.4, .07]], 8, { col: steel });
     chair.box(0, .42, .1, .54, .07, .5, { col: white }).box(0, .56, -.2, .5, .26, .06, { col: white }).box(0, .56, -.235, .54, .3, .03, { col: wood });
     for (const s of [-1, 1]) chair.box(s * .33, .62, .06, .07, .045, .46, { col: wood }).box(s * .33, .5, -.1, .04, .2, .04, { col: steel });
     chair.box(0, .12, .5, .06, .06, .6, { col: steel }).box(0, .045, .78, .62, .03, .3, { col: wood });
