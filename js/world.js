@@ -157,7 +157,11 @@
       const z = V.norm(head), x = V.norm(V.cross(Math.abs(z[1]) > .98 ? [1, 0, 0] : [0, 1, 0], z));
       return M.mul(M.basis(x, V.cross(z, x), z, p), M.rz(roll), M.scale(L));
     }
-    drawFish(model, m, { swim = 1, arch = 0, speed = 9, tint } = {}) { this.R.draw(this.fish[model], { m, tex: FM.T[model], bend: [.09 * swim, 5, this.t * speed, arch], tint }); }
+    drawFish(model, m, { swim = 1, arch = 0, speed = 9, tint } = {}) {
+      if (model === 'vend') return this.R.draw(this.fish.vend, { m, tex: FM.T.vend, kind: 2, tint: tint || [1.06, 1.04, 1] }); // it does not swim, and it lights itself
+      if (model === 'mola') { swim *= .4; speed *= .35; } // nor, really, does he
+      this.R.draw(this.fish[model], { m, tex: FM.T[model], bend: [.09 * swim, 5, this.t * speed, arch], tint });
+    }
     drawLei(fishM, model) { const r = { marlin: .112, mahi: .115, ahi: .15, ono: .07 }[model] || .1; this.R.draw(this.master.lei, { m: M.mul(fishM, M.move(0, 0, .2), M.rx(Math.PI / 2), M.scale(r * .8, r * .9, r * 1.08)) }); }
 
     line(a, b, slack) {

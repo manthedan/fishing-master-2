@@ -51,11 +51,15 @@
     return m.done(R);
   }
 
-  const torsoMesh = R => new FM.Mesh().loft([
+  const TORSO = [
     [-.02, .158, .112, .112], [.04, .153, .110, .104], [.10, .150, .110, .098], [.17, .158, .114, .104], [.24, .174, .118, .114],
     [.30, .188, .124, .122], [.335, .197, .138, .127], [.375, .209, .156, .131], [.42, .216, .157, .134], [.465, .214, .140, .131],
-    [.505, .186, .112, .120], [.54, .118, .078, .096], [.57, .074, .063, .074], [.62, .062, .060, .064]]
-    .map(([y, rx, zf, zb]) => ({ y, rx, zf, zb, sq: .84, v: 1 - Math.max(y, 0) / .62 })), 16).done(R);
+    [.505, .186, .112, .120], [.54, .118, .078, .096], [.57, .074, .063, .074], [.62, .062, .060, .064]];
+  const torsoMesh = R => new FM.Mesh().loft(TORSO.map(([y, rx, zf, zb]) => ({ y, rx, zf, zb, sq: .84, v: 1 - Math.max(y, 0) / .62 })), 16).done(R);
+  // The aloha shirt: the same man, a little looser. The open collar is cut out of the texture.
+  const shirtMesh = R => new FM.Mesh().loft([[-.085, .206, .150, .150], ...TORSO.slice(1, 11).map(([y, rx, zf, zb]) => [y, rx + .018, zf + .018, zb + .018]), [.545, .128, .096, .112], [.578, .092, .082, .092]]
+    .map(([y, rx, zf, zb]) => ({ y, rx, zf, zb, sq: .86, v: 1 - (y + .085) / .663 })), 16).done(R);
+  const sleeveMesh = R => new FM.Mesh().loft([[-.07, .035], [-.052, .075], [-.01, .098], [.05, .102], [.12, .1], [.17, .106]].map(([y, rx]) => ({ y, rx })), 10, { uv: [0, .45, 1, 1] }).done(R);
 
   const armMesh = R => new FM.Mesh().loft([
     { y: -.062, rx: .012 }, { y: -.048, rx: .052 }, { y: -.01, rx: .078 }, { y: .04, rx: .083 }, { y: .10, rx: .070, zf: .070, zb: .070 },
@@ -77,6 +81,19 @@
       m.loft([[-.03, .05], [.02, .066], [.09, .068], [.15, .066], [.25, .05], [.35, .038], [.43, .036], [.46, .034]].map(([y, r]) => ({ y, rx: r, zf: r * .9, zb: r * 1.12 })), 10,
         { m: M.bone(knee, foot, [0, 0, 1]), uv: [0, 0, 3, 3] });
       m.box(s * .178, -.475, .66, .095, .065, .24, { uv: [[0, 0], [.2, 0], [.2, .2], [0, .2]] });
+    }
+    return m.done(R);
+  }
+
+  // His legs, standing. There was no call for these until 1998.
+  function standMesh(R) {
+    const m = new FM.Mesh(), black = [.07, .07, .09], W = [1, 1, 1];
+    m.loft([{ y: -.12, rx: .10 }, { y: -.10, rx: .165, zf: .12, zb: .135 }, { y: -.03, rx: .172, zf: .13, zb: .14 }, { y: .035, rx: .162, zf: .118, zb: .118 }], 12, { col: black });
+    for (const s of [-1, 1]) {
+      const hip = [s * .092, -.05, 0], knee = [s * .125, -.475, .03], foot = [s * .145, -.89, -.01];
+      m.loft([[0, .100], [.09, .108], [.2, .104], [.215, .098], [.30, .086], [.37, .070], [.42, .064], [.46, .05]].map(([y, r]) => ({ y, rx: r })), 10, { m: M.bone(hip, knee, [0, 0, 1]), uv: [0, 0, 3, 3], col: j => j < 3 ? black : W });
+      m.loft([[-.03, .05], [.02, .066], [.09, .068], [.15, .066], [.25, .05], [.34, .038], [.42, .035]].map(([y, r]) => ({ y, rx: r, zf: r * .9, zb: r * 1.12 })), 10, { m: M.bone(knee, foot, [0, 0, 1]), uv: [0, 0, 3, 3] });
+      m.box(s * .15, -.905, .05, .095, .05, .25, { uv: [[0, 0], [.2, 0], [.2, .2], [0, .2]] });
     }
     return m.done(R);
   }
@@ -121,6 +138,33 @@
     const p = V.norm(V.mad(pole, u, -V.dot(pole, u)));
     return { elbow: V.add(V.mad(from, u, a * c), V.mul(p, h)), hand: V.mad(from, u, d), p };
   }
+  FM.reach = reach;
+
+  // Chest, head and one arm, shared by the man fishing and the man without his rod.
+  const trunk = (R, A, body, o) => {
+    const T = FM.T; R.draw(A.torso, { m: body, tex: T.torso }); if (o.shirt ?? FM.shirt) R.draw(A.shirt, { m: body, tex: T.aloha });
+    const head = M.mul(body, M.move(0, .572, .010), M.ry(o.turn || 0), M.rx(o.nod || 0), M.scale(1.06));
+    R.draw(A.head, { m: head, tex: T.face }); R.draw(A.hair, { m: head }); R.draw(A.ears, { m: head, tex: T.skin });
+    if (o.lei) R.draw(A.lei, { m: M.mul(body, M.move(0, .475, .055), M.rx(.62), M.scale(.135, .135, .15)) });
+    return head;
+  };
+  const limb = (R, A, from, to, pole, fwd, o) => {
+    const k = reach(from, to, .30, .325, pole), inner = V.mul(k.p, -1), up = M.bone(from, k.elbow, V.add(inner, V.mul(fwd, .15)));
+    R.draw(A.arm, { m: up, tex: FM.T.skin }); R.draw(A.fore, { m: M.bone(k.elbow, k.hand, V.add(inner, V.mul(fwd, .1))), tex: FM.T.skin });
+    if (o.shirt ?? FM.shirt) R.draw(A.sleeve, { m: up, tex: FM.T.aloha });
+    return k.hand;
+  };
+
+  /* Him without his rod. left and right are where his hands go, measured from his
+     hips along his chest; side bends him (+ is to his right), stand gets him out
+     of the chair. The root is his hips: .565 above the foot of the chair, .93
+     above the ground when he stands. */
+  FM.drawFree = (R, A, root, o = {}) => {
+    const body = M.mul(root, M.ry(o.twist || 0), M.rz(o.side || 0), M.rx(-(o.lean || 0))), fwd = M.dir(root, [0, 0, 1]);
+    R.draw(o.stand ? A.stand : A.legs, { m: root, tex: FM.T.skin }); R.draw(A.belt, { m: root }); const head = trunk(R, A, body, o);
+    const [left, right] = [[1, o.left || [.2, .1, .36]], [-1, o.right || [-.2, .1, .36]]].map(([s, to]) => limb(R, A, M.at(body, [s * .232, .485, -.004]), M.at(body, to), M.dir(body, to[1] > .62 ? [s, -.3, -.4] : [s * .75, -1, -.25]), fwd, o));
+    return { body, head, left, right };
+  };
 
   /* Draws him, the rod and the reel. root places his hips; the rest is the pose:
      lift: rod angle above level, swing: rod left or right, lean: back (+) or bowing (-),
@@ -128,10 +172,7 @@
      twist: which way his chest points, turn / nod: where he looks. Returns the rod tip. */
   FM.drawMaster = (R, A, dyn, root, o) => {
     const T = FM.T, body = M.mul(root, M.ry(o.twist === undefined ? (o.swing || 0) * .35 : o.twist), M.rx(-(o.lean || 0)));
-    R.draw(A.legs, { m: root, tex: T.skin }); R.draw(A.belt, { m: root }); R.draw(A.torso, { m: body, tex: T.torso });
-    const head = M.mul(body, M.move(0, .572, .010), M.ry(o.turn || 0), M.rx(o.nod || 0), M.scale(1.06));
-    R.draw(A.head, { m: head, tex: T.face }); R.draw(A.hair, { m: head }); R.draw(A.ears, { m: head, tex: T.skin });
-    if (o.lei) R.draw(A.lei, { m: M.mul(body, M.move(0, .475, .055), M.rx(.62), M.scale(.135, .135, .15)) });
+    R.draw(A.legs, { m: root, tex: T.skin }); R.draw(A.belt, { m: root }); trunk(R, A, body, o);
 
     // The rod leaves the belt socket straight, then bends towards the fish.
     const e = o.lift, s = o.swing || 0, LEN = 1.95, N = 13;
@@ -166,12 +207,7 @@
     const crankM = M.mul(reelM, M.scale(knobSide, 1, 1), M.rx(o.crank || 0));
     R.draw(A.crank, { m: crankM });
 
-    const S = x => M.at(body, [x, .485, -.004]), fwd = M.dir(root, [0, 0, 1]);
-    const arm = (from, to, pole) => {
-      const k = reach(from, to, .30, .325, M.dir(root, pole)), inner = V.mul(k.p, -1);
-      R.draw(A.arm, { m: M.bone(from, k.elbow, V.add(inner, V.mul(fwd, .15))), tex: T.skin });
-      R.draw(A.fore, { m: M.bone(k.elbow, k.hand, V.add(inner, V.mul(fwd, .1))), tex: T.skin });
-    };
+    const S = x => M.at(body, [x, .485, -.004]), fwd = M.dir(root, [0, 0, 1]), arm = (from, to, pole) => limb(R, A, from, to, M.dir(root, pole), fwd, o);
     arm(S(.232), o.leftHand || V.mad(butt, dir, .58), [.75, -1, -.25]);
     arm(S(-.232), o.rightHand || M.at(crankM, [-.095, .055, 0]), [-.8, -1, -.2]);
     return { tip: pts[N], reel: reelAt, dir };
@@ -179,7 +215,7 @@
 
   FM.makeMaster = R => ({
     head: headMesh(R), hair: hairMesh(R), ears: earMesh(R), torso: torsoMesh(R), arm: armMesh(R), fore: foreMesh(R),
-    legs: legsMesh(R), belt: beltMesh(R), reel: reelMesh(R), crank: crankMesh(R), lei: leiMesh(R),
+    legs: legsMesh(R), stand: standMesh(R), shirt: shirtMesh(R), sleeve: sleeveMesh(R), belt: beltMesh(R), reel: reelMesh(R), crank: crankMesh(R), lei: leiMesh(R),
   });
 
   // ---------- Fish: one metre long, head towards +z, back towards +y ----------
@@ -212,6 +248,18 @@
         [[-.36, 0, -.38, .015], [-.43, 0, -.45, .08], [-.44, 0, -.52, .15]], [[-.36, 0, -.38, -.015], [-.43, 0, -.45, -.08], [-.44, 0, -.52, -.15]]],
       side: [[.035, -.01, .25], [.035, -.03, .22], [.09, -.05, .13]], fin: [.1, .24, .46],
     },
+    ulua: {
+      body: [[-.42, .008, .012, .012], [-.36, .014, .022, .022], [-.2, .040, .085, .085], [-.02, .062, .138, .140], [.14, .070, .158, .168], [.28, .066, .148, .170], [.38, .054, .118, .146], [.455, .034, .078, .088], [.5, .008, .045, .008]],
+      fins: [[[.2, .15, .18, .19], [.12, .155, .05, .265], [.0, .135, -.06, .17], [-.2, .08, -.24, .10], [-.3, .04, -.32, .055]], [[.0, -.13, -.02, -.14], [-.06, -.12, -.13, -.235], [-.16, -.09, -.2, -.12], [-.28, -.045, -.3, -.06]],
+        [[-.36, 0, -.38, .02], [-.42, 0, -.45, .13], [-.43, 0, -.55, .24]], [[-.36, 0, -.38, -.02], [-.42, 0, -.45, -.13], [-.43, 0, -.55, -.24]]],
+      side: [[.06, -.02, .24], [.06, -.05, .2], [.15, -.11, .0]], fin: [.14, .15, .18],
+    },
+    mola: { // a head, two fins, and somebody forgot the rest
+      body: [[-.35, .012, .25, .26], [-.31, .035, .30, .31], [-.16, .075, .345, .35], [0, .100, .355, .36], [.15, .105, .32, .325], [.28, .092, .245, .25], [.38, .068, .155, .165], [.45, .042, .08, .09], [.5, .014, .03, .025]],
+      fins: [[[-.06, .34, -.10, .37], [-.14, .335, -.27, .68], [-.29, .30, -.38, .42]], [[-.06, -.33, -.10, -.36], [-.14, -.325, -.27, -.67], [-.29, -.29, -.38, -.41]],
+        [[-.33, .28, -.39, .26], [-.34, .14, -.44, .13], [-.345, 0, -.45, 0], [-.34, -.14, -.44, -.13], [-.33, -.27, -.39, -.25]]],
+      side: [[.1, .03, .16], [.1, -.04, .13], [.17, .03, .05]], fin: [.36, .41, .47],
+    },
     dolphin: {
       body: [[-.45, .008, .008, .008], [-.36, .018, .030, .028], [-.2, .045, .062, .058], [0, .07, .088, .085], [.15, .072, .088, .088], [.28, .06, .074, .078], [.36, .044, .052, .058], [.4, .018, .022, .020], [.47, .012, .013, .012], [.5, .003, .004, .003]],
       fins: [[[.06, .08, .05, .09], [.02, .082, -.05, .175], [-.06, .075, -.075, .09]]], side: [[.065, -.04, .22], [.06, -.05, .15], [.17, -.12, .06]], flukes: true, fin: [.28, .32, .4],
@@ -232,7 +280,15 @@
     }
     return m.done(R);
   }
-  FM.makeFish = R => Object.fromEntries(Object.keys(FISH).map(k => [k, fishMesh(R, FISH[k])]));
+  // One vending machine, one unit tall, with the lights still on. The front is the texture.
+  function vendMesh(R) {
+    const m = new FM.Mesh(), x = .27, y = .5, z = .2, side = { uv: [[.02, .02], [.05, .02], [.05, .05], [.02, .05]] };
+    m.poly([[-x, y, z], [x, y, z], [x, -y, z], [-x, -y, z]], { uv: [[0, 0], [1, 0], [1, 1], [0, 1]], out: [0, 0, 1] });
+    for (const [a, b, c, d, out, k] of [[[x, y, z], [x, y, -z], [x, -y, -z], [x, -y, z], [1, 0, 0], .72], [[-x, y, z], [-x, y, -z], [-x, -y, -z], [-x, -y, z], [-1, 0, 0], .72], [[-x, y, -z], [x, y, -z], [x, y, z], [-x, y, z], [0, 1, 0], .95], [[-x, y, -z], [x, y, -z], [x, -y, -z], [-x, -y, -z], [0, 0, -1], .5]]) m.poly([a, b, c, d], { ...side, col: [k, k, k], out });
+    return m.done(R);
+  }
+  FM.FISH_SHAPE = FISH; // the ink prints are pulled from the same shapes
+  FM.makeFish = R => ({ ...Object.fromEntries(Object.keys(FISH).map(k => [k, fishMesh(R, FISH[k])])), vend: vendMesh(R) });
 
   // The lure: a pink and silver skirt that a marlin takes for a squid.
   FM.makeLure = R => {

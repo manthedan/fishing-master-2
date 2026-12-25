@@ -227,6 +227,55 @@
     });
   }
 
+  // ---------- Cloth, paper and one machine ----------
+
+  // Five petals and a long stamen, the flower on every shirt in the islands.
+  const hibiscus = (g, x, y, r, turn, petal, heart) => {
+    g.save(); g.translate(x, y); g.rotate(turn);
+    for (let k = 0; k < 5; k++) { g.save(); g.rotate(k * 1.2566); g.fillStyle = petal; g.beginPath(); g.ellipse(-r * .2, -r * .56, r * .36, r * .5, -.3, 0, 7); g.ellipse(r * .2, -r * .56, r * .36, r * .5, .3, 0, 7); g.fill(); g.restore(); }
+    g.strokeStyle = heart; g.lineWidth = Math.max(1, r * .14); g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(r * .3, -r * .2, r * .62, -r * .16); g.stroke(); g.restore();
+  };
+  FM.hibiscus = hibiscus;
+
+  function alohaTex() { // $19.98. The front is u = .5, and the collar is cut away.
+    const c = canvas(128, 128), g = c.getContext('2d');
+    g.fillStyle = '#c3261c'; g.fillRect(0, 0, 128, 128);
+    for (const [x, y, a] of [[16, 30, 0], [52, 58, 1], [84, 34, 2.1], [112, 66, .4], [22, 84, 1.4], [70, 98, 2.6], [104, 112, .9], [40, 118, .2], [64, 14, 1.8]]) for (const ox of [-128, 0, 128]) { g.fillStyle = '#2f7a3d'; g.beginPath(); g.ellipse(x + ox + 12, y + 8, 11, 4, a, 0, 7); g.fill(); hibiscus(g, x + ox, y, 14, a, '#fff3ea', '#f6b22e'); }
+    g.fillStyle = '#8f170f'; g.fillRect(63, 34, 2, 94); g.fillStyle = '#fff'; for (let y = 44; y < 128; y += 17) g.fillRect(65, y, 3, 3);
+    g.globalCompositeOperation = 'destination-out'; g.beginPath(); g.moveTo(47, 0); g.lineTo(64, 36); g.lineTo(81, 0); g.fill(); g.globalCompositeOperation = 'source-over';
+    g.strokeStyle = '#ffd9c9'; g.lineWidth = 3; g.beginPath(); g.moveTo(45, 0); g.lineTo(63, 37); g.lineTo(83, 0); g.stroke();
+    return c;
+  }
+
+  function vendTex() {
+    const c = canvas(128, 256), g = c.getContext('2d'), cans = ['#5a2d14', '#d8331c', '#5a2d14', '#1f62c4', '#e9b52c', '#2f8a4c'];
+    g.fillStyle = '#d5291b'; g.fillRect(0, 0, 128, 256); g.fillStyle = '#fff'; g.fillRect(0, 0, 128, 27); g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillStyle = '#d5291b'; g.font = '16px ' + JP; g.fillText('コナ・コーヒー', 64, 14);
+    g.fillStyle = '#fbfdff'; g.fillRect(9, 34, 110, 112);
+    for (let row = 0; row < 2; row++) {
+      for (let i = 0; i < 6; i++) { const x = 13 + i * 17.4, y = 40 + row * 53; g.fillStyle = '#c9ced6'; g.fillRect(x, y, 14, 27); g.fillStyle = cans[(i + row * 2) % 6]; g.fillRect(x, y + 3, 14, 21); g.fillStyle = '#fff8'; g.fillRect(x + 2, y + 3, 3, 21); g.fillStyle = row ? '#1f62c4' : '#d8331c'; g.fillRect(x, y + 29, 14, 4); }
+      g.fillStyle = row ? '#1f62c4' : '#d8331c'; g.fillRect(9, 75 + row * 53, 110, 13); g.fillStyle = '#fff'; g.font = '10px ' + JP; g.fillText(row ? 'つめた〜い' : 'あったか〜い', 64, 82 + row * 53);
+    }
+    g.fillStyle = '#a51d12'; g.fillRect(9, 154, 110, 30); g.fillStyle = '#e9edf2'; g.fillRect(90, 158, 22, 22); g.fillStyle = '#14285f'; g.fillRect(99, 161, 4, 11); g.fillStyle = '#ffe36a'; g.font = '13px ' + JP; g.fillText('大当たり', 48, 169);
+    g.fillStyle = '#2a0f0c'; g.fillRect(18, 200, 92, 34); g.fillStyle = '#6a1c14'; g.fillRect(18, 200, 92, 8); g.fillStyle = '#7f150d'; g.fillRect(0, 244, 128, 12);
+    return c;
+  }
+
+  // Shop curtain, shave-ice flag, paper lantern.
+  function norenTex() {
+    const c = canvas(128, 32), g = c.getContext('2d'); g.fillStyle = '#1c2f6e'; g.fillRect(0, 0, 128, 32); g.fillStyle = '#fff'; g.font = '21px ' + JP; g.textAlign = 'center'; g.textBaseline = 'middle';
+    ['モ', 'ミ', '商', '店'].forEach((q, i) => g.fillText(q, 16 + i * 32, 17)); g.clearRect(31, 9, 2, 23); g.clearRect(63, 9, 2, 23); g.clearRect(95, 9, 2, 23); return c;
+  }
+  function iceTex() {
+    const c = canvas(64, 128), g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 64, 128);
+    for (let j = 0; j < 4; j++) for (let i = -1; i < 5; i++) ['#1f62c4', '#fff', '#3f97dd'].forEach((q, k) => { g.fillStyle = q; g.beginPath(); g.arc(i * 18 + j % 2 * 9, 104 + j * 9, 11 - k * 3.6, Math.PI, 0); g.fill(); });
+    g.fillStyle = '#d8331c'; g.font = '54px ' + JP; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('氷', 32, 47); g.lineWidth = 3; g.strokeStyle = '#d8331c'; g.strokeRect(2, 2, 60, 124); return c;
+  }
+  function lampTex() {
+    const c = canvas(128, 64), g = c.getContext('2d'), f = g.createLinearGradient(0, 0, 0, 64); f.addColorStop(0, '#f08a3c'); f.addColorStop(.5, '#fff0c0'); f.addColorStop(1, '#ef7a34'); g.fillStyle = f; g.fillRect(0, 0, 128, 64);
+    g.fillStyle = 'rgba(150,60,20,.35)'; for (let y = 3; y < 64; y += 7) g.fillRect(0, y, 128, 1); g.fillStyle = '#c3261c'; g.font = '34px ' + JP; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('祭', 32, 33); g.fillText('祭', 96, 33); return c;
+  }
+
   // ---------- Fish: u runs back, flank, belly, flank, back. v runs head to tail. ----------
 
   const FISH = {
@@ -260,6 +309,21 @@
       if (Math.hypot((d - .55) * .5, v - .13) < .02) return [.02, .02, .03];
       return c.map(x => x * (.94 + .12 * n(u, v)));
     },
+    ulua(u, v, n) {
+      const d = Math.abs(u - .5) * 2;
+      let c = d > .6 ? [.24, .27, .33].map(x => x * mix(1.25, .7, (d - .6) * 2.5)) : [.74, .78, .82].map(x => x * mix(1.12, .8, d));
+      if (n(u * 5, v * 5) > .74 && d > .3) c = [.1, .11, .14];
+      if (Math.hypot((d - .62) * .5, v - .105) < .034) return [.02, .02, .03];
+      if (Math.hypot((d - .62) * .5, v - .105) < .046) return [.9, .82, .5];
+      if (v > .19 && v < .2 && d < .8) c = c.map(x => x * .55);
+      return c.map(x => x * (.92 + .16 * n(u, v)));
+    },
+    mola(u, v, n) { // awake, in his way
+      const d = Math.abs(u - .5) * 2, k = n(u * 2, v * 2), c = mix(.44, .78, clamp((k - .3) * 2)), eye = Math.hypot((d - .56) * .9, v - .15);
+      if (eye < .026) return [.03, .03, .05]; if (eye < .044) return [.96, .96, .94]; if (eye < .056) return [.2, .22, .26];
+      if (v < .022) return [.85, .62, .6];
+      return [c * .9, c * .96, c * 1.04].map(x => x * (v > .82 ? .8 : 1) * mix(1.1, .78, d));
+    },
     dolphin(u, v) {
       const d = Math.abs(u - .5) * 2;
       if (Math.hypot((d - .55) * .5, v - .14) < .018) return [.02, .02, .03];
@@ -267,11 +331,13 @@
     },
   };
 
+  FM.paint = paint; FM.noise = noise; FM.canvas = canvas; // for the ink prints
   FM.makeArt = R => {
     const T = FM.T = {
       skin: R.texture(skinTex()), torso: R.texture(torsoTex()), face: R.texture(faceTex()),
       sea: R.texture(seaTex(), { mip: true }), cloud: R.texture(cloudTex()), spray: R.texture(sprayTex()), foam: R.texture(foamTex()),
       deck: R.texture(deckTex()), transom: R.texture(transomTex()), flag: R.texture(flagTex()), honu: R.texture(honuTex()),
+      aloha: R.texture(alohaTex()), vend: R.texture(vendTex()), noren: R.texture(norenTex()), ice: R.texture(iceTex()), lamp: R.texture(lampTex()),
     };
     for (const k in FISH) { const n = noise(16, 70 + k.length); T[k] = R.texture(paint(64, 128, (u, v) => FISH[k](u, v, n))); }
     return T;
