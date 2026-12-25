@@ -12,14 +12,17 @@
   FM.HOUR = 12; // seconds of trolling to an hour of the day
   FM.PER_FISH = .75; // and what one fish takes out of it, with the photograph
 
+  // Dollars, to the cent. A computer thinks that $49.99 and a cent is a little less than $50.
+  const cents = FM.cents = v => Math.round(v * 100) / 100;
+
   // Totals after each day, at full speed. PAR is the Master's total that brings this out in them. The less he has, the less they hurry.
   FM.PAR = [13000, 28500, 46000];
   FM.RIVALS = [
-    { name: 'AUNTIE MOMI', at: [13200, 29600, 47500], say: ['AUNTIE SHUTS THE SHOP AT NOON. SHE FISHES TILL ONE.', 'AUNTIE HAS NOT LOST SINCE 1971.', 'AUNTIE SAYS THE SHOP WAS BUSY.'] },
+    { name: 'AUNTIE MOMI', at: [13200, 29600, 47500], say: ['AUNTIE SHUTS SHOP AT NOON. SHE FISHES TILL ONE.', 'AUNTIE HAS NOT LOST SINCE 1971.', 'AUNTIE SAYS THE SHOP WAS BUSY.'] },
     { name: 'BOB FROM OHIO', at: [14800, 15600, 16300], say: ['BOB HAS NEVER BEEN IN A BOAT BEFORE.', 'BOB IS SUNBURNED ON ONE SIDE ONLY.', 'BOB IS EXTENDING HIS VACATION.'] },
     { name: 'PROFESSOR KUJIRAI', at: [9500, 21000, 32500], say: ['THE PROFESSOR HAS A FORMULA. THE FISH DO NOT.', 'THE PROFESSOR HAS A NEW FORMULA.', 'THE PROFESSOR BLAMES THE MOON.'] },
     { name: 'KENJI, AGE 9', at: [7600, 17000, 27500], say: ['KENJI USES A BAMBOO POLE. FROM THE PIER.', 'KENJI HAS SUMMER HOMEWORK. HE IS NOT DOING IT.', 'KENJI WROTE HIS HOMEWORK ABOUT THE MASTER.'] },
-    { name: 'THE HONEYMOONERS', at: [0, 40, 40], say: ['THE HONEYMOONERS DO NOT KNOW THERE IS A CUP.', 'THE HONEYMOONERS CAUGHT ONE. BY ACCIDENT.', 'THE HONEYMOONERS ARE STILL LOOKING AT THE SUNSET.'] },
+    { name: 'THE HONEYMOONERS', at: [0, 40, 40], say: ['THE HONEYMOONERS DO NOT KNOW THERE IS A CUP.', 'THE HONEYMOONERS CAUGHT ONE. BY ACCIDENT.', 'THE HONEYMOONERS ARE STILL WATCHING THE SUNSET.'] },
   ];
   FM.BANZUKE = ['横綱', '大関', '関脇', '小結', '前頭', '前頭'];      // the ranks on a sumo ranking sheet, from the top
 
@@ -55,12 +58,12 @@
       if (!this.last || this.days.length < FM.DAYS.length) return [];
       return [this.stamps.filter(n => n >= 7).length === FM.DAYS.length && ['PERFECT ATTENDANCE', 1000], this.has('gift') && ['GIFT FOR THE OFFICE', 1000]].filter(Boolean);
     }
-    endDay(points, money) { this.days[this.day] = points; this.money += money; this.evening = true; this.items = this.items.filter(id => id !== 'ice'); } // it has melted
+    endDay(points, money) { this.days[this.day] = points; this.money = cents(this.money + money); this.evening = true; this.items = this.items.filter(id => id !== 'ice'); } // it has melted
     buy(item) {
       if (item.id === 'shirt') return 'shirt';
       if (this.has(item.id)) return 'have';
       if (this.money < item.price) return 'poor';
-      this.money -= item.price; this.items.push(item.id); return 'got';
+      this.money = cents(this.money - item.price); this.items.push(item.id); return 'got';
     }
     nextDay() { this.day++; this.evening = false; }
     again() { this.days.length = this.day; this.evening = false; this.tries++; } // Auntie winds the clock back

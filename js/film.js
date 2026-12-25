@@ -11,7 +11,7 @@
   /* Plays short scenes with the real rules and models while the real game waits:
      its own fight and its own screen, but no sound and no memory card. */
   FM.understudy = game => Object.assign(Object.create(game), {
-    hud: new FM.HUD(document.createElement('canvas')), snd: new Proxy({}, { get: () => () => 0 }), card: { best: 0, days: 0, fish: {}, when: {}, seen: {} }, cup: null, cut: null, wipe: 0, nod: false, troll: null,
+    hud: new FM.HUD(document.createElement('canvas')), snd: new Proxy({}, { get: () => () => 0 }), card: FM.readCard(''), cup: null, cut: null, wipe: 0, nod: false, troll: null,
     run: { points: 4210, money: 0, catches: [{ kind: 'mahi', lb: 41 }, { kind: 'ono', lb: 60 }], lost: 0 }, clock: 10.4, tell() {}, store() {}, keep() {}, showCard() {}, enter(mode, o) { FM.Game.prototype.enter.call(this, mode, o); this.wipe = 0; },
   });
   const phase = (name, age, dir = 1) => ({ name, t: 9, len: 9, age, dir, since: 0, sidestep: 0, leapt: true });
@@ -83,30 +83,34 @@
 
     // ---------- Title ----------
     enter_title() {
-      this.cup = this.run = null; this.idle = 0; this.cur = 0; this.leapT = 0; this.rows = this.choices(); this.hud.quiet(); this.snd.music('title'); this.snd.level('sea', .2); this.snd.level('engine', 0); this.snd.level('reel', 0);
+      this.cup = this.run = null; this.idle = 0; this.cur = 0; this.leapT = this.sure = 0; this.rows = this.choices(); this.hud.quiet(); this.snd.music('title'); this.snd.level('sea', .2); this.snd.level('engine', 0); this.snd.level('reel', 0);
       this.tell(`Fishing Master II. Up and down to choose, reel to pick. ${this.rows.map(r => r[0]).join('. ')}`);
     },
     choices() {
-      const { now, cup, champ } = this.card, rows = [], name = c => FM.DAYS[c.day].en;
-      if (now) rows.push([`CONTINUE ${now.cup ? name(now.cup) : 'DAY OFF'}`, () => this.resume(copy(now))]);
-      if (cup && !now?.cup) rows.push([`CONTINUE ${name(cup)}${cup.evening ? ' NIGHT' : ''}`, () => cup.evening ? this.resume({ cup: copy(cup), run: { over: true, best: 0 }, mode: 'harbor' }) : this.dawn(new FM.Cup(cup))]);
-      rows.push([rows.length ? 'NEW ALOHA CUP' : 'THE ALOHA CUP', () => this.dawn(new FM.Cup())], ['DAY OFF', () => this.dawn(null)]);
+      const { now, weekend, champ } = this.card, rows = [], fresh = (name, old, go) => rows.push([this.sure && this.cur === rows.length ? 'THROW THE OLD ONE BACK?' : name, () => this.anew(old, go)]);
+      if (weekend) rows.push([`CONTINUE ${FM.DAYS[weekend.cup.day].en}${weekend.cup.evening ? ' NIGHT' : ''}`, () => this.resume(copy(weekend))]);
+      if (now) rows.push(['CONTINUE DAY OFF', () => this.resume(copy(now))]);
+      fresh(weekend ? 'NEW ALOHA CUP' : 'THE ALOHA CUP', weekend, () => this.dawn(new FM.Cup())); fresh(now ? 'NEW DAY OFF' : 'DAY OFF', now, () => this.dawn(null));
       if (champ) rows.push([`SHIRT ${FM.shirt ? 'ON' : 'OFF'}`, () => { this.card.shirt = FM.shirt = !FM.shirt; this.store(); this.rows = this.choices(); this.tell(this.rows[this.cur][0]); }]);
       return rows;
     },
+    anew(old, go) { // the new one writes over the old one, so it asks, and a double tap is not an answer
+      if (!old || this.sure && this.t > this.sure + .4) return go();
+      if (!this.sure) { this.sure = this.t; this.rows = this.choices(); this.tell('Throw the old one back? Press again to start a new one.'); }
+    },
     step_title(dt, i) {
       this.idle = i.go || i.x || i.y ? 0 : this.idle + dt; if (this.idle > WAIT) return this.opening();
-      const k = this.t > .35 ? this.pick(i, this.rows.map(r => r[0]), { x: 158, y: 129, w: 162, gap: 17 }) : -1; if (k >= 0) { this.snd.fxPlay('start'); this.rows[k][1](); }
+      const was = this.cur, k = this.t > .35 ? this.pick(i, this.rows.map(r => r[0]), { x: 158, y: 129, w: 162, gap: 17 }) : -1; if (this.sure && this.cur !== was) { this.sure = 0; this.rows = this.choices(); } if (k >= 0) { this.snd.fxPlay('start'); this.rows[k][1](); }
     },
     draw_title() {
       const w = this.world, t = w.t, b = M.move(0, .1 + Math.sin(t * .8) * .03, 0); at(w, { eye: [-.95, 1.98, -2.35], to: [-1.02, 1.86, 6], fov: 45 }, FM.light(17.35), .6);
       const q = this.t % 7 / 1.7; if (q < 1) { const a = q * Math.PI, p = [-21 - q * 9, -1.5 + Math.sin(a) * 7, 46]; w.drawFish('marlin', w.fishAt(p, [-1, Math.cos(a) * 1.4, .1], 7), { arch: -.4 }); if (q > .04) this.splashed = false; } else if (q < 1.1 && !this.splashed) { this.splashed = true; w.splash([-30, 0, 46], 3, 40); }
       w.birds(4, 40, 2, 6); w.drawRings(); w.drawBoat(b, { cabin: false }); w.drawMaster(b, { lift: .8, swing: .55, load: .05, lean: .02 + Math.sin(t * 1.1) * .008, pull: [14, 0, 30] }); w.drawSpray([1, .8, .7]);
-      this.hud.logo(203, 52, .46); this.hud.menu(this.rows.map(r => r[0]), this.cur, 174, 133, 17, 144); this.hud.text('(C) 1998 SEA COMPUTER ENTERTAINMENT', 160, 229, { align: 'center' });
+      this.hud.logo(203, 52, .46); this.hud.menu(this.rows.map(r => r[0]), this.cur, 174, 133, 17, 156); this.hud.text('(C) 1998 SEA COMPUTER ENTERTAINMENT', 160, 229, { align: 'center' });
     },
 
     // ---------- The card before each day ----------
-    enter_card() { this.hud.quiet(); this.snd.music(null); for (const l of ['sea', 'reel', 'engine']) this.snd.level(l, 0); this.snd.fxPlay('cut'); this.title = this.cup ? this.cup.tries ? FM.TITLE_AGAIN : FM.TITLES[this.cup.day] : FM.TITLE_OFF; this.tell(this.title.en.join('. ')); },
+    enter_card() { this.keep(); this.hud.quiet(); this.snd.music(null); for (const l of ['sea', 'reel', 'engine']) this.snd.level(l, 0); this.snd.fxPlay('cut'); this.title = this.cup ? this.cup.tries ? FM.TITLE_AGAIN : FM.TITLES[this.cup.day] : FM.TITLE_OFF; this.tell(this.title.en.join('. ')); },
     step_card(dt, i) { if (this.t > 2.9 || i.go && this.t > .5) this.enter(this.cup ? 'taiso' : 'troll'); },
     draw_card() { this.hud.dayCard(this.title, this.t); },
 

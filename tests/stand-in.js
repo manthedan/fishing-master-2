@@ -141,7 +141,7 @@ exports.open = (dir, { seed = 11, calm = false, memory = {}, blind = 0 } = {}) =
 
   return {
     W, FM, parts, memory, pads, faults, note, mode, held, touch, sounds,
-    pad: key => touch.find(b => b.dataset.key === key), fire(type, e = {}) { for (const f of on[type] || []) f(e); }, get drawn() { return drawn; },
+    pad: key => touch.find(b => b.dataset.key === key), fire(type, e = {}) { for (const f of on[type] || []) f(e); }, hide() { W.document.hidden = true; for (const f of onPage.visibilitychange || []) f({}); W.document.hidden = false; }, get drawn() { return drawn; },
     get seconds() { return ms / 1000; }, get frames() { return frames; },
     step(n = 1) {
       while (n--) {

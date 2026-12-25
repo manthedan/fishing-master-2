@@ -123,6 +123,7 @@
     this.fill('rgba(12,22,56,.78)', 0, Y - 17, 320, 34); g.lineWidth = 3; g.strokeStyle = near ? '#ffd84a' : '#fff'; g.strokeRect(X - 14, Y - 14, 28, 28);
     ex.moves.forEach((m, k) => { const x = X + (ex.when(k) - ex.t) * 92; if (x > 24 && x < 335 && ex.marks[k] !== true) this.arrow(m, x, Y, 1, ex.marks[k] === false); });
     this.text(`${ex.hits}`, 14, Y - 5, { s: 2, col: '#ffd84a' }); if (ex.t < ex.lead) this.text(`PRESS ${FM.KEY.reel} TO SLEEP IN`, 312, 8, { align: 'right', col: '#cfe0ff' });
+    if (ex.k < 2) this.text('PRESS EACH ARROW AS IT REACHES THE BOX', 160, 177, { align: 'center', col: '#ffef9a' });
   };
   H.flower = function (x, y, s, words) { // the stamp a Japanese teacher puts on good homework
     const g = this.g; g.save(); g.translate(x, y); g.rotate(-.16); g.scale(s, s); g.fillStyle = '#e8402a';

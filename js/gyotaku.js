@@ -71,15 +71,16 @@
     draw(); document.fonts?.load?.(`900 30px ${FM.BRUSH}`, FM.LETTERS.brush).then(f => { if (f.length && key === shown) draw(); }, () => 0); // again, once the brush has arrived
   };
   function show(kind, lb, date) {
-    open = { kind, lb, canvas: FM.gyotaku(kind, lb, date, 2) }; const d = $('print'), box = $('sheet'), sp = FM.SPECIES[kind]; box.textContent = ''; open.canvas.setAttribute('role', 'img'); open.canvas.setAttribute('aria-label', `An ink print of ${FM.NAMES[kind]}, ${lb} pounds, with the date, the place and two red seals`); box.append(open.canvas);
+    open = { kind, lb, canvas: FM.gyotaku(kind, lb, date, 2) }; $('saved').textContent = ''; const d = $('print'), box = $('sheet'), sp = FM.SPECIES[kind]; box.textContent = ''; open.canvas.setAttribute('role', 'img'); open.canvas.setAttribute('aria-label', `An ink print of ${FM.NAMES[kind]}, ${lb} pounds, with the date, the place and two red seals`); box.append(open.canvas);
     $('about').textContent = `${FM.NAMES[kind]}, ${lb.toLocaleString('en-US')} lb, ${FM.fishLength(kind, lb).toFixed(2)} m. ${sp.boss || kind === 'marlin' ? 'He held still for the print, then swam home.' : kind === 'vend' ? 'It is still in working order.' : kind === 'mola' ? 'He has not noticed the ink.' : 'Washed, then eaten.'}`; d.showModal();
   }
   FM.savePrint = async () => {
-    const { canvas, kind, lb } = open, note = $('saved'), filename = `gyotaku-${kind}-${lb}lb.png`, data = await new Promise(done => canvas.toBlob(done, 'image/png')); note.textContent = '';
+    const mine = open, { canvas, kind, lb } = mine, filename = `gyotaku-${kind}-${lb}lb.png`, note = words => { if (open === mine) $('saved').textContent = words; }; note(''); // by the time it is saved, he may be looking at another one
+    const data = await new Promise(done => canvas.toBlob(done, 'image/png'));
     try {
       const inside = window.claude?.use ? await window.claude.use('downloads') : null; // on claude.ai the person is asked first
-      if (inside) { await inside.save({ filename, data }); note.textContent = 'Saved.'; } else if (window.claude?.use) note.textContent = 'This copy of the page cannot save files. Press and hold the picture instead.';
+      if (inside) { await inside.save({ filename, data }); note('Saved.'); } else if (window.claude?.use) note('This copy of the page cannot save files. Press and hold the picture instead.');
       else { const a = document.createElement('a'); a.href = URL.createObjectURL(data); a.download = filename; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2e4); }
-    } catch (e) { note.textContent = 'Not saved.'; }
+    } catch (e) { note('Not saved.'); }
   };
 })(globalThis.FM ??= {});

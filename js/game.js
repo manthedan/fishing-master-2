@@ -11,16 +11,13 @@
   const COVER_LEAP = { dist: 15, sx: 2.2, high: 5.4, lift: .5 };
   const NAMES = FM.NAMES = { mahi: 'Mahimahi', ono: 'Ono', ahi: 'ʻAhi', ulua: 'Ulua', marlin: 'Aʻu, blue marlin', mola: 'Mola, unaware', vend: 'Vending machine', komusubi: 'Shiomusubi, komusubi', ozeki: 'Honmaguro, ōzeki', yokozuna: 'Konafuji, yokozuna' };
   const SUNSET = 2.8; // seconds to look at it before the points come up
-  const SAVE = 'fishing-master-2', calm = FM.calm, copy = o => JSON.parse(JSON.stringify(o));
+  const calm = FM.calm, copy = o => JSON.parse(JSON.stringify(o));
   const CUT = ['cover', 'boot', 'film', 'card', 'vs', 'ending']; // these start with a hard cut, the rest with a wipe
 
   FM.Game = class {
     constructor(saved = {}) {
       this.hud = new FM.HUD($('hud')); this.snd = new FM.Sound(); this.input = new FM.Input(); this.build();
-      this.paused = false; this.wipe = 0; this.cur = 0; this.cup = this.run = null; this.saved = saved.run ? saved : null;
-      // now: a day that was left half way. cup: the cup as it stood when the last day ended.
-      this.card = { best: 0, days: 0, fish: {}, when: {}, seen: {}, now: null, cup: null, champ: 0, shirt: false };
-      try { Object.assign(this.card, JSON.parse(localStorage.getItem(SAVE)) || {}); } catch (e) { /* no memory card */ }
+      this.paused = false; this.wipe = 0; this.cur = 0; this.cup = this.run = null; this.saved = FM.readDay(saved); this.card = FM.readCard();
       FM.shirt = this.card.shirt; this.listen(); this.showCard(); this.enter('cover');
       if (this.saved) $('start').textContent = 'Continue the day';
     }
@@ -35,6 +32,7 @@
       if (this.dark) { this.hud.outage(); return; }
       this.input.poll();
       if (this.input.fresh.has('pause')) this.pause(); // Start on a gamepad
+      this.world.paused = this.paused; // some of the spray is made while drawing
       if (this.paused) this.input.rest();
       else {
         const i = this.input.read();
@@ -93,11 +91,21 @@
     dawn(cup) { this.cup = cup; this.run = { points: 0, money: 0, catches: [], lost: 0 }; this.clock = 7; this.troll = null; this.enter('card'); }
     gear() { return { ...this.cup?.gear(), ...this.run.coffee && { spirit: 100 } }; }
     // What it takes to come back to this moment: after a new version of the page, an ejected disc, or a phone that ran out of memory.
-    snapshot() { return this.mode === 'cover' ? this.saved || {} : this.run && !['boot', 'film', 'title', 'ending'].includes(this.mode) ? copy({ mode: this.mode, run: this.run, clock: this.clock, cup: this.cup }) : {}; }
-    keep() { const now = this.snapshot(); if (!now.run || now.run.over || now.cup?.evening || !now.cup && this.card.now?.cup) return; this.card.now = now; this.store(); } // a day off does not write over a cup
-    resume({ mode, run, clock = 7, cup }) {
+    snapshot() { return this.mode === 'cover' ? this.saved || {} : this.run && !['boot', 'film', 'title'].includes(this.mode) ? copy({ mode: this.mode, place: this.place, run: this.run, clock: this.clock, cup: this.cup }) : {}; }
+    // On the memory card, a day off and the cup have a place each, so neither writes over the other.
+    keep() { const now = this.snapshot(); if (now.run && (now.cup || !now.run.over)) this.card[now.cup ? 'weekend' : 'now'] = now; this.store(); }
+    // After every fish, landed or lost. The last one ends the day, which counts once, and at once, in case the page goes away.
+    settle() {
+      const { run: r, card, cup } = this;
+      if (r.over && r.best === undefined) { r.best = card.best; card.best = Math.max(r.best, r.points); card.days++; if (cup) cup.endDay(r.points, r.money); else card.now = null; }
+      this.keep();
+    }
+    resume({ mode, place, run, clock = 7, cup }) {
       this.cup = cup ? new FM.Cup(cup) : null; this.run = { points: 0, money: 0, catches: [], lost: 0, ...run }; this.clock = clock; this.troll = null;
-      this.enter(mode === 'harbor' ? mode : mode === 'card' || mode === 'taiso' ? 'card' : this.run.over ? 'pau' : 'troll');
+      if (this.cup?.evening && (mode === 'harbor' || mode === 'ending')) return this.enter('harbor', { place });
+      if (this.run.over) return this.enter('pau');
+      if (mode === 'photo' || mode === 'lost') this.clock += FM.PER_FISH; // that fish has had his time
+      this.enter(mode === 'card' || mode === 'taiso' ? 'card' : 'troll');
     }
 
     // ---------- Trolling ----------
@@ -252,7 +260,7 @@
         if (!p.judged) this.hud.bowing(age - APEX);
       } else {
         this.nod = false; this.bowTo = 0;
-        const boat = w.pose(0, 0, 0), at = this.fishSpot(), y = boat[13], shake = calm ? 0 : clamp((f.load - .95) * .12, 0, .05), j = () => (Math.random() - .5) * shake;
+        const boat = w.pose(0, 0, 0), at = this.fishSpot(), y = boat[13], shake = calm || !dt ? 0 : clamp((f.load - .95) * .12, 0, .05), j = () => (Math.random() - .5) * shake;
         const cam = { eye: [.78 + j(), 2.62 + y + j(), -1.85], to: [-Math.sin(at.a) * 3.2, 1.35 + y, 5 + j()], fov: 54 };
         const want = { run: [-p.dir * .8, 0, .7], surge: [-p.dir, 0, .25], dive: [0, -.7, .7], rest: [Math.sin(t * .7) * .6, 0, -.8], jump: [-.4, .5, .3] }[p.name];
         this.fishHead = V.norm(V.lerp(this.fishHead, want, clamp(dt * 3)));
@@ -300,7 +308,7 @@
       this.shot = { kind: f.kind, sp: f.sp, lb: f.lb, metres: FM.fishLength(f.kind, f.lb), score: s, money, date: this.day.date };
       run.points += s.total; run.money += money; run.catches.push({ kind: f.kind, lb: f.lb }); run.over = !!f.sp.boss; if (f.kind === 'vend') { run.found = true; run.coffee = 1; if (this.cup) this.cup.machine = true; }
       this.tell(`${f.sp.name}, ${f.lb} pounds, ${s.total} points. ${FM.CAUGHT[f.kind]}`);
-      if (f.lb > (this.card.fish[f.kind] || 0)) { this.card.fish[f.kind] = f.lb; this.card.when[f.kind] = this.day.kanji; } this.store();
+      if (f.lb > (this.card.fish[f.kind] || 0)) { this.card.fish[f.kind] = f.lb; this.card.when[f.kind] = this.day.kanji; } this.settle();
       this.wipe = 0; this.snd.fxPlay('shutter'); this.snd.music('aloha'); this.snd.level('engine', 0); this.hud.quiet();
     }
     step_photo(dt, i) { if (Math.random() < dt * 9) this.world.spray([(Math.random() - .3) * 4, 3.4, .9 + Math.random()], [.3, -.5, 0], .07, 3, 4, .12); if (i.go && this.t > 1.8) this.afterFish(); }
@@ -322,7 +330,7 @@
     }
 
     // ---------- The one that got away ----------
-    enter_lost(e) { this.run.lost++; this.run.over = !!this.fight.sp.boss; this.say(e.how, 2.6, true); this.chat(e.how, true); this.snd.music(null); this.snd.fxPlay('snap'); this.snd.fxPlay('lost'); this.lies = FM.LOST(this.fight.lb); }
+    enter_lost(e) { this.run.lost++; this.run.over = !!this.fight.sp.boss; this.settle(); this.say(e.how, 2.6, true); this.chat(e.how, true); this.snd.music(null); this.snd.fxPlay('snap'); this.snd.fxPlay('lost'); this.lies = FM.LOST(this.fight.lb); }
     step_lost(dt, i) { if (this.t > 1.8 && i.go || this.t > 6) this.afterFish(); }
     draw_lost(dt) {
       const w = this.world, L = FM.light(this.clock), boat = w.pose(0, 0, 0), y = boat[13], s = (this.t * .45) % 1, len = FM.fishLength(this.fight.kind, this.fight.lb);
@@ -335,11 +343,7 @@
 
     // ---------- Pau hana ----------
     enter_pau() {
-      const { run: r, card, cup } = this;
-      if (r.best === undefined) { // a day counts once, even if the page reloads on this screen
-        r.best = card.best; card.best = Math.max(r.best, r.points); card.days++;
-        if (cup) { cup.endDay(r.points, r.money); card.cup = copy(cup); } if (cup || !card.now?.cup) card.now = null; this.store();
-      }
+      const { run: r, cup } = this; r.over = true; this.settle();
       this.next = cup ? 'TO GO ASHORE' : 'WHEN READY'; this.snd.music('pau'); this.snd.level('engine', 0); this.snd.level('sea', .3); this.stamped = false; this.hud.note = null; this.say('pau', SUNSET);
       this.tell(`The day is done. ${r.points} points. ${FM.rankFor(r.points).en}. Press ${FM.KEY.reel} ${this.next}.`.toLowerCase());
     }
@@ -367,13 +371,13 @@
     hold(on) { this.paused = on; this.input.rest(); this.snd.mute(on || this.quietPlease); if (!on) this.snd.wake(); this.label('pause', on ? 'Resume' : 'Pause'); }
     label(act, words) { for (const b of document.querySelectorAll(`[data-act=${act}]`)) b.textContent = words; }
     mute() { this.quietPlease = !this.quietPlease; this.snd.mute(this.quietPlease || this.paused); this.label('mute', this.quietPlease ? 'Unmute' : 'Mute'); }
-    store() { try { localStorage.setItem(SAVE, JSON.stringify(this.card)); } catch (e) { /* plays fine without it */ } }
+    store() { FM.writeCard(this.card); }
     showCard() {
-      const c = this.card, rows = Object.keys(NAMES).filter(k => c.fish[k]).map(k => [NAMES[k], `${c.fish[k].toLocaleString('en-US')} lb`]);
+      const c = this.card, cup = c.weekend?.cup, rows = Object.keys(NAMES).filter(k => c.fish[k]).map(k => [NAMES[k], `${c.fish[k].toLocaleString('en-US')} lb`]);
       const list = $('card'); list.textContent = '';
       const add = (k, v) => { const a = document.createElement('dt'), b = document.createElement('dd'); a.textContent = k; b.textContent = v; list.append(a, b); };
       add('Best day', c.best ? `${c.best.toLocaleString('en-US')} points` : 'No full day yet');
-      if (c.champ) add('Aloha Cup', c.champ > 1 ? `Won ${c.champ} times` : 'Won'); else if (c.cup) add('Aloha Cup', `${FM.DAYS[c.cup.day].en[0]}${FM.DAYS[c.cup.day].en.slice(1).toLowerCase()} ${c.cup.evening ? 'evening' : 'morning'}`);
+      if (c.champ) add('Aloha Cup', c.champ > 1 ? `Won ${c.champ} times` : 'Won'); else if (cup) add('Aloha Cup', `${FM.DAYS[cup.day].en[0]}${FM.DAYS[cup.day].en.slice(1).toLowerCase()} ${cup.evening ? 'evening' : c.weekend.clock < 12 ? 'morning' : 'afternoon'}`);
       rows.forEach(r => add(...r)); FM.showPrints(c.fish, c.when);
     }
     listen() {
@@ -400,7 +404,7 @@
       addEventListener('blur', () => away(false)); document.addEventListener('visibilitychange', () => { if (document.hidden) away(true); });
       // Without its graphics the game stands still, and it waits for the player before it goes on.
       $('gl').addEventListener('webglcontextlost', e => { e.preventDefault(); this.pause(true); this.dark = true; this.tell('The picture went out. The game is paused.'); });
-      $('gl').addEventListener('webglcontextrestored', () => { this.build(); this.tell('The picture is back. The game is paused.'); });
+      $('gl').addEventListener('webglcontextrestored', () => { this.build(); FM.fillStills(this); this.tell('The picture is back. The game is paused.'); });
     }
   };
 
@@ -419,7 +423,7 @@
       game.frame(1 / 60); requestAnimationFrame(loop); document.body.classList.add('ready');
       try { window.claude?.hot?.snapshot(() => game.snapshot()); } catch (e) { /* only there on claude.ai */ }
     } catch (e) {
-      console.error(e); $('art').classList.add('broken'); $('trouble').textContent = 'This game draws in WebGL, and this browser has it switched off. Turn on hardware acceleration, or try another browser.';
+      console.error(e); $('art').classList.add('broken'); $('trouble').textContent = e.name === 'NoWebGL' ? 'This game draws in WebGL, and this browser has it switched off. Turn on hardware acceleration, or try another browser.' : 'Something in the game broke before it could start. Reload the page. If that does not help, try another browser.';
     }
   };
 })(globalThis.FM ??= {});

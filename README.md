@@ -16,6 +16,7 @@ libraries. The lettering comes from Google Fonts, and the game runs without it.
 | `js/world.js` | Sky, light, sea, spray and the camera shots |
 | `js/fight.js` | The rules at sea, with no drawing in them |
 | `js/cup.js` | The rules of the cup: days, rivals, shop, exercises |
+| `js/memory.js` | Reads and writes the memory card, which is `localStorage` |
 | `js/lines.js` | Every word the game says |
 | `js/hud.js`, `js/cards.js` | Everything drawn over the 3D picture, and the flat screens |
 | `js/sound.js` | Music and effects, all synthesised |

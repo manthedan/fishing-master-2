@@ -2,7 +2,7 @@
    Auntie's shop and the ranking sheet, and the ending. */
 (FM => {
   'use strict';
-  const { V, M, clamp, mix, calm, at } = FM, smooth = q => { q = clamp(q); return q * q * (3 - 2 * q); }, copy = o => JSON.parse(JSON.stringify(o));
+  const { V, M, clamp, mix, calm, at } = FM, smooth = q => { q = clamp(q); return q * q * (3 - 2 * q); };
   const OTHER = { up: 'down', down: 'up', left: 'right', right: 'left' }, COUNT = ['いち', 'に', 'さん', 'し'];
   const TURN = Math.PI + .278, STALL = M.mul(M.move(3, 1, 4), M.ry(TURN)), COUNTER = M.at(STALL, [-.25, 0, -.1]), BESIDE = M.mul(M.move(5.35, 1, 3.3), M.ry(Math.PI + .5));
   const DOCK = { eye: [.6, 2.6, -4.8], to: [.55, 2.3, 4], fov: 53 }, CLOSE = { eye: [2.2, 2.45, 1.2], to: [2.43, 2.25, 4.73], fov: 40 };
@@ -13,7 +13,7 @@
     // ---------- Morning exercises, on the pier ----------
     enter_taiso() {
       this.ex = new FM.Exercises(); this.mine = { dir: null, t: 9 }; this.tick = 0; this.over = 0; this.nap = this.inked = false;
-      this.hud.quiet(); this.snd.music(null); this.snd.level('sea', .16); this.snd.level('engine', 0); this.snd.level('reel', 0); this.snd.fxPlay('rooster'); this.say('morning', 2.4);
+      this.hud.quiet(); this.snd.music(null); this.snd.level('sea', .16); this.snd.level('engine', 0); this.snd.level('reel', 0); this.snd.fxPlay('rooster'); this.say('morning', 2.4); this.tell('Radio exercises. Each move is called one beat early. Press its arrow on the next beat.');
     },
     step_taiso(dt, i) {
       const ex = this.ex, { cup } = this; this.mine.t += dt;
@@ -25,7 +25,7 @@
       }
       if (i.tap && ex.t < ex.lead - ex.slop) { this.nap = ex.done = true; this.over = .5; this.hud.call = null; }
       for (const e of ex.events.splice(0)) {
-        if (e.type === 'bar') { this.snd.bar(e.n, ex.iv); if (e.n > 1 && e.n < 12) this.tell(ex.moves[e.n - 1] || ''); if (e.n === 5) this.chat('taiso'); }
+        if (e.type === 'bar') { this.snd.bar(e.n, ex.iv); if (e.n) this.tell(ex.moves[e.n - 1]); if (e.n === 5) this.chat('taiso'); }
         if (e.type === 'move') { if (e.hit) { this.mine = { dir: e.dir, t: 0 }; this.snd.fxPlay('good', ex.hits % 3 + 1); } else this.snd.fxPlay('rude'); }
         if (e.type === 'over') this.over = .01;
       }
@@ -55,23 +55,23 @@
       for (const x of [0, .012]) w.dyn.line(V.add(hand, [x, 0, 0]), V.add(tip, [x, 0, 0]), [.75, .6, .3]); w.dyn.line(tip, [tip[0], 0, tip[2] + .2], [.9, .9, .9]); this.R.flush(w.dyn, { lines: true, kind: 2 });
       w.honu.draw(M.mul(M.move(-.75, 1.12, 1.1), M.ry(.2)), .15, FM.T.honu);
     },
-    enter_harbor() {
+    enter_harbor({ place } = {}) { // place: where he was, if he has been away
       const { cup, run } = this, best = run.catches.slice().sort((a, b) => b.lb - a.lb)[0];
       this.hud.quiet(); this.snd.music('harbor'); this.snd.level('sea', .16); this.snd.level('engine', 0); this.snd.level('reel', 0); this.sheet = cup.table(); this.tries = 0; this.print = best && FM.gyotaku ? FM.gyotaku(best.kind, best.lb, cup.today.kanji) : null;
-      if (this.print) { const { print } = FM.AUNTIE; this.goTo('print'); this.speak(print[best.kind] || (FM.MARKET[best.kind] ? print.mahi : print.marlin)); } else this.goTo('sheet');
+      if (place === 'shop' || place === 'sleep') this.shop(); else if (this.print && place !== 'sheet' && place !== 'talk') { const { print } = FM.AUNTIE; this.goTo('print'); this.speak(print[best.kind] || (FM.MARKET[best.kind] ? print.mahi : print.marlin)); } else this.goTo('sheet');
     },
-    goTo(place) { this.place = place; this.since = 0; this.shown = 0; this.cur = 0; this.talkTo = null; this.hud.note = null; },
+    goTo(place) { this.place = place; this.since = 0; this.shown = 0; this.cur = 0; this.talkTo = null; this.hud.note = null; this.keep(); },
     speak(str, who = 'AUNTIE MOMI') { this.talkTo = { who, str, t: 0 }; this.typed = false; this.tell(str); },
     step_harbor(dt, i) {
       const { cup } = this, on = i.go && this.since > .45, talk = this.talkTo; this.since += dt; if (talk) talk.t += dt;
       const read = () => { if (!on) return false; if (talk && !this.typed) { talk.t = 99; return false; } return true; }; // the first press finishes the sentence
       if (this.place === 'print' && read()) return this.goTo('sheet');
       if (this.place === 'sheet') {
-        const n = this.sheet.length; if (this.shown < n && this.since > .6 + this.shown * .75) { const r = this.sheet[n - ++this.shown]; this.snd.fxPlay(this.shown === n ? 'bell' : 'clap'); this.hud.remark(r.say || 'THE MASTER HAS NO COMMENT. HE NEVER HAS ONE.'); this.tell(`${n - this.shown + 1}: ${r.name}, ${r.points}`); }
+        const n = this.sheet.length; if (this.shown < n && this.since > .6 + this.shown * 1.8) { const r = this.sheet[n - ++this.shown]; this.snd.fxPlay(this.shown === n ? 'bell' : 'clap'); this.hud.remark(r.say || 'THE MASTER HAS NO COMMENT. HE NEVER HAS ONE.'); this.tell(`${n - this.shown + 1}: ${r.name}, ${r.points}`); }
         if (on && this.shown < n) this.since = 99; else if (on && this.since > 1) { if (!cup.last) this.shop(); else if (cup.champion) this.enter('ending'); else { this.goTo('talk'); this.say('zannen', 2.4, true); this.snd.fxPlay('lost'); this.lines = FM.AUNTIE.zannen.slice(); this.speak(this.lines.shift()); } }
       } else if (this.place === 'talk') { if (read()) this.lines.length ? this.speak(this.lines.shift()) : this.shop(); }
       else if (this.place === 'shop') this.trade(i);
-      else if (this.place === 'sleep' && (read() || this.since > 4.5)) { cup.last ? cup.again() : cup.nextDay(); this.card.cup = copy(cup); this.store(); this.dawn(cup); }
+      else if (this.place === 'sleep' && (read() || this.since > 4.5)) { cup.last ? cup.again() : cup.nextDay(); this.dawn(cup); }
     },
     shop() { this.goTo('shop'); this.goods = [...FM.SHOP, { name: FM.AUNTIE.bye }]; this.speak(FM.AUNTIE.hello[this.cup.day]); },
     trade(i) {
@@ -81,7 +81,7 @@
       if (!it.id) { this.goTo('sleep'); this.speak(AUNTIE.sleep); return; }
       const how = cup.buy(it), say = { got: it.got, poor: AUNTIE.poor[this.tries % 2], have: AUNTIE.have[0] }[how];
       if (how === 'shirt') { const l = FM.SHIRT[Math.min(cup.day, 1)]; this.speak(l[this.tries++ % l.length], 'THE MASTER'); this.snd.fxPlay('coin'); return; }
-      if (how === 'poor') this.tries++; this.speak(say); this.snd.fxPlay(how === 'got' ? 'cash' : 'rude'); if (how === 'got') this.say('sold', 1.1);
+      if (how === 'poor') this.tries++; this.speak(say); this.snd.fxPlay(how === 'got' ? 'cash' : 'rude'); if (how === 'got') { this.say('sold', 1.1); this.keep(); }
     },
     draw_harbor(dt) {
       const { hud, place, talkTo: talk } = this, near = place === 'shop' || place === 'sleep'; this.evening(near ? CLOSE : DOCK, near ? { l: [.55, -.35, .8] } : {});
@@ -93,8 +93,8 @@
 
     // ---------- The end ----------
     enter_ending() {
-      const { cup, card } = this; if (!cup.won) { cup.won = true; card.champ++; card.cup = copy(cup); this.store(); } // won once, however often it is watched
-      this.enter_film({ list: ENDING, skip: 'shot', end: () => { card.cup = null; this.store(); this.enter('title'); } });
+      const { cup, card } = this; if (!cup.won) { cup.won = true; card.champ++; this.keep(); } // won once, however often it is watched
+      this.enter_film({ list: ENDING, skip: 'shot', end: () => { card.weekend = null; this.store(); this.enter('title'); } });
     },
     step_ending(dt, i) { this.step_film(dt, i); }, draw_ending(dt) { this.draw_film(dt); },
   });

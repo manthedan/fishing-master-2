@@ -16,8 +16,12 @@
     out.push(take(420, 390, u => { u.rows = []; u.t = .95; u.draw_title(); })[0].canvas); // the evening, behind everything
     w.drops = drops; w.rings = rings; w.t = t; w.flow = [0, 0]; game.size(370, 415); return out;
   };
+  // Once, when the back is first looked at. If the graphics are out just then, it waits until they return.
+  FM.fillStills = game => {
+    if (ready || game.dark || game.R.gl.isContextLost() || !document.body.classList.contains('turned')) return; ready = true;
+    FM.takeStills(game).forEach((c, i) => { const old = $('still' + i), g = old.getContext('2d'); old.width = c.width; old.height = c.height; g.drawImage(c, 0, 0); });
+  };
   FM.turnCase = (game, on = !document.body.classList.contains('turned')) => {
-    if (on && !ready) { ready = true; FM.takeStills(game).forEach((c, i) => { const old = $('still' + i), g = old.getContext('2d'); old.width = c.width; old.height = c.height; g.drawImage(c, 0, 0); }); }
-    document.body.classList.toggle('turned', on); $('front').inert = on; $('back').inert = !on; $('turn').textContent = on ? 'Turn it back' : 'Turn the case over';
+    document.body.classList.toggle('turned', on); FM.fillStills(game); $('front').inert = on; $('back').inert = !on; $('turn').textContent = on ? 'Turn it back' : 'Turn the case over';
   };
 })(globalThis.FM ??= {});

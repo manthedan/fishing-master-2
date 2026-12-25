@@ -209,7 +209,7 @@
         // A conch shell, then a wave.
         boot: () => { this.hiss(t, 2.4, .2, 'lowpass', 300, this.fx, 1500); for (const [m, v] of [[1, .2], [2, .09], [3, .05]]) { const q = this.ctx.createBiquadFilter(); q.type = 'lowpass'; q.frequency.setValueAtTime(260, t); q.frequency.linearRampToValueAtTime(1300, t + .7); q.connect(this.env(t, 1.5, v, .3, this.fx)); const o = this.osc('sawtooth', 138 * m, t, 1.5, q); o.frequency.linearRampToValueAtTime(147 * m, t + .35); } },
         chime: () => [[1175, 0], [1760, .09], [2349, .18]].forEach(([f, at]) => tone('sine', f, at, .7, .09)),
-        rooster: () => [[520, 700, 0, .13], [640, 860, .19, .11], [700, 1080, .36, .2], [1080, 620, .57, .55]].forEach(([a, b, at, d]) => { tone('sawtooth', a, at, d, .07, b); tone('square', a * 1.5, at, d, .025, b * 1.5); }),
+        rooster: () => [[520, 700, 0, .13], [640, 860, .19, .11], [700, 1080, .36, .2], [1080, 620, .57, .55]].forEach(([a, b, at, d]) => { tone('sawtooth', a, at, d, .16, b); tone('square', a * 1.5, at, d, .06, b * 1.5); }),
         cut: () => { this.drum('don', t, 1.1); this.hiss(t, .5, .16, 'lowpass', 500, this.fx, 90); tone('sine', 62, 0, .8, .5, 38); },
         stand: () => { this.drum('don', t, 1.3); this.drum('don', t + .12, 1); tone('sine', 55, 0, 2.2, .6, 32); this.hiss(t, 2.4, .3, 'highpass', 4200); [110, 164.8, 220, 277.2, 329.6].forEach(f => tone('sawtooth', f, .02, 1.7, .07)); },
         firework: () => { tone('sine', 700, 0, .45, .04, 1900); this.drum('don', t + .5, .8 * size); this.hiss(t + .5, .9, .2 * size, 'lowpass', 1400, this.fx, 200); for (let i = 0; i < 14; i++) this.hiss(t + .75 + Math.random() * .8, .02, .1 * size, 'highpass', 4000); },

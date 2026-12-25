@@ -168,6 +168,7 @@
 
     // ---------- Spray ----------
     splash(p, size = 1, n = 56) {
+      if (this.paused) return;
       for (let i = 0; i < n; i++) {
         const a = Math.random() * 6.283, r = Math.random(), up = (3 + Math.random() * 6.5) * Math.sqrt(size), out = (.4 + r * 2.6) * Math.sqrt(size);
         this.drops.push({ p: [p[0] + Math.cos(a) * r * .9 * size, p[1], p[2] + Math.sin(a) * r * .9 * size], v: [Math.cos(a) * out, up * (1.1 - r * .6), Math.sin(a) * out], t: 0, life: .7 + Math.random() * .8, s: (.3 + Math.random() * .75) * size * (i % 3 ? .55 : 1), k: i % 3 ? 1 : 0, g: 9.5 });
@@ -175,7 +176,7 @@
       this.rings.push({ p: [p[0], 0, p[2]], t: 0, s: size });
       if (this.drops.length > 420) this.drops.splice(0, this.drops.length - 420);
     }
-    spray(p, v, s, k = 1, life = .6, g = 9) { this.drops.push({ p: p.slice(), v, t: 0, life, s, k, g }); }
+    spray(p, v, s, k = 1, life = .6, g = 9) { if (!this.paused) this.drops.push({ p: p.slice(), v, t: 0, life, s, k, g }); }
     step(dt) {
       this.t += dt;
       for (const q of this.drops) { q.t += dt; q.v[1] -= q.g * dt; q.p = V.mad(q.p, q.v, dt); }

@@ -135,7 +135,7 @@ void main(){
   FM.Renderer = class {
     constructor(canvas) {
       const gl = this.gl = canvas.getContext('webgl', { alpha: false, antialias: false, depth: true, preserveDrawingBuffer: true });
-      if (!gl) throw new Error('WebGL is not available');
+      if (!gl) throw Object.assign(new Error('WebGL is not available'), { name: 'NoWebGL' });
       this.canvas = canvas;
       const sh = (type, src) => {
         const s = gl.createShader(type);
