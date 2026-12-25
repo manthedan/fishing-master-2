@@ -337,18 +337,17 @@
     },
   };
 
-  FM.paint = paint; FM.noise = noise; FM.canvas = canvas; // for the ink prints
+  // Seen from far away too, and so kept in smaller sizes as well.
+  const far = c => Object.assign(c, { far: true });
+  Object.assign(FM, { paint, noise, canvas, far });
   const scales = k => { const n = noise(16, 70 + k.length); return paint(64, 128, (u, v) => FISH[k](u, v, n)); };
   // What is on the cover is painted here and now, while the other files are still on their way.
-  const cover = { skin: skinTex(), torso: torsoTex(), face: faceTex(), sea: seaTex(), cloud: cloudTex(), spray: sprayTex(), foam: foamTex(), deck: deckTex(), marlin: scales('marlin') };
-  FM.makeArt = R => {
+  const cover = { skin: skinTex(), torso: torsoTex(), face: faceTex(), sea: far(seaTex()), cloud: cloudTex(), spray: sprayTex(), foam: foamTex(), deck: deckTex(), marlin: scales('marlin') };
+  FM.makeArt = () => {
     // The ones with words on them are painted when they are wanted, and again when the lettering has come.
-    const words = { transom: () => R.texture(transomTex()), flag: () => R.texture(flagTex()), vend: () => R.texture(vendTex()), noren: () => R.texture(norenTex()), ice: () => R.texture(iceTex()), lamp: () => R.texture(lampTex()), ...FM.boardArt(R) };
-    FM.T = FM.lazy({}, {
-      ...Object.fromEntries(Object.keys(cover).map(k => [k, () => R.texture(cover[k], { mip: k === 'sea' })])), ...Object.fromEntries(Object.keys(FISH).filter(k => !cover[k]).map(k => [k, () => R.texture(scales(k))])),
-      shut: () => R.texture(faceTex('shut')), fierce: () => R.texture(faceTex('fierce')), honu: () => R.texture(honuTex()), aloha: () => R.texture(alohaTex()),
-    });
-    FM.lazy(FM.T, { ...FM.reefArt(R), ...FM.hotelArt(R) }, false); // not before he goes below
+    const words = { transom: transomTex, flag: flagTex, vend: vendTex, noren: norenTex, ice: iceTex, lamp: lampTex, ...FM.boardArt };
+    FM.T = FM.lazy({ ...cover }, { ...Object.fromEntries(Object.keys(FISH).slice(1).map(k => [k, () => scales(k)])), shut: () => faceTex('shut'), fierce: () => faceTex('fierce'), honu: honuTex, aloha: alohaTex });
+    FM.lazy(FM.T, { ...FM.reefArt, ...FM.hotelArt }, false); // not before he goes below
     (FM.letter = () => FM.lazy(FM.T, words, false))();
   };
 })(globalThis.FM ??= {});

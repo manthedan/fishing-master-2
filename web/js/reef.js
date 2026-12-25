@@ -2,7 +2,7 @@
    gates and the street lights. */
 (FM => {
   'use strict';
-  const { V, M, clamp, mix, paint, noise, smooth, WAY } = FM, PI = Math.PI;
+  const { V, M, clamp, mix, paint, noise, smooth, WAY, far } = FM, PI = Math.PI;
 
   // ---------- Reef fish ----------
 
@@ -69,9 +69,7 @@
   const glowTex = () => paint(32, 32, (u, v) => { const s = clamp(1 - Math.hypot(u - .5, v - .5) * 2) ** 1.7; return [s, s, s]; });
   const rubbleTex = () => { const n = noise(8, 33), m = noise(16, 34); return paint(64, 64, (u, v) => { const s = .66 + .3 * n(u, v) + .28 * (m(u, v) - .4) + (m(u * 2 + .3, v * 2) > .8 ? .16 : 0); return [s, s, s]; }); };
 
-  FM.reefArt = R => ({
-    glow: () => R.texture(glowTex()), reef: () => R.texture(sheet()), coral: () => R.texture(coralTex()), caustic: () => R.texture(causticTex()), road: () => R.texture(roadTex(), { mip: true }), rubble: () => R.texture(rubbleTex(), { mip: true }),
-  });
+  FM.reefArt = { glow: glowTex, reef: sheet, coral: coralTex, caustic: causticTex, road: () => far(roadTex()), rubble: () => far(rubbleTex()) };
 
   // ---------- The sea bed ----------
 
@@ -96,7 +94,7 @@
       { ref: () => p, wrap: true, uv: (j, i) => [cu + .25 + .235 * Math.cos(t(i)) * Math.cos(a(j)), cv + .25 + .235 * Math.sin(t(i)) * Math.cos(a(j))], col: (j, i) => V.lerp(lo, hi, clamp(.1 + j * .16 + (q[j][i % C] - 1) / rough * 1.1)) });
   }
   const tube = (m, a, b, r, lo, hi, tip = .35, n = 5) => { const L = V.len(V.sub(b, a)); m.loft([[0, r], [L * .7, r * .86], [L, r * tip]], n, { m: M.bone(a, b, [.3, .1, 1]), uv: [.02, .02, .4, .4], col: j => [lo, V.lerp(lo, hi, .6), hi][j] }); };
-  const cut = (m, p, w, h, cell, col, turn, lean = 0) => { const [u, v] = CELL[cell], c = Math.cos(turn) * w / 2, s = Math.sin(turn) * w / 2, top = [p[0] + lean, p[1] + h, p[2]]; m.poly([[top[0] - c, top[1], top[2] - s], [top[0] + c, top[1], top[2] + s], [p[0] + c, p[1], p[2] + s], [p[0] - c, p[1], p[2] - s]], { col, uv: [[u + .01, v + .01], [u + .49, v + .01], [u + .49, v + .49], [u + .01, v + .49]], out: [0, .3, 1] }); };
+  const cut = (m, p, w, h, cell, col, turn, lean = 0) => { const [u, v] = CELL[cell], c = Math.cos(turn) * w / 2, s = Math.sin(turn) * w / 2, top = [p[0] + lean, p[1] + h, p[2]]; m.poly([[top[0] - c, top[1], top[2] - s], [top[0] + c, top[1], top[2] + s], [p[0] + c, p[1], p[2] + s], [p[0] - c, p[1], p[2] - s]], [0, .3, 1], col, { uv: [[u + .01, v + .01], [u + .49, v + .01], [u + .49, v + .49], [u + .01, v + .49]] }); };
   const KIND = {
     lobe(m, p, r, k) { const c = [[[.3, .34, .16], [.86, .92, .42]], [[.24, .26, .4], [.62, .66, .95]], [[.36, .26, .16], [.95, .72, .4]]][Math.floor(r() * 3)]; for (let i = 0; i < 3; i++) dome(m, [p[0] + (r() - .5) * k * 1.5, p[1] - .15, p[2] + (r() - .5) * k * 1.5], k * (.5 + r() * .5), k * (.6 + r() * .7), c[0], c[1], .3, 'polyp', r); },
     flower(m, p, r, k) { const c = r() < .6 ? [[.46, .1, .3], [1.05, .5, .72]] : [[.3, .2, .12], [1.05, .86, .56]]; dome(m, [p[0], p[1] - .1, p[2]], k * .7, k * .85, c[0], c[1], .95, 'polyp', r); },
@@ -107,11 +105,11 @@
     cup(m, p, r, k) { for (let i = 0; i < 4; i++) dome(m, [p[0] + (r() - .5) * k, p[1] - .05 + (r() - .5) * k * .5, p[2] + (r() - .5) * k], k * .3, k * .34, [.6, .16, .02], [1.5, .72, .1], .8, 'polyp', r); },
     rock(m, p, r, k) { dome(m, [p[0], p[1] - .3, p[2]], k * 1.1, k * 1.2, [.2, .18, .26], [.52, .47, .58], .6, 'fold', r); if (r() < .7) KIND[r() < .5 ? 'flower' : 'lobe'](m, [p[0], p[1] + k * .75, p[2]], r, k * .5); },
     tree(m, p, r, k) { const c = r() < .6 ? [1.15, .62, .34] : [1, .86, .8], a = r(); cut(m, V.add(p, [0, -.2, 0]), k * 2.6, k * 2.8, 'tree', c, a, k * .9); cut(m, V.add(p, [0, -.2, 0]), k * 2.6, k * 2.8, 'tree', V.mul(c, .75), a + 1.4, k * .9); },
-    lantern(m, p) { const g = [.56, .6, .58], [x, y, z] = p, o = { col: g, uv: [[.52, .52], [.7, .52], [.7, .7], [.52, .7]] }; m.box(x, y + .1, z, .9, .3, .9, o).box(x, y + .8, z, .34, 1.3, .34, o).box(x, y + 1.5, z, .8, .16, .8, o).box(x, y + 1.82, z, .52, .5, .52, { col: [5, 3.4, 1.7] }).box(x, y + 2.14, z, 1.05, .16, 1.05, o).box(x, y + 2.3, z, .6, .18, .6, o).box(x, y + 2.48, z, .2, .22, .2, o); },
+    lantern(m, [x, y, z]) { const block = (h, w, tall) => m.box(x, y + h, z, w, tall, w, [.56, .6, .58], { uv: [[.52, .52], [.7, .52], [.7, .7], [.52, .7]] }); block(.1, .9, .3); block(.8, .34, 1.3); block(1.5, .8, .16); m.box(x, y + 1.82, z, .52, .5, .52, [5, 3.4, 1.7]); block(2.14, 1.05, .16); block(2.3, .6, .18); block(2.48, .2, .22); },
   };
   const MIX = [['lobe', 'lobe', 'flower', 'flower', 'finger', 'plate', 'urchin', 'weed', 'rock', 'cup'], ['tree', 'tree', 'tree', 'cup', 'flower', 'lobe'], ['weed', 'rock', 'urchin', 'lobe'], ['weed', 'rock', 'flower', 'urchin']];
 
-  function chunk(R, no) {
+  function chunk(no) {
     const s0 = no * CHUNK, bed = new FM.Mesh(), life = new FM.Mesh(), r = FM.rng(900 + no), rows = Array.from({ length: CHUNK / STEP + 1 }, (_, j) => s0 + j * STEP);
     bed.grid(rows.map(s => U.map(u => onBed(s, u))), { ref: (j, i) => onBed(rows[j], U[i], -9), uv: (j, i) => [U[i] * .19 + (Math.abs(U[i]) > 3 ? bedAt(rows[j], U[i]) * .16 : 0), rows[j] * .19], col: (j, i) => bedTone(rows[j], U[i]) });
     for (let i = 0; i < 46; i++) {
@@ -119,13 +117,13 @@
       if (wall && s > 505 && u > -6 || s > FM.TUBE[0] - 3 && s < FM.TUBE[1] + 6) continue; KIND[kind](life, onBed(s, u), r, kind === 'urchin' ? 1 : .55 + r() * .75 * (Math.abs(u) > 4 ? 1.5 : .8));
     }
     if (s0 + CHUNK > 540 && s0 < 700) for (let s = Math.ceil(s0 / 10.4) * 10.4; s < s0 + CHUNK; s += 10.4) if (s > 545 && s < 690) for (const e of [-1, 1]) KIND.lantern(life, onBed(s + 2.6, e * 4.9));
-    const done = { bed: bed.done(R), life: life.done(R) };
-    if (s0 + CHUNK > 696) { const road = new FM.Mesh(), S = rows.filter(s => s >= 700); if (S.length > 1) { road.grid(S.map(s => [-3.6, -1.2, 1.2, 3.6].map(u => [WAY.x(s) + u, WAY.y(s) - WAY.gap(s) + .12, -s])), { ref: (j, i) => [0, -999, -S[j]], uv: (j, i) => [i / 3, S[j] / 5.5], col: [.78, .78, .95] }); done.road = road.done(R); } }
+    const done = { bed: bed, life: life };
+    if (s0 + CHUNK > 696) { const road = new FM.Mesh(), S = rows.filter(s => s >= 700); if (S.length > 1) { road.grid(S.map(s => [-3.6, -1.2, 1.2, 3.6].map(u => [WAY.x(s) + u, WAY.y(s) - WAY.gap(s) + .12, -s])), { ref: (j, i) => [0, -999, -S[j]], uv: (j, i) => [i / 3, S[j] / 5.5], col: [.78, .78, .95] }); done.road = road; } }
     return done;
   }
 
   // The lava tube: a hole through the last ridge before the bottom drops away.
-  function lavaTube(R) {
+  function lavaTube() {
     const m = new FM.Mesh(), [a, b] = FM.TUBE, C = 18, rows = []; for (let s = a; s <= b; s += 3.5) rows.push(s);
     const at = (s, i, k = 1, back = 0) => { const t = i % C / C * PI * 2, q = k * (1 + (nB(s / 31, i % C / C) - .5) * .5); return WAY.at(s + back, Math.cos(t) * 5.3 * q, Math.sin(t) * (Math.sin(t) > 0 ? 4.7 : 3.9) * q + .3); };
     const P = rows.map(s => Array.from({ length: C + 1 }, (_, i) => at(s, i))), mid = j => WAY.at(rows[j], 0, .3);
@@ -133,62 +131,62 @@
     const F = [[1, 0], [1.22, -1.6], [1.7, -.6], [2.6, 1.5], [5.4, 5]], Q = F.map(([k, back]) => Array.from({ length: C + 1 }, (_, i) => at(a, i, k, back))); // the cliff round the mouth
     m.grid(Q, { ref: (j, i) => V.add(Q[j][i], [0, 0, -9]), wrap: true, uv: (j, i) => [Q[j][i][0] * .2, Q[j][i][1] * .2], col: (j, i) => V.mul(V.lerp(ROCK, j === 1 ? [1, .5, .16] : PINK, j === 1 ? .5 + .5 * nC(i % C / C, .3) : .35 * nC(j / 5, i % C / C)), .8 + .35 * nA(j / 5, i % C / C)) });
     const life = new FM.Mesh(), r = FM.rng(77); for (let i = 0; i < 26; i++) { const k = 1.02 + r() * .3, t = r() * C, p = at(a, Math.floor(t), k, -1.2 * r()); KIND.cup(life, p, r, .5 + r() * .6); }
-    return { rock: m.done(R), life: life.done(R), glow: Array.from({ length: 90 }, () => { const s = mix(a + 2, b - 1, r()), i = Math.floor(r() * C); return { p: V.lerp(at(s, i), WAY.at(s, 0, .3), .05), f: r() * 6 }; }) };
+    return { rock: m, life: life, glow: Array.from({ length: 90 }, () => { const s = mix(a + 2, b - 1, r()), i = Math.floor(r() * C); return { p: V.lerp(at(s, i), WAY.at(s, 0, .3), .05), f: r() * 6 }; }) };
   }
 
   // ---------- Models ----------
 
-  function gate(R) {
+  function gate() {
     const m = new FM.Mesh(), red = [1, .25, .1], old = [.72, .2, .12], black = [.1, .09, .12], uv = [[0, 0], [.5, 0], [.5, .5], [0, .5]];
     for (const s of [-1, 1]) m.loft([[-5.7, .33], [-4.5, .33], [-4.49, .29], [-1.5, .28], [2, .27], [4.3, .26]], 8, { at: y => [s * (3.02 - y * .02), 0], col: j => [black, black, old, red, red, [1.1, .3, .12]][j], uv: [0, 0, 1, 3] });
-    m.box(0, 3.35, 0, 7.3, .36, .26, { col: red, uv }).box(0, 3.92, 0, .42, .66, .16, { col: [.9, .68, .2], uv }).box(0, 3.92, .02, .3, .52, .16, { col: [.12, .1, .14], uv });
+    m.box(0, 3.35, 0, 7.3, .36, .26, red, { uv }).box(0, 3.92, 0, .42, .66, .16, [.9, .68, .2], { uv }).box(0, 3.92, .02, .3, .52, .16, [.12, .1, .14], { uv });
     const beam = (y, h, d, w, col) => { const X = Array.from({ length: 9 }, (_, i) => mix(-w, w, i / 8)), P = X.map(x => [[-d, 0], [d, 0], [d * 1.15, h], [-d * 1.15, h], [-d, 0]].map(([z, q]) => [x, y + q + .42 * (x / 4.6) ** 2, z])); m.grid(P, { ref: j => [X[j], y + h / 2 + .42 * (X[j] / 4.6) ** 2, 0], wrap: true, col, uv: (j, i) => [j / 3, i / 4] }); };
-    beam(4.28, .3, .26, 4.3, red); beam(4.58, .26, .34, 4.7, black); return m.done(R);
+    beam(4.28, .3, .26, 4.3, red); beam(4.58, .26, .34, 4.7, black); return m;
   }
-  function jelly(R) { // a paper lantern that is alive
+  function jelly() { // a paper lantern that is alive
     const m = new FM.Mesh(), rings = 9; m.loft(Array.from({ length: rings }, (_, j) => { const a = j / (rings - 1) * PI * .56; return [Math.cos(a) * .62 - (j === rings - 1 ? .04 : 0), Math.sin(a) * .62]; }).reverse(), 12, { col: (j, i) => V.mul([1, 1, 1], (j % 2 ? .62 : .26) + (i % 3 ? 0 : .1) + (j === 0 ? .3 : 0)) });
-    m.loft([[.02, .1], [.2, .26], [.42, .1]], 6, { col: [.95, .95, .95] }); return m.done(R);
+    m.loft([[.02, .1], [.2, .26], [.42, .1]], 6, { col: [.95, .95, .95] }); return m;
   }
-  function angler(R) { // paid by the hour
+  function angler() { // paid by the hour
     const m = new FM.Mesh(), skin = [.42, .28, .34], T = M.rx(PI / 2), rings = [[-.62, .05, .06], [-.5, .12, .16], [-.28, .32, .36], [0, .5, .52], [.24, .53, .56], [.44, .46, .5], [.52, .3, .34]];
     m.loft(rings.map(([y, rx, h]) => [y, rx, h * 1.12, h]), 12, { m: T, uv: [0, 0, 2, 2], col: (j, i) => j === 3 || j === 4 ? i % 6 === 3 ? [.85, .9, .95] : [1.05, .86, .05] : V.mul(skin, i === 6 ? 1.4 : 1) });
     m.loft([[.5, .33, .3, .16], [.56, .27, .22, .1]], 10, { m: T, col: [.09, .02, .06] });
-    for (let i = 0; i < 9; i++) { const t = i / 8 * 2 - 1, x = t * .3; m.poly([[x - .035, .08 - t * t * .06, .56], [x + .035, .08 - t * t * .06, .56], [x, -.1, .6]], { col: [.95, .95, .85], out: [0, 0, 1] }); m.poly([[x - .035, -.26 + t * t * .1, .55], [x + .035, -.26 + t * t * .1, .55], [x, -.09, .6]], { col: [.95, .95, .85], out: [0, 0, 1] }); }
-    for (const s of [-1, 1]) { m.loft([[0, .1], [.05, .075], [.07, .01]], 8, { m: M.mul(M.move(s * .34, .24, .36), M.ry(s * .7), T), col: j => j ? [.05, .05, .06] : [.95, .95, .8] }); m.poly([[s * .48, -.05, .05], [s * .86, .1, -.16], [s * .8, -.2, -.2]], { col: [.6, .4, .42], out: [0, 0, 1] }); }
-    m.poly([[0, 0, -.56], [0, .34, -.92], [0, -.3, -.9]], { col: [.6, .4, .42], out: [1, 0, 0] });
-    const S = [[0, .5, .1], [0, .82, .22], [0, .98, .5], [0, .98, .84], [0, .84, 1.06]]; for (let i = 1; i < S.length; i++) tube(m, S[i - 1], S[i], .05 - i * .006, skin, skin, .85, 4); return { mesh: m.done(R), tip: [0, .72, 1.1] };
+    for (let i = 0; i < 9; i++) { const t = i / 8 * 2 - 1, x = t * .3; m.poly([[x - .035, .08 - t * t * .06, .56], [x + .035, .08 - t * t * .06, .56], [x, -.1, .6]], [0, 0, 1], [.95, .95, .85]); m.poly([[x - .035, -.26 + t * t * .1, .55], [x + .035, -.26 + t * t * .1, .55], [x, -.09, .6]], [0, 0, 1], [.95, .95, .85]); }
+    for (const s of [-1, 1]) { m.loft([[0, .1], [.05, .075], [.07, .01]], 8, { m: M.mul(M.move(s * .34, .24, .36), M.ry(s * .7), T), col: j => j ? [.05, .05, .06] : [.95, .95, .8] }); m.poly([[s * .48, -.05, .05], [s * .86, .1, -.16], [s * .8, -.2, -.2]], [0, 0, 1], [.6, .4, .42]); }
+    m.poly([[0, 0, -.56], [0, .34, -.92], [0, -.3, -.9]], [1, 0, 0], [.6, .4, .42]);
+    const S = [[0, .5, .1], [0, .82, .22], [0, .98, .5], [0, .98, .84], [0, .84, 1.06]]; for (let i = 1; i < S.length; i++) tube(m, S[i - 1], S[i], .05 - i * .006, skin, skin, .85, 4); return { mesh: m, tip: [0, .72, 1.1] };
   }
-  function octopus(R) {
+  function octopus() {
     const m = new FM.Mesh(), c = [.95, .42, .3], d = [.62, .2, .18];
     m.loft([[.1, .3], [.32, .26, .28], [.5, .24, .26], [.74, .33, .28], [1, .3, .26], [1.18, .12], [1.2, .01]], 10, { at: y => [0, { .74: -.06, 1: -.12, 1.18: -.16, 1.2: -.16 }[y] || 0], col: (j, i) => V.lerp(c, d, (j * 3 + i * 5) % 7 / 9) });
-    for (const s of [-1, 1]) m.box(s * .17, .5, .22, .14, .12, .1, { col: [1, .95, .7] }).box(s * .17, .5, .275, .11, .035, .02, { col: K });
+    for (const s of [-1, 1]) m.box(s * .17, .5, .22, .14, .12, .1, [1, .95, .7]).box(s * .17, .5, .275, .11, .035, .02, K);
     for (let k = 0; k < 8; k++) { const a = k / 8 * PI * 2 + .3, at = q => { const r = .2 + q * 1.15, b = a + Math.sin(q * 4 + k) * .3; return [Math.cos(b) * r, .16 - .16 * Math.sin(q * 3) + (q > .7 ? (q - .7) * 1.3 : 0), Math.sin(b) * r]; }; for (let i = 0; i < 5; i++) tube(m, at(i / 5), at((i + 1) / 5), .13 - i * .022, V.lerp(c, d, i % 2), V.lerp(c, d, (i + 1) % 2), .8, 5); }
-    return m.done(R);
+    return m;
   }
-  function moray(R) {
+  function moray() {
     const m = new FM.Mesh(), skin = (j, i) => (i * 5 + j * 3) % 4 ? [.5, .34, .14] : [1, .86, .35], T = M.rx(PI / 2);
     m.loft([[-.5, .02, .03], [-.35, .06, .09], [-.1, .075, .105], [.2, .075, .1], [.34, .06, .08], [.42, .05, .055], [.5, .02, .02]].map(([y, rx, h]) => [y, rx, h * .8, h]), 10, { m: T, col: skin });
-    m.loft([[.3, .05, .03], [.4, .042, .025], [.49, .015, .01]], 8, { at: () => [0, .075], m: T, col: skin }); for (const s of [-1, 1]) m.box(s * .05, .045, .4, .014, .022, .022, { col: W }).box(s * .056, .045, .404, .01, .012, .012, { col: K }); return m.done(R);
+    m.loft([[.3, .05, .03], [.4, .042, .025], [.49, .015, .01]], 8, { at: () => [0, .075], m: T, col: skin }); for (const s of [-1, 1]) m.box(s * .05, .045, .4, .014, .022, .022, W).box(s * .056, .045, .404, .01, .012, .012, K); return m;
   }
   function whale(R) {
     const m = new FM.Mesh(), tail = new FM.Mesh(), fin = new FM.Mesh(), back = [.24, .32, .44], pale = [.78, .88, .96], T = M.rx(PI / 2);
     m.loft([[-.47, .012, .014, .014], [-.3, .034, .045, .05], [-.12, .08, .095, .08], [.08, .108, .13, .095], [.24, .1, .125, .08], [.38, .07, .085, .055], [.47, .035, .035, .03], [.5, .01, .01, .01]], 14, { m: T, uv: [0, 0, 2, 2], col: (j, i) => { const f = Math.abs(i - 7); return j > 2 && f < 3 ? V.mul(pale, f % 2 ? .72 : 1) : f < 4 ? V.lerp(back, pale, .3) : back; } });
-    m.poly([[0, .075, -.12], [0, .125, -.17], [0, .06, -.21]], { col: back, out: [1, 0, 0] }); for (const s of [-1, 1]) m.box(s * .088, -.01, .33, .01, .012, .016, { col: K });
-    tail.poly([[0, 0, .03], [.17, .01, -.07], [.15, 0, -.1], [0, 0, -.05]], { col: back, out: [0, 1, 0] }).poly([[0, 0, .03], [-.17, .01, -.07], [-.15, 0, -.1], [0, 0, -.05]], { col: back, out: [0, 1, 0] });
-    fin.poly([[0, 0, .05], [.16, -.015, .03], [.33, 0, -.1], [.2, 0, -.07], [0, 0, -.05]], { col: [pale, pale, W, back, back], out: [0, 1, 0] });
-    const B = m.done(R), F = tail.done(R), P = fin.done(R);
+    m.poly([[0, .075, -.12], [0, .125, -.17], [0, .06, -.21]], [1, 0, 0], back); for (const s of [-1, 1]) m.box(s * .088, -.01, .33, .01, .012, .016, K);
+    tail.poly([[0, 0, .03], [.17, .01, -.07], [.15, 0, -.1], [0, 0, -.05]], [0, 1, 0], back).poly([[0, 0, .03], [-.17, .01, -.07], [-.15, 0, -.1], [0, 0, -.05]], [0, 1, 0], back);
+    fin.poly([[0, 0, .05], [.16, -.015, .03], [.33, 0, -.1], [.2, 0, -.07], [0, 0, -.05]], [0, 1, 0], [pale, pale, W, back, back]);
+    const B = m, F = tail, P = fin;
     return (m, t, o) => { R.draw(B, { m, ...o }); R.draw(F, { m: M.mul(m, M.move(0, 0, -.45), M.rx(Math.sin(t) * .42)), ...o }); for (const s of [-1, 1]) R.draw(P, { m: M.mul(m, M.move(s * .085, -.06, .22), M.scale(s, 1, 1), M.rz(-.35 + Math.sin(t * .7 + 1) * .3)), ...o }); };
   }
-  function booth(R) { // the toll
-    const m = new FM.Mesh(), bar = new FM.Mesh(), w = [.8, .86, .92]; m.box(0, .1, 0, 1.9, .3, 2.3, { col: [1, .8, .1] }).box(0, .75, 0, 1.5, 1.1, 1.9, { col: w }).box(0, 2.75, 0, 1.9, .26, 2.3, { col: [.95, .3, .2] }); for (const [x, z] of [[-.7, -.88], [.7, -.88], [-.7, .88], [.7, .88]]) m.box(x, 1.95, z, .1, 1.4, .1, { col: w });
-    m.box(0, 2.58, 0, 1.4, .06, 1.8, { col: [3.4, 3.6, 3.2] }); for (let i = 0; i < 8; i++) bar.box(-.4 - i * .8, 0, 0, .8, .16, .12, { col: i % 2 ? [1, .16, .12] : [1.2, 1.2, 1.2] }); return { hut: m.done(R), bar: bar.done(R) };
+  function booth() { // the toll
+    const m = new FM.Mesh(), bar = new FM.Mesh(), w = [.8, .86, .92]; m.box(0, .1, 0, 1.9, .3, 2.3, [1, .8, .1]).box(0, .75, 0, 1.5, 1.1, 1.9, w).box(0, 2.75, 0, 1.9, .26, 2.3, [.95, .3, .2]); for (const [x, z] of [[-.7, -.88], [.7, -.88], [-.7, .88], [.7, .88]]) m.box(x, 1.95, z, .1, 1.4, .1, w);
+    m.box(0, 2.58, 0, 1.4, .06, 1.8, [3.4, 3.6, 3.2]); for (let i = 0; i < 8; i++) bar.box(-.4 - i * .8, 0, 0, .8, .16, .12, i % 2 ? [1, .16, .12] : [1.2, 1.2, 1.2]); return { hut: m, bar: bar };
   }
 
   FM.makeReef = R => {
-    const pillow = no => { const m = new FM.Mesh(), cu = no % 4 / 4, cv = (no >> 2) / 4, Z = [0, .2, .42, .66, .86, 1], B = [0, .15, .8, 1, .6, 0], Y = [.5, .22, 0, -.22, -.5]; for (const s of [-1, 1]) m.grid(Y.map((y, j) => Z.map((z, i) => [s * .1 * B[i] * [0, .75, 1, .75, 0][j], y, z - .5])), { ref: (j, i) => [-s, 0, Z[i] - .5], uv: (j, i) => [cu + (.004 + .992 * Z[i]) / 4, cv + (.004 + .992 * (.5 - Y[j])) / 4] }); return m.done(R); };
+    const pillow = no => { const m = new FM.Mesh(), cu = no % 4 / 4, cv = (no >> 2) / 4, Z = [0, .2, .42, .66, .86, 1], B = [0, .15, .8, 1, .6, 0], Y = [.5, .22, 0, -.22, -.5]; for (const s of [-1, 1]) m.grid(Y.map((y, j) => Z.map((z, i) => [s * .1 * B[i] * [0, .75, 1, .75, 0][j], y, z - .5])), { ref: (j, i) => [-s, 0, Z[i] - .5], uv: (j, i) => [cu + (.004 + .992 * Z[i]) / 4, cv + (.004 + .992 * (.5 - Y[j])) / 4] }); return m; };
     const chunks = {}, swim = Object.fromEntries(FM.REEF.map((k, i) => [k, () => pillow(i)]));
     return FM.lazy({
-      chunk: no => chunks[no] ||= chunk(R, no),
+      chunk: no => chunks[no] ||= chunk(no),
       // The part of the sea bed that can be seen from s. Made as he gets to it.
       bed(s, { ahead = 60, light = 0, t = 0 } = {}) {
         const T = FM.T, list = []; for (let no = Math.max(0, Math.floor((s - 8) / CHUNK)); no * CHUNK < s + ahead; no++) list.push(this.chunk(no));
@@ -196,6 +194,6 @@
         if (light > .01) for (const c of list) for (const m of [c.bed, c.life]) R.draw(m, { tex: T.caustic, kind: 3, blend: 2, alpha: light, fogC: [0, 0, 0] });
         if (s + ahead > FM.TUBE[0] && s < FM.TUBE[1] + 8) { R.draw(this.tube.rock, { tex: T.rubble }); R.draw(this.tube.life, { tex: T.coral }); }
       },
-    }, { swim: () => FM.lazy({}, swim), gate: () => gate(R), jelly: () => jelly(R), angler: () => angler(R), octopus: () => octopus(R), moray: () => moray(R), whale: () => whale(R), booth: () => booth(R), tube: () => lavaTube(R) });
+    }, { swim: () => FM.lazy({}, swim), gate, jelly, angler, octopus, moray, whale: () => whale(R), booth, tube: lavaTube });
   };
 })(globalThis.FM ??= {});

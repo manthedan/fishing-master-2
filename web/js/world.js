@@ -35,15 +35,15 @@
   FM.World = class {
     constructor(R) {
       this.R = R; this.t = 0; this.dyn = new FM.Dyn(); this.drops = []; this.rings = []; this.flow = [0, 0];
-      FM.makeArt(R);
-      this.master = FM.makeMaster(R); this.fish = FM.makeFish(R); this.folk = FM.makeFolk(R); this.boat = FM.makeBoat(R); this.island = FM.makeIsland(R);
-      FM.lazy(this, { lure: () => FM.makeLure(R), honu: () => FM.makeHonu(R), shore: () => FM.makeShore(R) });
+      FM.makeArt();
+      this.master = FM.makeMaster(); this.fish = FM.makeFish(); this.folk = FM.makeFolk(); this.boat = FM.makeBoat(); this.island = FM.makeIsland();
+      FM.lazy(this, { lure: FM.makeLure, honu: () => FM.makeHonu(R), shore: FM.makeShore });
       FM.lazy(this, { deep: () => FM.makeDeep(R) }, false); // the sea bed, the hotel and everybody in it
       const near = new FM.Mesh(), far = new FM.Mesh(), N = 52, S = 2.6, G = [];
       for (let j = 0; j <= N; j++) { G.push([]); for (let i = 0; i <= N; i++) G[j].push([(i - N / 2) * S, 0, (j - N / 2) * S]); }
-      near.grid(G, { ref: () => [0, -99, 0] }); this.near = near.done(R); this.cell = S;
+      near.grid(G, { ref: () => [0, -99, 0] }); this.near = near; this.cell = S;
       const F = [56, 90, 150, 260, 460, 880].map(r => Array.from({ length: 41 }, (_, i) => [Math.sin(i / 40 * 2 * Math.PI) * r, 0, Math.cos(i / 40 * 2 * Math.PI) * r]));
-      far.grid(F, { ref: () => [0, -99, 0] }); this.far = far.done(R);
+      far.grid(F, { ref: () => [0, -99, 0] }); this.far = far;
       const r = FM.rng(8);
       this.clouds = Array.from({ length: 17 }, (_, i) => ({ a: i / 17 * 360 + r() * 14, e: 4 + r() * 17, w: 70 + r() * 95, k: r() < .5 ? 0 : 1 }));
       this.stars = Array.from({ length: 110 }, () => ({ a: r() * 6.283, e: .06 + r() ** 1.4 * 1.35, s: .7 + r() * 1.1, k: .45 + r() * .55, f: r() * 6 }));

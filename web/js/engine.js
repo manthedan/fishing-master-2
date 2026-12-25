@@ -172,11 +172,8 @@ void main(){
       if (!gl) throw Object.assign(new Error('WebGL is not available'), { name: 'NoWebGL' });
       this.canvas = canvas; this.prog = begun || compile(gl); begun = null; // after the graphics have failed they are made again
       gl.useProgram(this.prog); gl.depthFunc(gl.LEQUAL);
-      this.sent = {}; this.layouts = gl.getExtension('OES_vertex_array_object'); this.loose = { vbo: gl.createBuffer(), ibo: null };
-      const w = document.createElement('canvas'); w.width = w.height = 1;
-      const c = w.getContext('2d'); c.fillStyle = '#fff'; c.fillRect(0, 0, 1, 1);
-      this.white = this.texture(w);
-      this.snap = 1;
+      this.sent = {}; this.layouts = gl.getExtension('OES_vertex_array_object'); this.loose = { vbo: gl.createBuffer(), ibo: gl.createBuffer() };
+      this.textures = new Map(); this.snap = 1;
     }
 
     // The last thing before the first picture: are the shaders all right, and where do the numbers go?
@@ -187,14 +184,14 @@ void main(){
 
     size(w, h) { if (this.canvas.width !== w || this.canvas.height !== h) { this.canvas.width = w; this.canvas.height = h; } }
 
-    texture(canvas, { mip = false } = {}) {
-      const gl = this.gl, t = this.sent.tex = gl.createTexture();
-      gl.bindTexture(gl.TEXTURE_2D, t);
+    // A painting goes over to the graphics card when it is first drawn on something. `far` ones are there in smaller sizes too.
+    texture(canvas) {
+      const { gl, textures } = this, known = textures.get(canvas), t = known || gl.createTexture(), mip = canvas.far;
+      gl.bindTexture(gl.TEXTURE_2D, t); if (known) return; textures.set(canvas, t);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, canvas);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, mip ? gl.NEAREST_MIPMAP_LINEAR : gl.NEAREST);
       if (mip) gl.generateMipmap(gl.TEXTURE_2D);
-      return t;
     }
 
     // The numbers in the shaders.
@@ -234,24 +231,25 @@ void main(){
 
     // kind: 0 lit, 1 sea, 2 unlit, 3 light through the waves.
     state(o) {
-      const { gl, env, sent } = this, blend = o.blend || 0, tex = o.tex || this.white;
-      if (sent.tex !== tex) gl.bindTexture(gl.TEXTURE_2D, sent.tex = tex);
+      const { gl, env, sent } = this, blend = o.blend || 0, tex = o.tex || WHITE;
+      if (sent.tex !== tex) this.texture(sent.tex = tex);
       gl.uniformMatrix4fv(this.u.uM, false, o.m || ID);
       this.vec('uTint', o.tint || ONE); this.vec('uBend', o.bend || NIL); this.vec('uFog', o.fog || env.fog); this.vec('uFogC', o.fogC || env.fogC);
       this.num('uKind', o.kind || 0); this.num('uAff', o.aff ?? 1); this.num('uAlpha', o.alpha ?? 1); this.num('uCut', blend ? .02 : .5);
       this.mode(blend, o.depth !== false);
     }
 
-    // The buffers of a mesh, and what lies where in them. Nearly every graphics card can remember that for each mesh.
+    // The buffers of a mesh, which are filled when it is first drawn, and what lies where in them. Nearly every graphics card can remember that for each mesh.
     bind(mesh) {
       if (this.bound === mesh) return;
-      const { gl, layouts } = this, known = mesh.layout; this.bound = mesh;
+      const { gl, layouts } = this, known = mesh.layout, fresh = !mesh.vbo; this.bound = mesh;
       if (layouts) { layouts.bindVertexArrayOES(mesh.layout ||= layouts.createVertexArrayOES()); if (known) return; }
-      gl.bindBuffer(gl.ARRAY_BUFFER, mesh.vbo); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, mesh.ibo);
+      gl.bindBuffer(gl.ARRAY_BUFFER, mesh.vbo ||= gl.createBuffer()); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, mesh.ibo ||= gl.createBuffer());
+      if (fresh) { gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(mesh.v), gl.STATIC_DRAW); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(mesh.i), gl.STATIC_DRAW); mesh.n = mesh.i.length; mesh.v = mesh.i = null; }
       LAID.forEach(([n, at], i) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, STRIDE * 4, at); });
     }
 
-    draw(mesh, o = {}) { const gl = this.gl; this.state(o); this.bind(mesh); gl.drawElements(gl.TRIANGLES, mesh.n, gl.UNSIGNED_SHORT, 0); }
+    draw(mesh, o = {}) { if (mesh.i?.length === 0) return; const gl = this.gl; this.state(o); this.bind(mesh); gl.drawElements(gl.TRIANGLES, mesh.n, gl.UNSIGNED_SHORT, 0); }
 
     // Geometry rebuilt every frame: the rod, the line, spray, birds, the wake.
     flush(dyn, o = {}) {
@@ -287,6 +285,7 @@ void main(){
     line(a, b, ca, cb = ca) { this.vert(a, [0, 0], ca); this.vert(b, [0, 0], cb); }
   };
 
+  const CORNERS = [[0, 0], [1, 0], [1, 1], [0, 1]], WHITE = document.createElement('canvas'), dot = WHITE.getContext('2d'); WHITE.width = WHITE.height = 1; dot.fillStyle = '#fff'; dot.fillRect(0, 0, 1, 1);
   // The six sides of a box: which way each one looks, and which way is right and up on it.
   const SIDES = [[[0, 0, 1], [1, 0, 0], [0, 1, 0]], [[0, 0, -1], [-1, 0, 0], [0, 1, 0]], [[1, 0, 0], [0, 0, -1], [0, 1, 0]], [[-1, 0, 0], [0, 0, 1], [0, 1, 0]], [[0, 1, 0], [1, 0, 0], [0, 0, -1]], [[0, -1, 0], [1, 0, 0], [0, 0, 1]]];
 
@@ -301,26 +300,25 @@ void main(){
       return this.v.length / STRIDE - 1;
     }
 
-    // Flat polygon. `out` is a direction its normal must lean towards.
-    poly(pts, { col = [1, 1, 1], uv = null, out = null, m = null } = {}) {
+    // Flat polygon. `out` is a direction its normal must lean towards. One colour, or one for each corner.
+    poly(pts, out, col = ONE, { uv = CORNERS, m } = {}) {
       let n = V.norm(V.cross(V.sub(pts[1], pts[0]), V.sub(pts[2], pts[0])));
-      if (out && V.dot(n, out) < 0) n = V.mul(n, -1);
-      const corner = uv || [[0, 0], [1, 0], [1, 1], [0, 1]];
-      const id = pts.map((p, k) => this.vert(p, n, corner[k % corner.length], Array.isArray(col[0]) ? col[k] : col, m));
+      if (V.dot(n, out) < 0) n = V.mul(n, -1);
+      const id = pts.map((p, k) => this.vert(p, n, uv[k % uv.length], Array.isArray(col[0]) ? col[k] : col, m));
       for (let k = 2; k < id.length; k++) this.i.push(id[0], id[k - 1], id[k]);
       return this;
     }
 
     // Its middle, and how large it is.
-    box(x, y, z, w, h, d, o) {
+    box(x, y, z, w, h, d, col, o) {
       const at = [x, y, z], half = [w / 2, h / 2, d / 2];
-      for (const [out, across, up] of SIDES) this.poly([[-1, 1], [1, 1], [1, -1], [-1, -1]].map(([a, b]) => at.map((c, k) => c + (out[k] + a * across[k] + b * up[k]) * half[k])), { ...o, out });
+      for (const [out, across, up] of SIDES) this.poly([[-1, 1], [1, 1], [1, -1], [-1, -1]].map(([a, b]) => at.map((c, k) => c + (out[k] + a * across[k] + b * up[k]) * half[k])), out, col, o);
       return this;
     }
 
     // Smooth surface through a grid of points P[row][column].
     // ref(row) is a point inside the shape, used to turn normals outwards.
-    grid(P, { ref, uv, col = [1, 1, 1], wrap = false, m = null }) {
+    grid(P, { ref, uv, col = ONE, wrap, m }) {
       const R = P.length, C = P[0].length, id = [];
       for (let j = 0; j < R; j++) {
         id.push([]);
@@ -353,10 +351,5 @@ void main(){
       })), { ref: j => { const [y] = rings[j], [x, z] = at(y); return [x, y, z]; }, wrap: true, uv: (j, i) => [uv[0] + (uv[2] - uv[0]) * i / n, uv[1] + (uv[3] - uv[1]) * v(rings[j][0], j)], ...o });
     }
 
-    done(R) {
-      const gl = R.gl, mesh = { vbo: gl.createBuffer(), ibo: gl.createBuffer(), n: this.i.length }; R.bind(mesh);
-      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(this.v), gl.STATIC_DRAW); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(this.i), gl.STATIC_DRAW);
-      return mesh;
-    }
   };
 })(globalThis.FM ??= {});
