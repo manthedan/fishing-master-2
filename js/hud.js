@@ -76,6 +76,7 @@
 
     // Captions and commentary, last of all.
     captions(dt, y = 92, x = 160) {
+      if (!dt) return; // paused: the pause card has the screen
       const c = this.call, n = this.note;
       if (c) {
         c.t += dt;
