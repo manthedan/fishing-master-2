@@ -50,8 +50,10 @@
     for (const [x, y, f] of [[16, 18, 1], [46, 44, -1], [50, 10, -1], [14, 52, 1]]) { g.fillStyle = '#ff8f7a'; g.beginPath(); g.ellipse(x, y, 8, 4.4, 0, 0, 7); g.fill(); g.beginPath(); g.moveTo(x - 6 * f, y); g.lineTo(x - 12 * f, y - 5); g.lineTo(x - 12 * f, y + 5); g.fill(); g.fillStyle = '#ffe28a'; g.fillRect(x + 3 * f, y - 2, 2, 2); }
   });
 
-  FM.hotelArt = R => ({ neon: R.texture(neonTex()), facade: R.texture(facadeTex(), { mip: true }), party: R.texture(partyTex()), signs: R.texture(signTex()), carpet: R.texture(carpetTex(), { mip: true }), tatami: R.texture(tatamiTex(), { mip: true }), gold: R.texture(goldTex()), wall: R.texture(wallTex()), clock: R.texture(clockTex()), keys: R.texture(keyTex()) });
-  FM.deepArt = R => ({ ...FM.reefArt(R), ...FM.hotelArt(R) });
+  FM.hotelArt = R => ({
+    neon: () => R.texture(neonTex()), facade: () => R.texture(facadeTex(), { mip: true }), party: () => R.texture(partyTex()), signs: () => R.texture(signTex()), carpet: () => R.texture(carpetTex(), { mip: true }),
+    tatami: () => R.texture(tatamiTex(), { mip: true }), gold: () => R.texture(goldTex()), wall: () => R.texture(wallTex()), clock: () => R.texture(clockTex()), keys: () => R.texture(keyTex()),
+  });
 
   // ---------- The front ----------
 
@@ -138,9 +140,14 @@
     m.box(0, .245, .062, .13, .03, .03, { col: GOLD }).box(0, .285, .06, .03, .07, .02, { col: GOLD }); for (const s of [-1, 1]) m.box(s * .105, .2, .03, .02, .09, .02, { col: GOLD }).box(s * .105, .145, .03, .03, .03, .03, { col: [1, .4, .45] });
   } });
 
-  FM.makeDeep = R => ({
-    ...FM.makeReef(R), front: front(R), desk: desk(R), dial: clocks(R), trophy: trophy(R), slippers: slippers(R), tie: tie(R), box: box(R), camera: camera(R), shrine: shrine(R), scale: scale(R), rope: rope(R), ...stage(R), otohime: otohime(R),
-    lobby: room(R, { x: 8, z0: -6, z1: 8, h: 4.6, floor: .5, sea: [-1] }), hall: room(R, { x: 6, z0: -5, z1: 11, h: 4.4, floor: .5, sea: [-1, 1] }),
-    quad: (() => { const m = new FM.Mesh(); m.poly([[-.5, .5, 0], [.5, .5, 0], [.5, -.5, 0], [-.5, -.5, 0]], { out: [0, 0, 1] }); return m.done(R); })(),
-  });
+  FM.makeDeep = R => {
+    for (const k in FM.T) FM.soon(() => FM.T[k]);
+    let set; const prop = k => [k, () => (set ||= stage(R))[k]]; // the things on the stage come together
+    return FM.lazy(FM.makeReef(R), {
+      front: () => front(R), desk: () => desk(R), dial: () => clocks(R), trophy: () => trophy(R), slippers: () => slippers(R), tie: () => tie(R), box: () => box(R), camera: () => camera(R), shrine: () => shrine(R), scale: () => scale(R), rope: () => rope(R),
+      ...Object.fromEntries(['stage', 'screen', 'machine', 'ball', 'mic', 'tray', 'cushion'].map(prop)), otohime: () => otohime(R),
+      lobby: () => room(R, { x: 8, z0: -6, z1: 8, h: 4.6, floor: .5, sea: [-1] }), hall: () => room(R, { x: 6, z0: -5, z1: 11, h: 4.4, floor: .5, sea: [-1, 1] }),
+      quad: () => { const m = new FM.Mesh(); m.poly([[-.5, .5, 0], [.5, .5, 0], [.5, -.5, 0], [-.5, -.5, 0]], { out: [0, 0, 1] }); return m.done(R); },
+    });
+  };
 })(globalThis.FM ??= {});

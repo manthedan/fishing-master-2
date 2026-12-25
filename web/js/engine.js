@@ -23,10 +23,18 @@
   FM.mix = (a, b, t) => a + (b - a) * t;
   FM.ease = (from, to, rate, dt) => from + (to - from) * (1 - Math.exp(-rate * dt));
 
-  // Work that can wait: a piece at a time, whenever the browser has a moment to spare.
-  const jobs = [], spare = f => globalThis.requestIdleCallback ? requestIdleCallback(f) : setTimeout(f, 20);
-  const next = () => { try { jobs[0](); } finally { jobs.shift(); if (jobs.length) spare(next); } };
-  FM.soon = job => { if (jobs.push(job) === 1) spare(next); };
+  // Work that can wait: a few milliseconds of it at a time, whenever the browser has a moment to spare.
+  const jobs = [], spare = () => globalThis.requestIdleCallback ? requestIdleCallback(work) : setTimeout(work, 20);
+  const work = () => { const from = performance.now(); try { while (jobs.length && performance.now() - from < 4) jobs.shift()(); } finally { if (jobs.length) spare(); } };
+  FM.soon = job => { if (jobs.push(job) === 1) spare(); };
+  // Things that are made when somebody first wants them, or else when there is time.
+  FM.lazy = (to, makers, soon = true) => {
+    for (const k in makers) {
+      Object.defineProperty(to, k, { configurable: true, enumerable: true, get() { const value = makers[k](); Object.defineProperty(to, k, { value }); return value; } });
+      if (soon) FM.soon(() => to[k]);
+    }
+    return to;
+  };
 
   // 4x4 matrices, column-major, as plain arrays.
   const M = FM.M = {

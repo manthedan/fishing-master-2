@@ -15,7 +15,7 @@ and there are no libraries. The lettering comes from Google Fonts, and the game 
 | File | What it holds |
 | --- | --- |
 | `web/js/engine.js` | Maths, the WebGL renderer, the mesh builder |
-| `web/js/art.js` | Textures, painted on canvases at start-up |
+| `web/js/art.js` | Textures, painted on canvases when they are first wanted |
 | `web/js/models.js` | The Master, the fish, the boat, the turtle, the island |
 | `web/js/people.js` | Everyone else, and the harbour they stand in |
 | `web/js/world.js` | Sky, light, sea, spray and the camera shots |

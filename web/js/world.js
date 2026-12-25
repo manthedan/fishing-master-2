@@ -31,8 +31,9 @@
     constructor(R) {
       this.R = R; this.t = 0; this.dyn = new FM.Dyn(); this.drops = []; this.rings = []; this.flow = [0, 0];
       FM.makeArt(R);
-      this.master = FM.makeMaster(R); this.fish = FM.makeFish(R); this.lure = FM.makeLure(R); this.honu = FM.makeHonu(R);
-      this.boat = FM.makeBoat(R); this.island = FM.makeIsland(R); this.folk = FM.makeFolk(R); this.shore = FM.makeShore(R);
+      this.master = FM.makeMaster(R); this.fish = FM.makeFish(R); this.folk = FM.makeFolk(R); this.boat = FM.makeBoat(R); this.island = FM.makeIsland(R);
+      FM.lazy(this, { lure: () => FM.makeLure(R), honu: () => FM.makeHonu(R), shore: () => FM.makeShore(R) });
+      FM.lazy(this, { deep: () => FM.makeDeep(R) }, false); // the sea bed, the hotel and everybody in it
       const near = new FM.Mesh(), far = new FM.Mesh(), N = 52, S = 2.6, G = [];
       for (let j = 0; j <= N; j++) { G.push([]); for (let i = 0; i <= N; i++) G[j].push([(i - N / 2) * S, 0, (j - N / 2) * S]); }
       near.grid(G, { ref: () => [0, -99, 0] }); this.near = near.done(R); this.cell = S;
@@ -98,9 +99,6 @@
       const [x, , z] = this.cam.eye, S = this.cell, m = M.move(Math.round(x / S) * S, 0, Math.round(z / S) * S), o = { m, kind: 1, aff: 0, tex: FM.T.sea, tint: this.L.sea };
       this.R.draw(this.far, o); this.R.draw(this.near, o);
     }
-
-    // The sea bed, the hotel and everybody in it: made the first time they are wanted.
-    get deep() { return this.below ||= (FM.below = true, Object.assign(FM.T, FM.deepArt(this.R)), FM.makeDeep(this.R)); }
 
     // How the hull sits on the swell. heading 0 points the bow at -z.
     pose(x, z, head) {

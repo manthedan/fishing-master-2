@@ -1,4 +1,4 @@
-/* models.js: every model, built from rings and polygons when the page loads.
+/* models.js: every model, built from rings and polygons when it is first wanted.
    The Master is jointed the way PS1 characters were: separate solid pieces,
    with the arms solved each frame so his hands stay on the rod and the reel. */
 (FM => {
@@ -237,9 +237,9 @@
     return { tip: pts[N], reel: reelAt, dir, butt, crankM };
   };
 
-  FM.makeMaster = R => ({
-    head: headMesh(R), hair: hairMesh(R), ears: earMesh(R), beard: beardMesh(R), torso: torsoMesh(R), arm: armMesh(R), fore: foreMesh(R),
-    legs: legsMesh(R), stand: standMesh(R), shirt: shirtMesh(R), sleeve: sleeveMesh(R), belt: beltMesh(R), reel: reelMesh(R), crank: crankMesh(R), lei: leiMesh(R),
+  FM.makeMaster = R => FM.lazy({}, {
+    head: () => headMesh(R), hair: () => hairMesh(R), ears: () => earMesh(R), beard: () => beardMesh(R), torso: () => torsoMesh(R), arm: () => armMesh(R), fore: () => foreMesh(R),
+    legs: () => legsMesh(R), stand: () => standMesh(R), shirt: () => shirtMesh(R), sleeve: () => sleeveMesh(R), belt: () => beltMesh(R), reel: () => reelMesh(R), crank: () => crankMesh(R), lei: () => leiMesh(R),
   });
 
   // ---------- Fish: one metre long, head towards +z, back towards +y ----------
@@ -312,7 +312,7 @@
     return m.done(R);
   }
   FM.FISH_SHAPE = FISH; // the ink prints are pulled from the same shapes
-  FM.makeFish = R => ({ ...Object.fromEntries(Object.keys(FISH).map(k => [k, fishMesh(R, FISH[k])])), vend: vendMesh(R) });
+  FM.makeFish = R => FM.lazy({}, { ...Object.fromEntries(Object.keys(FISH).map(k => [k, () => fishMesh(R, FISH[k])])), vend: () => vendMesh(R) });
 
   // The lure: a pink and silver skirt that a marlin takes for a squid.
   FM.makeLure = R => {

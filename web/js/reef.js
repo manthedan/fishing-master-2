@@ -1,5 +1,5 @@
 /* reef.js: what is down there: the fish of the reef, the sea bed, the lava tube, the
-   gates and the street lights. Built the first time anybody goes, not with the page. */
+   gates and the street lights. */
 (FM => {
   'use strict';
   const { V, M, clamp, mix, paint, noise, smooth, WAY } = FM, PI = Math.PI;
@@ -66,10 +66,12 @@
   }
   const roadTex = () => { const n = noise(16, 40); return paint(64, 64, (u, v) => { const s = .5 + .16 * n(u, v) + .1 * n(u * 3, v * 3), a = Math.abs(u - .5); return a < .018 && v < .5 || near(a, .455, .012) ? [1.4 * s + .3, 1.4 * s + .3, 1.3 * s + .25] : [s, s, s * 1.06]; }); };
 
-  FM.reefArt = R => {
-    const n = noise(8, 33), m = noise(16, 34);
-    return { glow: R.texture(paint(32, 32, (u, v) => { const s = clamp(1 - Math.hypot(u - .5, v - .5) * 2) ** 1.7; return [s, s, s]; })), reef: R.texture(sheet()), coral: R.texture(coralTex()), caustic: R.texture(causticTex()), road: R.texture(roadTex(), { mip: true }), rubble: R.texture(paint(64, 64, (u, v) => { const s = .66 + .3 * n(u, v) + .28 * (m(u, v) - .4) + (m(u * 2 + .3, v * 2) > .8 ? .16 : 0); return [s, s, s]; }), { mip: true }) };
-  };
+  const glowTex = () => paint(32, 32, (u, v) => { const s = clamp(1 - Math.hypot(u - .5, v - .5) * 2) ** 1.7; return [s, s, s]; });
+  const rubbleTex = () => { const n = noise(8, 33), m = noise(16, 34); return paint(64, 64, (u, v) => { const s = .66 + .3 * n(u, v) + .28 * (m(u, v) - .4) + (m(u * 2 + .3, v * 2) > .8 ? .16 : 0); return [s, s, s]; }); };
+
+  FM.reefArt = R => ({
+    glow: () => R.texture(glowTex()), reef: () => R.texture(sheet()), coral: () => R.texture(coralTex()), caustic: () => R.texture(causticTex()), road: () => R.texture(roadTex(), { mip: true }), rubble: () => R.texture(rubbleTex(), { mip: true }),
+  });
 
   // ---------- The sea bed ----------
 
@@ -184,9 +186,8 @@
 
   FM.makeReef = R => {
     const pillow = no => { const m = new FM.Mesh(), cu = no % 4 / 4, cv = (no >> 2) / 4, Z = [0, .2, .42, .66, .86, 1], B = [0, .15, .8, 1, .6, 0], Y = [.5, .22, 0, -.22, -.5]; for (const s of [-1, 1]) m.grid(Y.map((y, j) => Z.map((z, i) => [s * .1 * B[i] * [0, .75, 1, .75, 0][j], y, z - .5])), { ref: (j, i) => [-s, 0, Z[i] - .5], uv: (j, i) => [cu + (.004 + .992 * Z[i]) / 4, cv + (.004 + .992 * (.5 - Y[j])) / 4] }); return m.done(R); };
-    const chunks = {}, swim = Object.fromEntries(FM.REEF.map((k, i) => [k, pillow(i)]));
-    return {
-      swim, gate: gate(R), jelly: jelly(R), angler: angler(R), octopus: octopus(R), moray: moray(R), whale: whale(R), booth: booth(R), tube: lavaTube(R),
+    const chunks = {}, swim = Object.fromEntries(FM.REEF.map((k, i) => [k, () => pillow(i)]));
+    return FM.lazy({
       chunk: no => chunks[no] ||= chunk(R, no),
       // The part of the sea bed that can be seen from s. Made as he gets to it.
       bed(s, { ahead = 60, light = 0, t = 0 } = {}) {
@@ -195,6 +196,6 @@
         if (light > .01) for (const c of list) for (const m of [c.bed, c.life]) R.draw(m, { tex: T.caustic, kind: 3, blend: 2, alpha: light, fogC: [0, 0, 0] });
         if (s + ahead > FM.TUBE[0] && s < FM.TUBE[1] + 8) { R.draw(this.tube.rock, { tex: T.rubble }); R.draw(this.tube.life, { tex: T.coral }); }
       },
-    };
+    }, { swim: () => FM.lazy({}, swim), gate: () => gate(R), jelly: () => jelly(R), angler: () => angler(R), octopus: () => octopus(R), moray: () => moray(R), whale: () => whale(R), booth: () => booth(R), tube: () => lavaTube(R) });
   };
 })(globalThis.FM ??= {});

@@ -1,4 +1,4 @@
-/* art.js: every texture in the game, painted in code when the page loads.
+/* art.js: every texture in the game, painted in code when it is first wanted.
    All sizes are powers of two because the renderer repeats them. */
 (FM => {
   'use strict';
@@ -338,13 +338,13 @@
 
   FM.paint = paint; FM.noise = noise; FM.canvas = canvas; // for the ink prints
   FM.makeArt = R => {
-    const T = FM.T = {
-      skin: R.texture(skinTex()), torso: R.texture(torsoTex()), face: R.texture(faceTex()), shut: R.texture(faceTex('shut')), fierce: R.texture(faceTex('fierce')),
-      sea: R.texture(seaTex(), { mip: true }), cloud: R.texture(cloudTex()), spray: R.texture(sprayTex()), foam: R.texture(foamTex()),
-      deck: R.texture(deckTex()), transom: R.texture(transomTex()), flag: R.texture(flagTex()), honu: R.texture(honuTex()),
-      aloha: R.texture(alohaTex()), vend: R.texture(vendTex()), noren: R.texture(norenTex()), ice: R.texture(iceTex()), lamp: R.texture(lampTex()),
-    };
-    for (const k in FISH) { const n = noise(16, 70 + k.length); T[k] = R.texture(paint(64, 128, (u, v) => FISH[k](u, v, n))); }
-    return FM.below ? Object.assign(T, FM.deepArt(R)) : T;
+    FM.T = FM.lazy({}, {
+      skin: () => R.texture(skinTex()), torso: () => R.texture(torsoTex()), face: () => R.texture(faceTex()), shut: () => R.texture(faceTex('shut')), fierce: () => R.texture(faceTex('fierce')),
+      sea: () => R.texture(seaTex(), { mip: true }), cloud: () => R.texture(cloudTex()), spray: () => R.texture(sprayTex()), foam: () => R.texture(foamTex()),
+      deck: () => R.texture(deckTex()), transom: () => R.texture(transomTex()), flag: () => R.texture(flagTex()), honu: () => R.texture(honuTex()),
+      aloha: () => R.texture(alohaTex()), vend: () => R.texture(vendTex()), noren: () => R.texture(norenTex()), ice: () => R.texture(iceTex()), lamp: () => R.texture(lampTex()),
+      ...Object.fromEntries(Object.keys(FISH).map(k => [k, () => { const n = noise(16, 70 + k.length); return R.texture(paint(64, 128, (u, v) => FISH[k](u, v, n))); }])),
+    });
+    FM.lazy(FM.T, { ...FM.reefArt(R), ...FM.hotelArt(R) }, false); // not before he goes below
   };
 })(globalThis.FM ??= {});
