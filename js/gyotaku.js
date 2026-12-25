@@ -39,6 +39,20 @@
     blot(g, r, 2100);
     g.fillStyle = PAPER; g.fillRect(x + 12, y + 9, w - 24, 28); g.fillStyle = INK; g.font = `900 21px ${FM.BRUSH}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('現・役', x + w / 2, y + 24);
   }
+  /* The man, for the day he was the catch. He sits for it once, lit from the front, and
+     whatever stands out takes the ink: his hair and his trunks too, but not the lines
+     between one muscle and the next. Nothing comes of it while the graphics are out. */
+  let man = null;
+  FM.inkMan = ({ R, world: w, dark }) => {
+    if (man || dark || R.gl.isContextLost()) return man;
+    const { snap, canvas: { width, height } } = R, c = FM.canvas(W * 2, H * 2), g = c.getContext('2d'), { M } = FM; R.size(W * 2, H * 2); R.snap = 0;
+    R.begin({ eye: [.2, .82, 9], to: [.2, .82, 0], up: [0, 1, 0], fov: .222, near: 1, far: 40, sun: [.1, .35, 1], sunC: [.62, .62, .62], amb: [.3, .3, .3], fog: [80, 90], fogC: [1, 0, 1], time: 0 }); FM.seated(w, M.id(), { left: [.30, .16, .20], right: [-.30, .16, .20], nod: .02 });
+    g.drawImage(R.canvas, 0, 0); R.snap = snap; R.size(width, height); if (R.gl.isContextLost()) return null;
+    const px = g.getImageData(0, 0, W * 2, H * 2), d = px.data; for (let i = 0; i < d.length; i += 4) {
+      const [r, a, b] = [d[i], d[i + 1], d[i + 2]], out = r > 200 && b > 200 && a < 60, l = (r * .5 + a * .4 + b * .1) / 255, dip = FM.smooth(l, .18, .28) * (1 - FM.smooth(l, .34, .52)); d[i] = 23; d[i + 1] = 18; d[i + 2] = 15; d[i + 3] = out ? 0 : 235 * (1 - dip * .9);
+    }
+    g.putImageData(px, 0, 0); return man = c;
+  };
   function blot(g, r, n) { // where the ink was thin, or the fish was wet
     g.globalCompositeOperation = 'destination-out';
     for (let i = 0; i < n; i++) { const x = 60 + r() * 480, y = 20 + r() * 400, s = .5 + r() ** 3 * 3.4; g.fillStyle = `rgba(0,0,0,${.12 + r() * .5})`; g.beginPath(); g.ellipse(x, y, s * (1 + r() * 2), s * .7, r() * .5 - .25, 0, 7); g.fill(); }
@@ -53,26 +67,28 @@
   }
   const down = (g, str, x, y, px, col = INK) => { g.fillStyle = col; g.font = `900 ${px}px ${FM.BRUSH}`; g.textAlign = 'center'; g.textBaseline = 'middle'; for (const c of str) { if (c !== ' ') g.fillText(c, x, y); y += c === ' ' ? px * .5 : px * 1.05; } };
 
+  const MAN = { jp: '名人', m: 1.83 }; // the one that did not get away
   FM.gyotaku = (kind, lb, date = FM.DAY_OFF.kanji, scale = 1) => {
-    const sp = FM.SPECIES[kind], r = FM.rng(lb * 7 + 3), c = FM.canvas(W * scale, H * scale), g = c.getContext('2d'), layer = FM.canvas(W * scale, H * scale), l = layer.getContext('2d'), m = FM.fishLength(kind, lb); g.scale(scale, scale); l.scale(scale, scale);
+    const he = kind === 'man', sp = he ? MAN : FM.SPECIES[kind], r = FM.rng(lb * 7 + 3), c = FM.canvas(W * scale, H * scale), g = c.getContext('2d'), layer = FM.canvas(W * scale, H * scale), l = layer.getContext('2d'), m = he ? MAN.m : FM.fishLength(kind, lb); g.scale(scale, scale); l.scale(scale, scale);
     g.fillStyle = PAPER; g.fillRect(0, 0, W, H);
     for (let i = 0; i < 420; i++) { g.strokeStyle = `rgba(${r() < .5 ? '122,92,52' : '255,255,250'},${.07 + r() * .16})`; g.lineWidth = .6 + r() * .8; const x = r() * W, y = r() * H, a = r() * 6.3, n = 8 + r() * 30; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + Math.cos(a) * n * .5 + r() * 8, y + Math.sin(a) * n * .5 + r() * 8, x + Math.cos(a) * n, y + Math.sin(a) * n); g.stroke(); }
-    kind === 'vend' ? inkMachine(l, r) : inkFish(l, sp.model, r); g.drawImage(layer, 0, 0, W, H);
-    down(g, sp.jp, 592, 52, sp.jp.length > 6 ? 38 : 42); down(g, `重量 ${kan(lb)}封度`, 546, 44, 21); down(g, `全長 ${kan(Math.floor(m))}米${[...m.toFixed(2).slice(-2)].map(d => DIGIT[d]).join('')}`, 517, 44, 21); down(g, '釣人 名人', 546, 306, 21); down(g, '立会人 海亀', 517, 284, 21); down(g, date, 32, 40, 19); down(g, 'ハワイ島コナ沖', 60, 40, 17);
-    seal(g, 594, 392, 46, '名人之印', r); paw(g, 40, 392); return c;
+    if (he) { l.drawImage(man, 0, 0, W, H); blot(l, r, 2300); } else kind === 'vend' ? inkMachine(l, r) : inkFish(l, sp.model, r); g.drawImage(layer, 0, 0, W, H);
+    down(g, sp.jp, 592, 52, sp.jp.length > 6 ? 38 : 42); down(g, `重量 ${kan(lb)}封度`, 546, 44, 21); down(g, `全長 ${kan(Math.floor(m))}米${[...m.toFixed(2).slice(-2)].map(d => DIGIT[d]).join('')}${he ? ' 椅子込' : ''}`, 517, 44, 21); down(g, he ? '釣人 横綱' : '釣人 名人', 546, 306, 21); down(g, '立会人 海亀', 517, 284, 21); down(g, he ? '本日 満潮' : date, 32, 40, 19); down(g, he ? 'ホテル竜宮前' : 'ハワイ島コナ沖', 60, 40, 17);
+    seal(g, 594, 392, 46, he ? '横綱之印' : '名人之印', r); paw(g, 40, 392); return c;
   };
 
   // ---------- The album, on the sheet beside the case ----------
 
   let shown = '', open = null;
-  FM.showPrints = (fish, when = {}) => {
-    const kinds = Object.keys(FM.SPECIES).filter(k => fish[k]), key = kinds.map(k => k + fish[k]).join(); $('album').hidden = !kinds.length; if (key === shown) return; shown = key;
-    const draw = () => { const list = $('prints'); list.textContent = ''; for (const k of kinds) { const li = document.createElement('li'), b = document.createElement('button'), c = FM.canvas(160, 110); c.getContext('2d').drawImage(FM.gyotaku(k, fish[k], when[k]), 0, 0, 160, 110); b.type = 'button'; b.setAttribute('aria-label', `${FM.NAMES[k]}, ${fish[k]} lb. Open the print`); b.append(c); b.onclick = () => show(k, fish[k], when[k]); li.append(b); list.append(li); } };
+  const name = kind => kind === 'man' ? 'The Master, with chair' : FM.NAMES[kind];
+  FM.showPrints = (all, when = {}, he = 0) => { // he: what the Master weighed, once he has been caught himself
+    const fish = { ...all, man: he }, kinds = [...Object.keys(FM.SPECIES), 'man'].filter(k => fish[k]), key = kinds.map(k => k + fish[k]).join(); $('album').hidden = !kinds.length; if (key === shown) return; shown = key;
+    const draw = () => { const list = $('prints'); list.textContent = ''; for (const k of kinds) { const li = document.createElement('li'), b = document.createElement('button'), c = FM.canvas(160, 110); c.getContext('2d').drawImage(FM.gyotaku(k, fish[k], when[k]), 0, 0, 160, 110); b.type = 'button'; b.setAttribute('aria-label', `${name(k)}, ${fish[k]} lb. Open the print`); b.append(c); b.onclick = () => show(k, fish[k], when[k]); li.append(b); list.append(li); } };
     draw(); document.fonts?.load?.(`900 30px ${FM.BRUSH}`, FM.LETTERS.brush).then(f => { if (f.length && key === shown) draw(); }, () => 0); // again, once the brush has arrived
   };
   function show(kind, lb, date) {
-    open = { kind, lb, canvas: FM.gyotaku(kind, lb, date, 2) }; $('saved').textContent = ''; const d = $('print'), box = $('sheet'), sp = FM.SPECIES[kind]; box.textContent = ''; open.canvas.setAttribute('role', 'img'); open.canvas.setAttribute('aria-label', `An ink print of ${FM.NAMES[kind]}, ${lb} pounds, with the date, the place and two red seals`); box.append(open.canvas);
-    $('about').textContent = `${FM.NAMES[kind]}, ${lb.toLocaleString('en-US')} lb, ${FM.fishLength(kind, lb).toFixed(2)} m. ${sp.boss || kind === 'marlin' ? 'He held still for the print, then swam home.' : kind === 'vend' ? 'It is still in working order.' : kind === 'mola' ? 'He has not noticed the ink.' : 'Washed, then eaten.'}`; d.showModal();
+    open = { kind, lb, canvas: FM.gyotaku(kind, lb, date, 2) }; $('saved').textContent = ''; const d = $('print'), box = $('sheet'), he = kind === 'man', boss = !he && FM.SPECIES[kind].boss; box.textContent = ''; open.canvas.setAttribute('role', 'img'); open.canvas.setAttribute('aria-label', `An ink print of ${name(kind)}, ${lb} pounds, with the date, the place and two red seals`); box.append(open.canvas);
+    $('about').textContent = `${name(kind)}, ${lb.toLocaleString('en-US')} lb, ${(he ? MAN.m : FM.fishLength(kind, lb)).toFixed(2)} m. ${he ? 'He held still for the print, then he was put back.' : boss || kind === 'marlin' ? 'He held still for the print, then swam home.' : kind === 'vend' ? 'It is still in working order.' : kind === 'mola' ? 'He has not noticed the ink.' : 'Washed, then eaten.'}`; d.showModal();
   }
   FM.savePrint = async () => {
     const mine = open, { canvas, kind, lb } = mine, filename = `gyotaku-${kind}-${lb}lb.png`, note = words => { if (open === mine) $('saved').textContent = words; }; note(''); // by the time it is saved, he may be looking at another one

@@ -5,7 +5,7 @@
   const { V, M, clamp, mix, ease, calm, blink, smooth, shine, lights, rider, at, seaH, UP } = FM, PI = Math.PI, H = FM.HUD.prototype, spot = FM.yard, talk = FM.talkShot, { SAT } = FM.PIER;
 
   // Him in his chair, wherever the chair is and whichever way up. m is its foot.
-  const seated = (w, m, pose) => { w.R.draw(w.boat.chair, { m: M.mul(m, M.move(0, 0, -.08)) }); return FM.drawFree(w.R, w.master, M.mul(m, M.move(0, .565, 0)), pose); };
+  const seated = FM.seated = (w, m, pose) => { w.R.draw(w.boat.chair, { m: M.mul(m, M.move(0, 0, -.08)) }); return FM.drawFree(w.R, w.master, M.mul(m, M.move(0, .565, 0)), pose); };
   const sits = (w, x, y, z, face, pose) => seated(w, M.mul(M.move(...spot(x, y, z)), M.ry(face)), pose); // the same, outside the hotel
   // The rice ball. He will not let go of it, which is the whole of the trouble.
   const ball = (w, p, k = 2.2, face = 0) => w.R.draw(w.shore.ball, { m: M.mul(M.move(...p), M.ry(face + Math.sin(w.t * 1.1) * .5), M.scale(k)), tint: [1.2, 1.2, 1.2] });

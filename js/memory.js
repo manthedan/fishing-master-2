@@ -15,7 +15,7 @@
   };
 
   // Disc 2: the part he is in, which starts again from its beginning, and what he brought with him.
-  const readDeep = saved => { const d = box(saved); return d === saved && FM.PARTS.includes(d.part) ? { part: d.part, ...Object.fromEntries(Object.entries(FM.PURSE).map(([k, top]) => [k, whole(d[k], top)])) } : null; };
+  const readDeep = saved => { const d = box(saved); if (d !== saved || !FM.PARTS.includes(d.part)) return null; const o = { part: d.part, ...Object.fromEntries(Object.entries(FM.PURSE).map(([k, top]) => [k, whole(d[k], top)])) }; if (o.part === 'cards' && o.round > 2) o.part = 'song'; return o; }; // there are only three people to bow to
 
   // One day, as snapshot() in game.js wrote it, or nothing.
   FM.readDay = saved => {
