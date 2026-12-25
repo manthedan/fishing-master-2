@@ -1,0 +1,145 @@
+/* A browser made of paper: enough of the page, canvas, WebGL and Web Audio to run
+   the real game in Node. It throws where a browser would throw, and it notes broken
+   numbers, missing textures, and lettering that leaves the screen or collides. */
+'use strict';
+const fs = require('fs'), path = require('path'), vm = require('vm');
+const finite = Number.isFinite;
+
+exports.rng = s => () => { s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+
+// About how wide a line of the poster face is: Japanese letters are square.
+const wide = (font, s) => { const px = parseFloat(/([\d.]+)px/.exec(font)[1]); return [...String(s)].reduce((a, ch) => a + px * (ch.codePointAt(0) > 0x2e80 ? 1 : .7), 0); };
+
+exports.open = (dir, { seed = 11 } = {}) => {
+  const faults = new Map(), note = k => faults.set(k, (faults.get(k) || 0) + 1);
+  const mode = () => W.FM?.game ? W.FM.game.mode : 'boot';
+  const on = {}, onPage = {}, parts = {}, memory = {}, pads = [], held = {};
+  let ms = 0, frames = 0, raf = null, tick = null, boxes = [];
+
+  // ---------- Canvas and WebGL ----------
+  const colour = c => { if (typeof c === 'string' && /NaN|undefined|Infinity/.test(c)) throw new SyntaxError('colour ' + c); };
+  const flat = canvas => new Proxy({ canvas, font: '10px x' }, {
+    get(o, k) {
+      if (k in o) return o[k];
+      const name = String(k);
+      if (name === 'measureText') return s => ({ width: wide(o.font, s) });
+      if (/^(create|get)ImageData$/.test(name)) return (...a) => { const [w, h] = a.slice(-2); return { data: new Uint8ClampedArray(w * h * 4), width: w, height: h }; };
+      if (/Gradient$/.test(name)) return (...a) => {
+        if (!a.every(finite)) throw new TypeError(`${name} with ${a}`);
+        return { addColorStop(p, c) { if (!(p >= 0 && p <= 1)) throw new RangeError('colour stop at ' + p); colour(c); } };
+      };
+      return (...a) => {
+        if (a.some(x => typeof x === 'number' && !finite(x))) note(`${name} given a broken number in ${mode()}`);
+        if (name === 'arc' && a[2] < 0 || name === 'ellipse' && (a[2] < 0 || a[3] < 0)) throw new RangeError(name + ' with a negative radius');
+        if (name === 'drawImage' && !(a[0].width > 0 && a[0].height > 0)) throw new Error('drawImage from an empty canvas');
+      };
+    },
+    set(o, k, v) { if (/Style$/.test(String(k))) colour(v); o[k] = v; return true; },
+  });
+  const solid = () => {
+    const src = [], size = { uniform2fv: 2, uniform3fv: 3, uniform4fv: 4, uniformMatrix4fv: 16 };
+    const uniforms = () => [...new Set([...src.join('\n').matchAll(/uniform \w+ (\w+);/g)].map(m => m[1]))];
+    const calls = {
+      shaderSource: (s, text) => { src.push(text); }, getShaderParameter: () => true,
+      getProgramParameter: (p, q) => q === 'ACTIVE_UNIFORMS' ? uniforms().length : true,
+      getActiveUniform: (p, i) => ({ name: uniforms()[i] }), getUniformLocation: (p, name) => ({ name }),
+      bufferData: (t, d) => { if (d.some(x => !finite(x))) note('broken shape in ' + mode()); },
+      drawElements: (t, n) => { if (!(n > 0)) note('empty model in ' + mode()); },
+      bindTexture: (t, x) => { if (!x) note('missing texture in ' + mode()); },
+    };
+    return new Proxy(calls, { get(o, k) {
+      const name = String(k);
+      if (name in o) return o[name];
+      if (/^[A-Z][A-Z_0-9]+$/.test(name)) return name;
+      if (/^create/.test(name)) return () => ({});
+      if (/^uniform/.test(name)) return (at, ...a) => {
+        const v = a[a.length - 1];
+        if (!at) return note(name + ' with no place to go');
+        if (size[name] && v.length !== size[name]) note(`${at.name} given ${v.length} numbers in ${mode()}`);
+        if (a.flat().some(x => typeof x === 'number' && !finite(x))) note(`${at.name} broken in ${mode()}`);
+      };
+      return () => {};
+    } });
+  };
+
+  // ---------- The page ----------
+  const part = id => {
+    const e = { id, textContent: '', dataset: {}, style: { setProperty() {} }, width: 300, height: 150, hidden: false, children: [],
+      classList: { add() {}, remove() {}, toggle() {}, contains: () => false }, append() {}, prepend() {}, replaceChildren() {}, remove() {}, focus() {}, blur() {}, click() {}, animate() {}, addEventListener() {}, setAttribute() {}, removeAttribute() {},
+      querySelector: () => part('inside'), querySelectorAll: () => [], getBoundingClientRect: () => ({ left: 0, top: 0, width: 320, height: 240 }),
+      getContext(t) { return t === '2d' ? e.flat ||= flat(e) : e.solid ||= solid(); }, toDataURL: () => 'data:,', toBlob: f => f({}) };
+    return e;
+  };
+
+  // ---------- Sound ----------
+  class Param {
+    constructor(v) { this.value = v; }
+    check(v, t) { if (!finite(v) || !finite(t) || t < 0) note('sound given a broken number in ' + mode()); }
+    setValueAtTime(v, t) { this.check(v, t); } linearRampToValueAtTime(v, t) { this.check(v, t); } setTargetAtTime(v, t) { this.check(v, t); } cancelScheduledValues() {}
+    exponentialRampToValueAtTime(v, t) { this.check(v, t); if (!(v > 0)) note('sound ramp to ' + v); }
+  }
+  const box = extra => ({ connect: x => x, disconnect() {}, start() {}, stop() {}, ...extra });
+  class AudioContext {
+    constructor() { this.sampleRate = 48000; this.destination = box(); }
+    get currentTime() { return ms / 1000; }
+    resume() { return Promise.resolve(); }
+    createGain() { return box({ gain: new Param(1) }); }
+    createDynamicsCompressor() { return box(); }
+    createBiquadFilter() { return box({ frequency: new Param(1), Q: new Param(1) }); }
+    createOscillator() { return box({ frequency: new Param(1) }); }
+    createBufferSource() { return box({ playbackRate: new Param(1) }); }
+    createBuffer(c, n) { const d = new Float32Array(Math.floor(n)); return { getChannelData: () => d }; }
+  }
+
+  const W = vm.createContext({
+    console, setTimeout, clearTimeout, AudioContext, URL, performance: { now: () => ms }, requestAnimationFrame: f => { raf = f; }, setInterval: f => { tick = f; },
+    matchMedia: () => ({ matches: false }), scrollTo() {}, addEventListener: (t, f) => (on[t] ||= []).push(f), navigator: { getGamepads: () => pads },
+    localStorage: { getItem: k => memory[k] ?? null, setItem: (k, v) => { memory[k] = v; } },
+    document: { getElementById: id => parts[id] ||= part(id), createElement: () => part('new'), querySelector: () => part('found'), querySelectorAll: () => [], addEventListener: (t, f) => (onPage[t] ||= []).push(f), hidden: false, body: part('body'), fonts: { load: () => Promise.resolve([]) } },
+  });
+  W.window = W; W.rnd = exports.rng(seed); vm.runInContext('Math.random = rnd', W);
+  const html = fs.readFileSync(path.join(dir, 'index.html'), 'utf8');
+  for (const [, file] of html.matchAll(/<script src="(js\/[^"]+)"><\/script>/g)) vm.runInContext(fs.readFileSync(path.join(dir, file), 'utf8'), W, { filename: file });
+  const FM = W.FM;
+
+  // ---------- Lettering: note what leaves the screen, and what sits on something else for long ----------
+  const H = FM.HUD.prototype, { text, big } = H, streak = new Map(), plain = s => String(s).replace(/\d/g, '#');
+  H.text = function (s, x, y, o = {}) {
+    const k = o.s || 1, w = String(s).length * 6 * k - k, x0 = o.align === 'center' ? x - w / 2 : o.align === 'right' ? x - w : x;
+    boxes.push({ s: y === 229 ? '(commentary)' : plain(s), x0, x1: x0 + w, y0: y, y1: y + 7 * k });
+    return text.call(this, s, x, y, o);
+  };
+  H.big = function (s, x, y, px, o = {}) {
+    const w = wide(px + 'px', s), k = Math.min(1, (o.max || 306) / (w + 10)), h = px * .92 * k;
+    if ((o.alpha ?? 1) > .3) boxes.push({ s: plain(s), x0: x - w * k / 2, x1: x + w * k / 2, y0: y - h / 2, y1: y + h / 2 });
+    return big.call(this, s, x, y, px, o);
+  };
+  const layout = () => {
+    const c = parts.hud, now = new Set();
+    for (const b of boxes) if (b.x0 < 0 || b.x1 > c.width || b.y0 < 0 || b.y1 > c.height) now.add(`off the screen in ${mode()}: "${b.s}" ${b.x0.toFixed(0)}..${b.x1.toFixed(0)}, ${b.y0.toFixed(0)}..${b.y1.toFixed(0)}`);
+    for (let i = 0; i < boxes.length; i++) for (let j = 0; j < i; j++) {
+      const a = boxes[i], b = boxes[j], w = Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0), h = Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0);
+      if (w > 2 && h > 2) now.add(`overlap in ${mode()}: "${b.s}" and "${a.s}"`);
+    }
+    for (const k of streak.keys()) if (!now.has(k)) streak.delete(k);
+    for (const k of now) { streak.set(k, (streak.get(k) || 0) + 1); if (streak.get(k) === 4) note(k); } // a caption popping in may touch for a moment
+  };
+
+  return {
+    W, FM, parts, memory, pads, faults, note, mode, held,
+    get seconds() { return ms / 1000; }, get frames() { return frames; },
+    step(n = 1) {
+      while (n--) {
+        ms += 1000 / 60; frames++; if (frames % 3 === 0 && tick) tick();
+        boxes = []; const f = raf; raf = null; f(ms); if (frames % 6 === 0) layout();
+        for (const [k, v] of Object.entries(FM.game)) if (typeof v === 'number' && !finite(v)) note(`game.${k} broke in ${mode()}`);
+      }
+    },
+    key(code, down) {
+      down = !!down; if (!!held[code] === down) return; held[code] = down;
+      for (const f of on[down ? 'keydown' : 'keyup']) f({ code, preventDefault() {}, target: { closest: () => null } });
+    },
+    tap(code) { this.key(code, true); this.step(2); this.key(code, false); this.step(2); },
+    click(act, data = {}) { for (const f of onPage.click) f({ preventDefault() {}, target: { closest: q => q.includes('data-act') ? { dataset: { act, ...data }, blur() {} } : null } }); },
+  };
+};
