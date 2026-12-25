@@ -47,7 +47,7 @@
     speak(lines.hello),
     { len: 3.4, soft: true, say: lines.silence, draw(g, w, t) { lobby(w, { eye: [.75, 1.32, 5.1], to: [.12, 1.12, 1.6], fov: 33 }); master(w, -.62, 1.6, 0, { ...SAT, turn: .85 * smooth(t, .7, 1.3), nod: .06 }); const m = staff(w, 'humu', .92, 1.75, -.35 - .5 * smooth(t, 1.7, 2.1), .04, 1.15, true); w.R.draw(w.shore.crate, { m: M.put(1.75, 0, 1.4, 0, 0, .62) }); } },
     speak(lines.dinner, { eye: [.2, 1.55, -2.2], to: [0, 1.43, -4.55], fov: 27 }),
-    { len: 4, soft: true, say: lines.clocks, draw(g, w) { lobby(w, { eye: [0, 2.9, .9], to: [0, 3.05, -5.9], fov: 40 }); ['KONA', 'TOKYO', 'RYŪGŪ'].forEach((s, i) => { const p = w.R.project([-1.9 + i * 1.9, 2.88, -5.9]); if (p) g.hud.text(s, p[0], p[1], { align: 'center' }); }); } },
+    { len: 4, soft: true, say: lines.clocks, draw(g, w) { lobby(w, { eye: [0, 2.9, .9], to: [0, 3.05, -5.9], fov: 40 }); ['KONA', 'TOKYO', 'RYŪGŪ'].forEach((s, i) => { const p = w.R.project([-1.9 + i * 1.9, 2.88, -5.9]); if (p) g.hud.mid(s, p[0], p[1]); }); } },
     talk(lines.guest, { draw(g, w, t) { const { R, deep: D } = w; lobby(w, { eye: [4.0 - t * .04, 1.62, -2.1], to: [4.15, 1.12, -4.4], fov: 32 }); R.draw(D.tray, { m: M.put(4.2, 0, -4.45, 0, 0, 1.7, 3.45, 1.5) }); R.draw(D.cushion, { m: M.put(4.2, .95, -4.45, 0, 0, 1.1, .8, 1.1) }); R.draw(D.slippers, { m: M.put(4.2, 1.03, -4.42, -.3, .25, 1.3), tint: [1.3, 2.6, 1.6] }); } }),
     talk(lines.robe, { draw(g, w, t) { lobby(w, { eye: [.35, 1.3, 4.6], to: [0, 1.1, 1.6], fov: 32 }); master(w, 0, 1.6, 0, { ...SAT, turn: t > 3.4 && t < 5 ? .12 * Math.sin((t - 3.4) * 4) : 0 }); } }),
     speak(lines.book),
@@ -84,7 +84,7 @@
       master(w, -1.08, 0, PI / 2, { hold, lean: -(1 - mine) * 1.22 - .02, nod: -.1 + (1 - mine) * .1, look: c.done === 'rude' ? 'shut' : 'face' });
       for (const [p, tilt] of [[hold, .5], [V.add(card, [-.1, 0, 0]), -.5]]) { const q = (u, v) => V.add(p, [u * .1 * Math.cos(tilt), u * .1 * Math.sin(tilt), v * .075]); w.dyn.quad(q(-1, -1), q(1, -1), q(1, 1), q(-1, 1), [0, 0, 1, 1], [1.25, 1.25, 1.2], [1.05, 1.05, 1], [0, 1, 0]); const f = (u, v) => V.add(p, [u * .09, v * .052, .08]); w.dyn.quad(f(-1, 1), f(1, 1), f(1, -1), f(-1, -1), [0, 0, 1, 1], [1.25, 1.25, 1.2]); }
       R.flush(w.dyn, { aff: 0, kind: 2 });
-      const line = h => R.project([0, y(h), .1])?.[1] ?? 0; this.hud.duel(c, { his: line(c.his), low: line(c.his - c.win), mine: line(c.mine) }, this.t, this.deep.round); if (this.word && this.word.t < 2.4 && !this.hud.call) this.hud.text(this.word.str, 160, 196, { align: 'center', col: '#ffef9a' });
+      const line = h => R.project([0, y(h), .1])?.[1] ?? 0; this.hud.duel(c, { his: line(c.his), low: line(c.his - c.win), mine: line(c.mine) }, this.t, this.deep.round); if (this.word && this.word.t < 2.4 && !this.hud.call) this.hud.mid(this.word.str, 160, 196, '#ffef9a');
       if (c.done && this.wait > 2.2) this.hud.twoCards(c.who, this.wait - 2.2); this.hud.captions(dt, 87);
     },
   });
@@ -92,30 +92,30 @@
   H.star = function (x, y, r, col) { this.shape(Array.from({ length: 10 }, (_, i) => { const a = i * PI / 5 - PI / 2, q = i % 2 ? r * .44 : r; return [x + Math.cos(a) * q, y + Math.sin(a) * q]; }), col); };
   H.guestBook = function (rows, page, pages, t) {
     const g = this.g, ink = '#2a1a16'; this.fill('#4a1626'); for (let j = 0; j < 9; j++) for (let i = 0; i < 12; i++) if ((i + j) % 2) this.fill('#571d2f', i * 28 - 8, j * 28 - 6, 28, 28); this.fill('#d9c79a', 13, 13, 298, 218); this.fill('#f4ecd6', 10, 10, 298, 216); frame(g, '#b8402e', 1, 14.5, 14.5, 289, 207);
-    this.mincho('御宿帳', 26, 34, 25, { align: 'left', col: ink }); this.text('GUEST BOOK', 112, 24, { s: 2, col: ink, edge: null }); this.text('WHAT OUR GUESTS SAY ABOUT YOU', 112, 41, { col: '#8a4a36', edge: null }); this.fill('#b8402e', 22, 52, 275, 1);
-    if (!rows.length) { FM.NO_REVIEWS.forEach((s, i) => this.text(s, 159, 110 + i * 16, { align: 'center', col: ink, edge: null })); }
+    this.mincho('御宿帳', 26, 34, 25, { align: 'left', col: ink }); this.text('GUEST BOOK', 112, 24, ink, { s: 2, edge: null }); this.text('WHAT OUR GUESTS SAY ABOUT YOU', 112, 41, '#8a4a36', { edge: null }); this.fill('#b8402e', 22, 52, 275, 1);
+    if (!rows.length) { FM.NO_REVIEWS.forEach((s, i) => this.mid(s, 159, 110 + i * 16, ink, { edge: null })); }
     rows.forEach((k, i) => {
-      const y = 62 + i * 38, age = calm ? 9 : t - .25 - i * .55, sp = FM.SPECIES[k], [str, stars] = FM.REVIEWS[k]; if (age < 0) return; this.text((sp.title || sp.name).replace(/^AʻU, /, ''), 46, y, { col: '#a03322', edge: null }); for (let q = 0; q < 5; q++) this.star(250 + q * 11, y + 3, 5, q < stars ? '#d99a1e' : '#d8ccb0'); this.text(str.slice(0, Math.floor(age * 40)), 46, y + 13, { col: ink, edge: null }); this.fill('#cfc1a0', 22, y + 28, 275, 1);
+      const y = 62 + i * 38, age = calm ? 9 : t - .25 - i * .55, sp = FM.SPECIES[k], [str, stars] = FM.REVIEWS[k]; if (age < 0) return; this.text((sp.title || sp.name).replace(/^AʻU, /, ''), 46, y, '#a03322', { edge: null }); for (let q = 0; q < 5; q++) this.star(250 + q * 11, y + 3, 5, q < stars ? '#d99a1e' : '#d8ccb0'); this.text(str.slice(0, Math.floor(age * 40)), 46, y + 13, ink, { edge: null }); this.fill('#cfc1a0', 22, y + 28, 275, 1);
       oval(g, ink, 33, y + 9, 9, k === 'mola' ? 8 : 4, -.2); this.shape(k === 'vend' ? [[26, y], [40, y], [40, y + 18], [26, y + 18]] : [[26, y + 10], [20, y + 5], [21, y + 16]], ink); // signed, in the only way he could
     });
-    if (pages > 1) this.text(`${page} / ${pages}`, 294, 212, { align: 'right', col: '#8a4a36', edge: null }); if (t > 1.5 && blink(t, 2)) this.text(`PRESS ${FM.KEY.reel}`, 159, 212, { align: 'center', col: '#a03322', edge: null });
+    if (pages > 1) this.right(`${page} / ${pages}`, 294, 212, '#8a4a36', { edge: null }); if (t > 1.5 && blink(t, 2)) this.mid(`PRESS ${FM.KEY.reel}`, 159, 212, '#a03322', { edge: null });
   };
   // Whose card is where: a dotted line at his, and under it the inch and a half that is polite.
   H.duel = function (c, q, t, round) {
-    const g = this.g, sp = FM.SPECIES[c.who], on = c.state === 'mine' && !c.done; this.big('名人', 40, 18, 24); this.text('THE MASTER', 12, 34); this.big(sp.jp, 312, 18, 22, { max: 130, align: 'right', fill: ['#f2fbff', '#8fd3ff', '#2a6fe0'] }); this.text(sp.title || sp.name, 310, 34, { align: 'right' });
+    const g = this.g, sp = FM.SPECIES[c.who], on = c.state === 'mine' && !c.done; this.big('名人', 40, 18, 24); this.text('THE MASTER', 12, 34); this.big(sp.jp, 312, 18, 22, { max: 130, align: 'right', fill: ['#f2fbff', '#8fd3ff', '#2a6fe0'] }); this.right(sp.title || sp.name, 310, 34);
     if (!c.done && t > 1.4) {
       if (c.state !== 'his') { this.fill(on ? 'rgba(125,245,160,.42)' : 'rgba(125,245,160,.2)', 86, q.his, 150, Math.max(3, q.low - q.his)); }
-      g.fillStyle = '#fff'; for (let x = 20; x < 300; x += 8) g.fillRect(x, Math.round(q.his) - 1, 4, 1); this.text('HIS CARD', 300, q.his - 10, { align: 'right', col: '#a8e4ff' });
-      this.shape([[48, q.mine], [38, q.mine - 5], [38, q.mine + 5]], '#ffd84a'); this.text('YOURS', 35, q.mine - 3, { align: 'right', col: '#ffd84a' });
-      this.text(on ? c.low ? 'LET GO JUST BELOW HIS' : `HOLD ${FM.KEY.reel} TO LOWER YOUR CARD` : c.state === 'his' ? c.k ? 'NOW HE LOWERS HIS' : 'HE HOLDS OUT HIS CARD' : c.state === 'back' ? 'ONCE MORE' : '', 160, 210, { align: 'center', col: on ? '#ffef9a' : '#fff' }); if (on) this.bar(110, 224, 100, 3, 1 - c.age / c.wait, ['#fff', '#ffd84a']);
+      g.fillStyle = '#fff'; for (let x = 20; x < 300; x += 8) g.fillRect(x, Math.round(q.his) - 1, 4, 1); this.right('HIS CARD', 300, q.his - 10, '#a8e4ff');
+      this.shape([[48, q.mine], [38, q.mine - 5], [38, q.mine + 5]], '#ffd84a'); this.right('YOURS', 35, q.mine - 3, '#ffd84a');
+      this.mid(on ? c.low ? 'LET GO JUST BELOW HIS' : `HOLD ${FM.KEY.reel} TO LOWER YOUR CARD` : c.state === 'his' ? c.k ? 'NOW HE LOWERS HIS' : 'HE HOLDS OUT HIS CARD' : c.state === 'back' ? 'ONCE MORE' : '', 160, 210, on ? '#ffef9a' : '#fff'); if (on) this.bar(110, 224, 100, 3, 1 - c.age / c.wait, ['#fff', '#ffd84a']);
     }
-    for (let i = 0; i < 3; i++) { g.globalAlpha = i < 3 - c.faults ? 1 : .22; this.flower(18 + i * 15, 52, .17, ''); g.globalAlpha = 1; } this.text('HIS PATIENCE', 66, 49, { col: '#ffb3a0' });
+    for (let i = 0; i < 3; i++) { g.globalAlpha = i < 3 - c.faults ? 1 : .22; this.flower(18 + i * 15, 52, .17, ''); g.globalAlpha = 1; } this.text('HIS PATIENCE', 66, 49, '#ffb3a0');
     c.dips.forEach((_, i) => { disc(g, '#0c1638', 306 - i * 13, 52, 5); disc(g, c.marks[c.dips.length - 1 - i] ? c.marks[c.dips.length - 1 - i] > 1 ? '#ffd84a' : '#7df5a0' : '#55618c', 306 - i * 13, 52, 3.4); });
   };
   H.twoCards = function (who, t) { // his has one word on it. It is enough
     const g = this.g, k = calm ? 1 : smooth(t, 0, .4), put = (x, y, a, W, fn) => { within(g, x, y + (1 - k) * 200, a, () => { this.fill('rgba(0,0,0,.35)', 3 - W / 2, -38, W, 84); this.fill('#fbfaf4', -W / 2, -42, W, 84); fn(); }); }, [jp, a, b] = FM.CARDS[who], ink = '#1a1a22'; this.fill(`rgba(6,10,30,${.6 * k})`);
-    put(72, 112, -.05, 112, () => { this.mincho('名人', 0, 0, 34, { col: ink }); }); put(222, 118, .04, 166, () => { disc(g, '#1f62c4', -73, -29, 5); this.text(a, 6, -32, { col: '#1f4a8c', edge: null, align: 'center' }); this.mincho(jp, 0, 1, Math.min(32, 140 / [...jp].length), { col: ink }); if (b) this.text(b, 0, 26, { col: ink, edge: null, align: 'center' }); });
-    this.text('YOURS', 72, 164, { align: 'center' }); this.text('HIS', 222, 170, { align: 'center' }); if (t > .6 && blink(t, 2)) this.text(`PRESS ${FM.KEY.reel}`, 160, 206, { align: 'center', col: '#ffef9a' });
+    put(72, 112, -.05, 112, () => { this.mincho('名人', 0, 0, 34, { col: ink }); }); put(222, 118, .04, 166, () => { disc(g, '#1f62c4', -73, -29, 5); this.mid(a, 6, -32, '#1f4a8c', { edge: null }); this.mincho(jp, 0, 1, Math.min(32, 140 / [...jp].length), { col: ink }); if (b) this.mid(b, 0, 26, ink, { edge: null }); });
+    this.mid('YOURS', 72, 164); this.mid('HIS', 222, 170); if (t > .6 && blink(t, 2)) this.mid(`PRESS ${FM.KEY.reel}`, 160, 206, '#ffef9a');
   };
 
   // ---------- One song ----------
@@ -161,8 +161,8 @@
   FM.verdict = n => FM.VERDICTS.find(([min]) => n >= min)[1];
 
   H.karaoke = function (k, t, n) {
-    const g = this.g, T = k.t, l = SONG.lines[n]; this.fill('rgba(0,0,0,.35)', 0, 0, 320, 13); this.text('LONGING FOR A VENDING MACHINE', 6, 3, { col: '#ffb3d0', edge: null }); this.text(`WORD ${Math.min(k.k + 1, SONG.words.length)} OF ${SONG.words.length}`, 314, 3, { align: 'right', edge: null });
-    if (T < 5) { this.mincho('自販機恋歌', 160, 116, 40, { alpha: smooth(T, .6, 1.4) * (1 - smooth(T, 4.2, 4.9)) }); if (T > 1.4 && T < 4.4) this.text('WORDS: A MACKEREL. MUSIC: HIS WIFE.', 160, 144, { align: 'center' }); return; }
+    const g = this.g, T = k.t, l = SONG.lines[n]; this.fill('rgba(0,0,0,.35)', 0, 0, 320, 13); this.text('LONGING FOR A VENDING MACHINE', 6, 3, '#ffb3d0', { edge: null }); this.right(`WORD ${Math.min(k.k + 1, SONG.words.length)} OF ${SONG.words.length}`, 314, 3, '#fff', { edge: null });
+    if (T < 5) { this.mincho('自販機恋歌', 160, 116, 40, { alpha: smooth(T, .6, 1.4) * (1 - smooth(T, 4.2, 4.9)) }); if (T > 1.4 && T < 4.4) this.mid('WORDS: A MACKEREL. MUSIC: HIS WIFE.', 160, 144); return; }
     if (!l || T < l.from - 2.6) return;
     // The tune, going by.
     const X = 20, W = 280, Y = 56, from = l.from - .4, span = l.to - l.from + .8, px = s => X + (s - from) / span * W; this.fill('rgba(10,12,40,.62)', X - 8, 17, W + 16, 46); for (let i = 1; i < 4; i++) this.fill('rgba(255,255,255,.10)', X - 8, 17 + i * 11, W + 16, 1);
@@ -170,8 +170,8 @@
     if (T > from) { this.fill('#fff', px(T), 18, 1, 44); if (k.on) { disc(g, '#ff5aa0', px(T), k.mora ? Y - (step(k.mora.note) - step('E3')) * 2.45 + 2 : 60, 4); } } else { const c = Math.ceil((from - T) / SONG.beat); if (c < 5) for (let i = 0; i < c; i++) { disc(g, '#ffd84a', X + 4 + i * 12, 88, 4); } }
     // The words, coloured in as they are sung.
     const gap = 9, total = l.jp.reduce((a, s) => a + [...s].length, 0), size = Math.min(27, (300 - gap * (l.jp.length - 1)) / total); let x = 160 - (total * size + gap * (l.jp.length - 1)) / 2;
-    l.words.forEach((w, i) => { const wide = [...l.jp[i]].length * size, q = clamp((T - w.at) / (w.end - w.at)), mid = x + wide / 2; g.lineJoin = 'round'; for (const [col, a, b] of [['#fff', q, 1], ['#ff5aa0', 0, q]]) if (b > a) { g.save(); g.beginPath(); g.rect(x - 3 + (wide + 6) * a, 168, (wide + 6) * (b - a), 40); g.clip(); this.mincho(l.jp[i], mid, 188, size, { col, edge: 5 }); g.restore(); } this.text(l.sung[i], mid, 206, { align: 'center', col: w.n === k.k ? '#ffd84a' : '#fff' }); x += wide + gap; });
-    this.text(l.en, 160, 222, { align: 'center', col: '#a8e4ff' }); const w = k.word; if (w && w.line === n) { const on = T > w.at - .1 && T < w.end, shake = w.long && T > w.long && T < w.end; this.text(shake ? 'SHAKE IT! ← → ← →' : on ? `HOLD ${FM.KEY.reel}` : T > from ? 'BREATHE' : `HOLD ${FM.KEY.reel} FOR AS LONG AS EACH WORD LASTS`, 160, 71, { align: 'center', col: shake ? '#ff9ac4' : '#ffef9a' }); if (shake && !calm) { this.arrow('left', 26, 128, 1.1, Math.sin(t * 16) < 0); this.arrow('right', 294, 128, 1.1, Math.sin(t * 16) >= 0); } }
+    l.words.forEach((w, i) => { const wide = [...l.jp[i]].length * size, q = clamp((T - w.at) / (w.end - w.at)), mid = x + wide / 2; g.lineJoin = 'round'; for (const [col, a, b] of [['#fff', q, 1], ['#ff5aa0', 0, q]]) if (b > a) { g.save(); g.beginPath(); g.rect(x - 3 + (wide + 6) * a, 168, (wide + 6) * (b - a), 40); g.clip(); this.mincho(l.jp[i], mid, 188, size, { col, edge: 5 }); g.restore(); } this.mid(l.sung[i], mid, 206, w.n === k.k ? '#ffd84a' : '#fff'); x += wide + gap; });
+    this.mid(l.en, 160, 222, '#a8e4ff'); const w = k.word; if (w && w.line === n) { const on = T > w.at - .1 && T < w.end, shake = w.long && T > w.long && T < w.end; this.mid(shake ? 'SHAKE IT! ← → ← →' : on ? `HOLD ${FM.KEY.reel}` : T > from ? 'BREATHE' : `HOLD ${FM.KEY.reel} FOR AS LONG AS EACH WORD LASTS`, 160, 71, shake ? '#ff9ac4' : '#ffef9a'); if (shake && !calm) { this.arrow('left', 26, 128, 1.1, Math.sin(t * 16) < 0); this.arrow('right', 294, 128, 1.1, Math.sin(t * 16) >= 0); } }
   };
-  H.score = function ({ n, t }) { const roll = t < 1.7 && !calm, show = roll ? Math.floor(t * 37) * 17 % 101 : n; this.fill('rgba(8,6,26,.62)', 40, 54, 240, 112); this.text('YOUR SCORE', 160, 64, { align: 'center', col: '#a8e4ff' }); this.big(`${show}`, 160, 104, 62, { fill: n > 65 || roll ? undefined : ['#f2fbff', '#8fd3ff', '#2a6fe0'] }); if (!roll) { this.text(FM.verdict(n), 160, 146, { align: 'center', col: '#ffef9a' }); if (t > 2.6 && blink(t, 2)) this.text(`PRESS ${FM.KEY.reel}`, 160, 206, { align: 'center' }); } };
+  H.score = function ({ n, t }) { const roll = t < 1.7 && !calm, show = roll ? Math.floor(t * 37) * 17 % 101 : n; this.fill('rgba(8,6,26,.62)', 40, 54, 240, 112); this.mid('YOUR SCORE', 160, 64, '#a8e4ff'); this.big(`${show}`, 160, 104, 62, { fill: n > 65 || roll ? undefined : ['#f2fbff', '#8fd3ff', '#2a6fe0'] }); if (!roll) { this.mid(FM.verdict(n), 160, 146, '#ffef9a'); if (t > 2.6 && blink(t, 2)) this.mid(`PRESS ${FM.KEY.reel}`, 160, 206); } };
 })(globalThis.FM ??= {});

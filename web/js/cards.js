@@ -34,11 +34,11 @@
   H.boot = function (t) {
     if (t < 1.8) {
       this.fill('#eaf4f1'); this.mark(160, 98, 1.25, calm ? 1 : t / .8);
-      if (t > .6) this.text('SEA COMPUTER ENTERTAINMENT', 160, 166, { align: 'center', col: NAVY, edge: null });
+      if (t > .6) this.mid('SEA COMPUTER ENTERTAINMENT', 160, 166, NAVY, { edge: null });
     } else {
       this.fill('#000'); this.mark(160, 84, .62);
-      this.text('LICENSED BY THE SEA.', 160, 122, { align: 'center', edge: null }); this.text('THE SEA ACCEPTS NO RESPONSIBILITY.', 160, 135, { align: 'center', edge: null });
-      this.text('MEMORY CARD  1 BLOCK. IT IS ALL HE NEEDS.', 160, 214, { align: 'center', col: '#8b97c0', edge: null });
+      this.mid('LICENSED BY THE SEA.', 160, 122, '#fff', { edge: null }); this.mid('THE SEA ACCEPTS NO RESPONSIBILITY.', 160, 135, '#fff', { edge: null });
+      this.mid('MEMORY CARD  1 BLOCK. IT IS ALL HE NEEDS.', 160, 214, '#8b97c0', { edge: null });
     }
   };
 
@@ -59,7 +59,7 @@
     g.font = 'italic 700 23px Jost, Futura, sans-serif'; g.textAlign = 'left'; g.textBaseline = 'alphabetic'; g.lineWidth = 6; g.strokeStyle = '#16306f'; g.strokeText('THE BIG GAME', 284, 210); g.fillStyle = '#fff'; g.fillText('THE BIG GAME', 284, 210); });
   };
   H.menu = function (rows, cur, x, y, gap, w = 150) {
-    rows.forEach((r, i) => { const on = i === cur, Y = y + i * gap; if (on) { this.fill('rgba(12,22,56,.78)', x - 14, Y - 4, w, 15); this.text('→', x - 10, Y, { col: '#ff8a5a', edge: null }); } this.text(r, x, Y, { col: on ? '#ffd84a' : '#fff' }); });
+    rows.forEach((r, i) => { const on = i === cur, Y = y + i * gap; if (on) { this.fill('rgba(12,22,56,.78)', x - 14, Y - 4, w, 15); this.text('→', x - 10, Y, '#ff8a5a', { edge: null }); } this.text(r, x, Y, on ? '#ffd84a' : '#fff'); });
   };
 
   // ---------- Film and day cards ----------
@@ -68,11 +68,11 @@
     this.fill('#000', 0, 0, 320, 22); this.fill('#000', 0, 218, 320, 22);
     if (!jp) return; const a = calm ? 1 : clamp((t - .35) * 4) * clamp((len - t) * 5);
     const px = Math.min(30, 296 / jp.length); if (a > .05) { this.mincho(jp, 161.5, 173.5, px, { col: '#000', alpha: a * .8 }); this.mincho(jp, 160, 172, px, { alpha: a }); }
-    if (t > .75 && a > .5) this.text(en, 160, 197, { align: 'center' });
+    if (t > .75 && a > .5) this.mid(en, 160, 197);
   };
   H.dayCard = function (c, t) {
     this.fill('#000'); this.mincho(c.no, 18, 42, 44, { align: 'left', squeeze: .74 }); this.mincho('「' + c.jp + '」', 306, 116, 54, { align: 'right', squeeze: .62, max: 288 });
-    if (t > .7) { this.text(c.en[0], 304, 182, { align: 'right', edge: null }); this.text(c.en[1], 304, 196, { align: 'right', edge: null }); }
+    if (t > .7) { this.right(c.en[0], 304, 182, '#fff', { edge: null }); this.right(c.en[1], 304, 196, '#fff', { edge: null }); }
   };
 
   // ---------- The bout card ----------
@@ -80,12 +80,12 @@
   H.versus = function (kind, lb, t) { const sp = FM.SPECIES[kind]; this.bout(['名人', 'THE MASTER', ...FM.PROFILE.master, 'ONE MAN'], [sp.jp, sp.title || sp.name, ...FM.PROFILE[kind], `ABOUT ${(Math.round(lb / 10) * 10).toLocaleString('en-US')} LB`], t); };
   H.bout = function (a, b, t) { // each: his name twice, blood type, likes, dislikes, weight
     const wide = q => Math.max(...q.slice(2).map(s => s.length)) * 6, dx = clamp((wide(a) - wide(b)) / 2, -6, 6), off = calm ? 0 : (1 - clamp(t / .2)) * 160, pop = calm || t > .5 ? 1 : 1 + clamp((.5 - t) * 5) * 1.6;
-    this.big(a[0], 58 - off, 22, 28, { max: 116 }); this.text(a[1], 58 - off, 39, { align: 'center' });
-    this.big(b[0], 246 + off, 22, 24, { max: 142, fill: ['#f2fbff', '#8fd3ff', '#2a6fe0'] }); this.text(b[1], 246 + off, 39, { align: 'center' });
+    this.big(a[0], 58 - off, 22, 28, { max: 116 }); this.mid(a[1], 58 - off, 39);
+    this.big(b[0], 246 + off, 22, 24, { max: 142, fill: ['#f2fbff', '#8fd3ff', '#2a6fe0'] }); this.mid(b[1], 246 + off, 39);
     if (t > .28) this.big('VS', 156, 138, 40 * pop);
     this.fill('rgba(10,14,40,.80)', 0, 168, 320, 60);
     ['BLOOD TYPE', 'LIKES', 'DISLIKES', 'WEIGHT'].forEach((k, i) => {
-      if (t < .5 + i * .18 && !calm) return; const y = 174 + i * 13; this.text(k, 160 + dx, y, { align: 'center', col: '#ffd84a', edge: null }); this.text(a[2 + i], 122 + dx, y, { align: 'right', edge: null }); this.text(b[2 + i], 198 + dx, y, { edge: null }); // the longer side gets the room
+      if (t < .5 + i * .18 && !calm) return; const y = 174 + i * 13; this.mid(k, 160 + dx, y, '#ffd84a', { edge: null }); this.right(a[2 + i], 122 + dx, y, '#fff', { edge: null }); this.text(b[2 + i], 198 + dx, y, '#fff', { edge: null }); // the longer side gets the room
     });
   };
 
@@ -107,7 +107,7 @@
     const g = this.g, back = g.createLinearGradient(0, 0, 0, 240); back.addColorStop(0, '#1b3f96'); back.addColorStop(.55, '#6d93d8'); back.addColorStop(1, '#dfe9f6'); this.fill(back);
     g.strokeStyle = 'rgba(10,20,60,.35)'; g.lineWidth = 2; for (let j = 0; j < 9; j++) for (let i = -1; i < 12; i++) { g.beginPath(); g.arc(i * 30 + j % 2 * 15, 40 + j * 20, 15, .2, Math.PI - .2); g.stroke(); }
     for (const [r, c] of [[50, '#0a1230'], [46, '#f2e6a0'], [43, '#fffdf0'], [25, '#0a0a14']]) { disc(g, c, 160, 120, r); }
-    this.fill('#fff', 146, 104, 9, 9); this.panels(t); this.text('......', 236, 100, { s: 2, col: '#0a1230', edge: '#fff' });
+    this.fill('#fff', 146, 104, 9, 9); this.panels(t); this.text('......', 236, 100, '#0a1230', { s: 2, edge: '#fff' });
   };
 
   // ---------- Morning exercises ----------
@@ -121,8 +121,8 @@
     const g = this.g, X = 66, Y = 206, near = Math.abs(ex.t - ex.when(ex.k)) < ex.slop;
     this.fill('rgba(12,22,56,.78)', 0, Y - 17, 320, 34); frame(g, near ? '#ffd84a' : '#fff', 3, X - 14, Y - 14, 28, 28);
     ex.moves.forEach((m, k) => { const x = X + (ex.when(k) - ex.t) * 92; if (x > 24 && x < 335 && ex.marks[k] !== true) this.arrow(m, x, Y, 1, ex.marks[k] === false); });
-    this.text(`${ex.hits}`, 14, Y - 5, { s: 2, col: '#ffd84a' }); if (ex.t < ex.lead) this.text(`PRESS ${FM.KEY.reel} TO SLEEP IN`, 312, 8, { align: 'right', col: '#cfe0ff' });
-    if (ex.k < 2) this.text('PRESS EACH ARROW AS IT REACHES THE BOX', 160, 177, { align: 'center', col: '#ffef9a' });
+    this.text(`${ex.hits}`, 14, Y - 5, '#ffd84a', { s: 2 }); if (ex.t < ex.lead) this.right(`PRESS ${FM.KEY.reel} TO SLEEP IN`, 312, 8, '#cfe0ff');
+    if (ex.k < 2) this.mid('PRESS EACH ARROW AS IT REACHES THE BOX', 160, 177, '#ffef9a');
   };
   H.flower = function (x, y, s, words) { // the stamp a Japanese teacher puts on good homework
     const g = this.g; within(g, x, y, -.16, () => { g.scale(s, s); g.fillStyle = '#e8402a';
@@ -142,38 +142,38 @@
 
   H.banzuke = function (rows, shown, extras) {
     const g = this.g, ink = '#1a1512'; this.fill('rgba(8,12,30,.45)', 0, 0, 320, 240); this.fill('#f5ecd4', 14, 8, 292, 190); frame(g, ink, 3, 18.5, 12.5, 283, 181); g.lineWidth = 1; g.strokeRect(22.5, 16.5, 275, 173);
-    this.fill(ink, 60, 17, 1, 172); this.tall('蒙御免', 41, 44, 27); this.text('BY', 41, 132, { align: 'center', col: ink, edge: null }); this.text('KIND', 41, 142, { align: 'center', col: ink, edge: null }); this.text('LEAVE', 41, 152, { align: 'center', col: ink, edge: null });
+    this.fill(ink, 60, 17, 1, 172); this.tall('蒙御免', 41, 44, 27); this.mid('BY', 41, 132, ink, { edge: null }); this.mid('KIND', 41, 142, ink, { edge: null }); this.mid('LEAVE', 41, 152, ink, { edge: null });
     let y = 18;
     rows.forEach((r, i) => { // the higher the rank, the bigger the writing
       const h = [40, 32, 28, 26, 23, 22][i], c = r.me ? '#c3261c' : ink; if (rows.length - i <= shown) {
         if (r.me) this.fill('#f3d9b8', 61, y, 236, h); this.mincho(r.rank, 92, y + h / 2, [25, 21, 19, 17, 15, 15][i], { col: c, face: FM.BRUSH });
-        this.text(r.name, 122, y + h / 2 - (i ? 3 : 7), { col: c, edge: null }); if (!i && r.me) this.text('STILL SEATED', 122, y + h / 2 + 5, { col: '#7a6a50', edge: null });
-        this.text(r.points.toLocaleString('en-US'), 291, y + h / 2 - (i ? 3 : 7), { align: 'right', col: c, edge: null, s: i ? 1 : 2 });
+        this.text(r.name, 122, y + h / 2 - (i ? 3 : 7), c, { edge: null }); if (!i && r.me) this.text('STILL SEATED', 122, y + h / 2 + 5, '#7a6a50', { edge: null });
+        this.right(r.points.toLocaleString('en-US'), 291, y + h / 2 - (i ? 3 : 7), c, { s: i ? 1 : 2, edge: null });
       }
       y += h; if (i < rows.length - 1) this.fill('rgba(26,21,18,.35)', 61, y, 236, 1);
     });
-    if (extras && shown === rows.length) this.text(extras, 160, 202, { align: 'center', col: '#ffef9a' });
+    if (extras && shown === rows.length) this.mid(extras, 160, 202, '#ffef9a');
   };
 
   // ---------- Talking, and the shop ----------
 
   H.speech = function (who, str, t) {
     const g = this.g, lines = this.wrap(str, 48); let left = calm ? 999 : Math.floor(t * 46);
-    this.fill('rgba(10,16,48,.88)', 8, 180, 304, 54); frame(g, '#fff', 1, 9.5, 181.5, 301, 51); if (who) { this.fill('#d8331c', 16, 174, who.length * 6 + 9, 13); this.text(who, 21, 177, { edge: null }); }
-    lines.forEach((l, i) => { if (left > 0) this.text(l.slice(0, left), 18, 193 + i * 13, { edge: null }); left -= l.length; });
+    this.fill('rgba(10,16,48,.88)', 8, 180, 304, 54); frame(g, '#fff', 1, 9.5, 181.5, 301, 51); if (who) { this.fill('#d8331c', 16, 174, who.length * 6 + 9, 13); this.text(who, 21, 177, '#fff', { edge: null }); }
+    lines.forEach((l, i) => { if (left > 0) this.text(l.slice(0, left), 18, 193 + i * 13, '#fff', { edge: null }); left -= l.length; });
     if (left > 14 && blink(t, 2)) this.shape([[298, 222], [306, 222], [302, 228]], '#ffd84a'); return left > 0;
   };
   H.shop = function (cup, cur, rows) {
     const g = this.g; this.fill('rgba(10,16,48,.80)', 150, 8, 164, 162); this.fill('#d8331c', 150, 8, 164, 17); g.fillStyle = '#fff'; g.font = `12px ${FM.JPFONT}`; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText('モミ商店', 156, 17);
-    this.text(`$${cup.money.toFixed(2)}`, 308, 13, { align: 'right', col: '#ffef9a', edge: null });
-    rows.forEach((r, i) => { const y = 32 + i * 15, on = i === cur, have = r.id && cup.has(r.id); if (on) this.fill('#24398c', 152, y - 4, 160, 14); this.text(r.name, 166, y, { col: have ? '#7f8bb0' : on ? '#ffd84a' : '#fff', edge: null }); if (on) this.text('→', 156, y, { col: '#ff8a5a', edge: null }); if (r.price) this.text(have ? 'YOURS' : `$${r.price.toFixed(2)}`, 308, y, { align: 'right', col: have ? '#7f8bb0' : r.price > cup.money ? '#ff9a7a' : '#cfe6ff', edge: null }); });
+    this.right(`$${cup.money.toFixed(2)}`, 308, 13, '#ffef9a', { edge: null });
+    rows.forEach((r, i) => { const y = 32 + i * 15, on = i === cur, have = r.id && cup.has(r.id); if (on) this.fill('#24398c', 152, y - 4, 160, 14); this.text(r.name, 166, y, have ? '#7f8bb0' : on ? '#ffd84a' : '#fff', { edge: null }); if (on) this.text('→', 156, y, '#ff8a5a', { edge: null }); if (r.price) this.right(have ? 'YOURS' : `$${r.price.toFixed(2)}`, 308, y, have ? '#7f8bb0' : r.price > cup.money ? '#ff9a7a' : '#cfe6ff', { edge: null }); });
   };
 
   // ---------- Credits, rolling ----------
 
   H.credits = function (rows, t) {
     let y = 236 - t * 21; const from = y;
-    for (const [a, b] of rows) { if (y > -20 && y < 236) { if (a) this.text(a, 160, y, { align: 'center', col: '#ffd84a' }); this.text(b, 160, y + (a ? 11 : 4), { align: 'center' }); } y += 32; }
+    for (const [a, b] of rows) { if (y > -20 && y < 236) { if (a) this.mid(a, 160, y, '#ffd84a'); this.mid(b, 160, y + (a ? 11 : 4)); } y += 32; }
     return y - from; // how tall it all is
   };
 })(globalThis.FM ??= {});

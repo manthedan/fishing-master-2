@@ -59,9 +59,9 @@
     },
     draw_insert() {
       const h = this.hud, q = this.swapAt && this.t - this.swapAt; h.fill('#000');
-      if (q > 1.7) { h.text('NOW LOADING', 160, 62, { align: 'center', s: 2 }); const n = calm ? 3 : q * 6 | 0; for (let i = 0; i < 7; i++) h.fill(i <= n % 8 ? '#ffd84a' : '#3a3f55', 121 + i * 12, 86, 7, 7); return; }
-      h.text('PLEASE INSERT DISC 2.', 160, 34, { align: 'center', s: 2 }); h.text(this.asked ? FM.INSERT[this.asked] : FM.INSERT[0], 160, 60, { align: 'center', col: '#ffd84a' });
-      if (!this.card.champ) FM.INSERT.shy.forEach((s, i) => h.text(s, 160, 78 + i * 11, { align: 'center', col: '#8fa3d8' }));
+      if (q > 1.7) { h.mid('NOW LOADING', 160, 62, '#fff', { s: 2 }); const n = calm ? 3 : q * 6 | 0; for (let i = 0; i < 7; i++) h.fill(i <= n % 8 ? '#ffd84a' : '#3a3f55', 121 + i * 12, 86, 7, 7); return; }
+      h.mid('PLEASE INSERT DISC 2.', 160, 34, '#fff', { s: 2 }); h.mid(this.asked ? FM.INSERT[this.asked] : FM.INSERT[0], 160, 60, '#ffd84a');
+      if (!this.card.champ) FM.INSERT.shy.forEach((s, i) => h.mid(s, 160, 78 + i * 11, '#8fa3d8'));
     },
   });
 
@@ -245,15 +245,15 @@
   H.ramune = function (x, y, v, t) {
     const g = this.g, low = v < .28 && blink(t, 7), way = q => { g.beginPath(); g.moveTo(x + 7 - q, y - q); g.lineTo(x + 17 + q, y - q); g.lineTo(x + 17 + q, y + 11); g.quadraticCurveTo(x + 13 + q, y + 16, x + 17 + q, y + 21); g.quadraticCurveTo(x + 24 + q, y + 25, x + 24 + q, y + 34); g.lineTo(x + 24 + q, y + 82 + q); g.lineTo(x - q, y + 82 + q); g.lineTo(x - q, y + 34); g.quadraticCurveTo(x - q, y + 25, x + 7 - q, y + 21); g.quadraticCurveTo(x + 11 - q, y + 16, x + 7 - q, y + 11); g.closePath(); };
     way(2); g.fillStyle = low ? '#ff6a4a' : '#0c1638'; g.fill(); way(0); g.fillStyle = 'rgba(190,240,235,.30)'; g.fill(); g.save(); way(0); g.clip(); const top = y + 82 - 80 * clamp(v), wob = calm ? 0 : Math.sin(t * 4); g.fillStyle = low ? '#ff9a7a' : '#6fe3d4'; g.beginPath(); g.moveTo(x - 2, y + 84); g.lineTo(x - 2, top + wob); g.quadraticCurveTo(x + 12, top - wob * 1.5, x + 26, top + wob); g.lineTo(x + 26, y + 84); g.fill();
-    g.fillStyle = 'rgba(255,255,255,.55)'; for (let i = 0; i < 4; i++) { const q = calm ? .4 : (t * .5 + i * .27) % 1, Y = y + 80 - q * 78; if (Y > top) g.fillRect(x + 5 + i * 5, Y, 2, 2); } g.restore(); disc(g, '#eafffb', x + 12, y + 16, 3.6); this.fill('rgba(255,255,255,.75)', x + 4, y + 34, 2, 30); this.text('AIR', x + 12, y + 89, { align: 'center', col: low ? '#ff9a7a' : '#fff' });
+    g.fillStyle = 'rgba(255,255,255,.55)'; for (let i = 0; i < 4; i++) { const q = calm ? .4 : (t * .5 + i * .27) % 1, Y = y + 80 - q * 78; if (Y > top) g.fillRect(x + 5 + i * 5, Y, 2, 2); } g.restore(); disc(g, '#eafffb', x + 12, y + 16, 3.6); this.fill('rgba(255,255,255,.75)', x + 4, y + 34, 2, 30); this.mid('AIR', x + 12, y + 89, low ? '#ff9a7a' : '#fff');
   };
-  H.pearls = function (n, x, y) { const g = this.g, s = String(n), X = x - s.length * 12 - 10; for (const [r, c, o] of [[7, '#0c1638', 0], [5.6, '#f3ecf4', 0], [3, '#fff', -1.6]]) { disc(g, c, X + o, y + 7 + o, r); } this.text(s, x, y, { align: 'right', s: 2, col: '#ffe9f4' }); };
+  H.pearls = function (n, x, y) { const g = this.g, s = String(n), X = x - s.length * 12 - 10; for (const [r, c, o] of [[7, '#0c1638', 0], [5.6, '#f3ecf4', 0], [3, '#fff', -1.6]]) { disc(g, c, X + o, y + 7 + o, r); } this.right(s, x, y, '#ffe9f4', { s: 2 }); };
   H.dive = function (r, t, guest, gone, row) {
     if (gone > 1.8 && !calm) this.fill(`rgba(0,0,0,${clamp((gone - 1.8) / .7)})`);
-    this.ramune(10, 14, r.air / 100, t); this.pearls(r.pearls, 312, 10); this.text(`${Math.round(-WAY.y(r.s) - r.y)} METERS DOWN`, 312, 30, { align: 'right', col: '#a8e4ff' });
+    this.ramune(10, 14, r.air / 100, t); this.pearls(r.pearls, 312, 10); this.right(`${Math.round(-WAY.y(r.s) - r.y)} METERS DOWN`, 312, 30, '#a8e4ff');
     const n = r.run % 7 || (r.run ? 7 : 0); for (let i = 0; i < 7; i++) { const g = this.g; disc(g, '#0c1638', 127 + i * 11, 14, 4.4); disc(g, i < n ? '#6fe3d4' : 'rgba(150,190,220,.35)', 127 + i * 11, 14, 3.2); }
-    if (row) this.text('ALL SEVEN, +5', 160, 23, { align: 'center', col: '#6fe3d4' });
-    if (guest && FM.MEET[guest.kind]) { const [name, en, line] = FM.MEET[guest.kind], s = name.length > 24 ? 1 : 2; this.fill('rgba(8,14,40,.62)', 0, 172, 320, 46); this.fill('#6fe3d4', 0, 172, 3, 46); this.text(name, 12, 178, { s }); this.text(en, 12, 196, { col: '#ffd84a' }); this.text(line, 12, 207); }
-    else if (r.s < 70) { this.text(`STEER WITH THE ARROWS. HOLD ${FM.KEY.reel} TO HURRY`, 160, 196, { align: 'center', col: '#ffef9a' }); this.text('BUBBLES ARE AIR. JELLYFISH ARE NOT', 160, 208, { align: 'center', col: '#ffef9a' }); }
+    if (row) this.mid('ALL SEVEN, +5', 160, 23, '#6fe3d4');
+    if (guest && FM.MEET[guest.kind]) { const [name, en, line] = FM.MEET[guest.kind], s = name.length > 24 ? 1 : 2; this.fill('rgba(8,14,40,.62)', 0, 172, 320, 46); this.fill('#6fe3d4', 0, 172, 3, 46); this.text(name, 12, 178, '#fff', { s }); this.text(en, 12, 196, '#ffd84a'); this.text(line, 12, 207); }
+    else if (r.s < 70) { this.mid(`STEER WITH THE ARROWS. HOLD ${FM.KEY.reel} TO HURRY`, 160, 196, '#ffef9a'); this.mid('BUBBLES ARE AIR. JELLYFISH ARE NOT', 160, 208, '#ffef9a'); }
   };
 })(globalThis.FM ??= {});

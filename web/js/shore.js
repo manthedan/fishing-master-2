@@ -87,7 +87,7 @@
     draw_harbor(dt) {
       const { hud, place, talkTo: talk } = this, near = place === 'shop' || place === 'sleep'; this.evening(near ? CLOSE : DOCK, near ? { l: [.55, -.35, .8] } : {});
       if (place === 'print') { const h = Math.round(166 * smooth(this.since / .6)), g = hud.g; hud.fill('rgba(8,12,30,.45)'); g.drawImage(this.print, 0, 0, 640, 440 * h / 166, 39, 5, 242, h); hud.fill('#5a3a24', 33, 2, 254, 5); hud.fill('#5a3a24', 33, 3 + h, 254, 5); }
-      if (place === 'sheet') { hud.banzuke(this.sheet, this.shown, this.cup.extras().length ? 'WITH ' + this.cup.extras().map(e => e[0]).join(' AND ') : ''); if (this.shown === this.sheet.length && FM.blink(this.t, 2)) hud.text(`PRESS ${FM.KEY.reel}`, 160, 213, { align: 'center' }); }
+      if (place === 'sheet') { hud.banzuke(this.sheet, this.shown, this.cup.extras().length ? 'WITH ' + this.cup.extras().map(e => e[0]).join(' AND ') : ''); if (this.shown === this.sheet.length && FM.blink(this.t, 2)) hud.mid(`PRESS ${FM.KEY.reel}`, 160, 213); }
       if (place === 'shop') hud.shop(this.cup, this.cur, this.goods);
       if (talk) this.typed = hud.speech(talk.who, talk.str, talk.t); hud.captions(dt, near ? 90 : 96, near ? 74 : 160);
     },
@@ -154,6 +154,6 @@
       w.free(-.15, 1.5, Math.PI - .5, { stand: true, shirt: true, nod: .3, turn: .15, left: [.2, .05, .16], right: [-.2, .05, .16] }); w.honu.draw(M.put(-1.02, 1.12, .75, .9), .3, FM.T.honu); // his back is to us
       const g2 = g.hud.g, k = calm ? 0 : 1 - t * 2.4; if (k > 0) { block(g2, `rgba(255,255,255,${k})`, 0, 0, 320, 240); }
     } },
-    { len: 4.5, soft: true, plain: true, start(g) { g.snd.music(null); }, draw(g, w, t) { g.hud.fill('#000'); const a = calm ? 1 : clamp(t * 1.5); g.hud.mincho(FM.ENDING.end[0], 160, 104, 72, { alpha: a }); if (t > 1) g.hud.text('A HUI HOU. UNTIL WE MEET AGAIN.', 160, 172, { align: 'center' }); } },
+    { len: 4.5, soft: true, plain: true, start(g) { g.snd.music(null); }, draw(g, w, t) { g.hud.fill('#000'); const a = calm ? 1 : clamp(t * 1.5); g.hud.mincho(FM.ENDING.end[0], 160, 104, 72, { alpha: a }); if (t > 1) g.hud.mid('A HUI HOU. UNTIL WE MEET AGAIN.', 160, 172); } },
   ];
 })(globalThis.FM ??= {});

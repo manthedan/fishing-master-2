@@ -116,10 +116,10 @@ exports.open = (dir, { seed = 11, calm = false, memory = {}, blind = 0 } = {}) =
   // ---------- Lettering: note what leaves the screen, and what sits on something else for long ----------
   const H = FM.HUD.prototype, { text, big, mincho } = H, streak = new Map(), plain = s => String(s).replace(/\d/g, '#'), real = hud => hud.canvas === parts.hud; // the films also draw on screens of their own
   const put = (hud, b) => { const [X, Y, K] = hud.g.here; boxes.push({ s: b.s, x0: X + b.x0 * K, x1: X + b.x1 * K, y0: Y + b.y0 * K, y1: Y + b.y1 * K }); };
-  H.text = function (s, x, y, o = {}) {
-    const k = o.s || 1, w = String(s).length * 6 * k - k, x0 = o.align === 'center' ? x - w / 2 : o.align === 'right' ? x - w : x;
+  H.text = function (s, x, y, col, o = {}) {
+    const k = o.s || 1, w = String(s).length * 6 * k - k, x0 = x - w * (o.align || 0);
     if (real(this)) put(this, { s: y === 229 ? '(commentary)' : plain(s), x0, x1: x0 + w, y0: y, y1: y + 7 * k });
-    return text.call(this, s, x, y, o);
+    return text.call(this, s, x, y, col, o);
   };
   H.big = function (s, x, y, px, o = {}) {
     const w = wide(px + 'px', s), k = Math.min(1, (o.max || 306) / (w + 10)), h = px * .92 * k, x0 = o.align === 'right' ? x - w * k : x - w * k / 2;

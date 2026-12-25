@@ -46,7 +46,7 @@
       if (this.wipe > 0) { // venetian wipe between scenes
         g.fillStyle = '#0c1638'; for (let y = 0; y < H; y += 16) g.fillRect(0, y, W, 16 * clamp(this.wipe));
       }
-      if (this.paused) { block(g, 'rgba(8,14,40,.6)', 0, 0, W, H); this.hud.big('休憩中', W / 2, 104, 44); this.hud.text('PAUSED. ' + FM.KEY.resume, W / 2, 138, { align: 'center' }); }
+      if (this.paused) { block(g, 'rgba(8,14,40,.6)', 0, 0, W, H); this.hud.big('休憩中', W / 2, 104, 44); this.hud.mid('PAUSED. ' + FM.KEY.resume, W / 2, 138); }
     }
 
     say(name, hold, cool) { this.hud.say(name, hold, cool); this.tell(FM.CALLS[name]?.[1]); }
@@ -172,7 +172,7 @@
       for (const s of tr.schools) if (s.kind !== 'vend') w.birds(s.x, s.z, s.turn * .1, FM.SPECIES[s.kind].boss ? 18 : s.kind === 'marlin' ? 11 : 7);
       w.drawSpray(V.lerp([1, 1, 1], L.hor, .3)); if (rain) w.rain(clamp((this.clock - rain) * 8) * clamp((rain + 1.2 - this.clock) * 8));
       this.hud.troll(tr, this.clock, this.run.points, w.t, this.cup?.has('finder'));
-      if (this.clock < 8 && !tr.big && !this.run.catches.length && !this.run.lost) this.hud.text(`STEER TO THE BIRDS. HOLD ${FM.KEY.reel} FOR SPEED`, 160, 206, { align: 'center', col: '#ffef9a' });
+      if (this.clock < 8 && !tr.big && !this.run.catches.length && !this.run.lost) this.hud.mid(`STEER TO THE BIRDS. HOLD ${FM.KEY.reel} FOR SPEED`, 160, 206, '#ffef9a');
       this.hud.captions(dt, 104);
     }
 
@@ -209,7 +209,7 @@
       const pull = this.done && s.done === 'hooked' ? this.wait * 6 : 0;
       w.drawCatch(sp.model, [-.05 + pull * .3, wob - pull * .15, gap + pull], s.kind === 'vend' ? [1, 0, -.3] : this.done && s.done === 'gone' ? [-.6, -.3, 1] : pull ? [.5, -.1, 1] : [0, .04 * Math.sin(t * 2), -1], len, { speed: 7 + c * 9 });
       w.drawSpray([.7, .95, 1]);
-      this.hud.text(s.chances > 1 ? 'WAIT FOR THE BITE' : 'LAST CHANCE', 160, 12, { align: 'center', s: 2, col: s.chances > 1 ? '#fff' : '#ff9a7a' }); this.hud.text(`THEN PRESS ${FM.KEY.reel}`, 160, 32, { align: 'center', col: '#a8e4ff' }); this.hud.captions(dt, 176);
+      this.hud.mid(s.chances > 1 ? 'WAIT FOR THE BITE' : 'LAST CHANCE', 160, 12, s.chances > 1 ? '#fff' : '#ff9a7a', { s: 2 }); this.hud.mid(`THEN PRESS ${FM.KEY.reel}`, 160, 32, '#a8e4ff'); this.hud.captions(dt, 176);
     }
 
     // ---------- The fight ----------
@@ -339,7 +339,7 @@
       w.drawMaster(boat, { lift: 1.22, swing: -.55, twist: .1, turn: .06, lean: .06, load: 0, crank: 1, lei: true, pull: [-3, 6, 3] }); w.drawSpray();
       this.hud.photo(c, this.t);
       const g = this.hud.g, k = calm ? 0 : 1 - this.t * 2.6; if (k > 0) { block(g, `rgba(255,255,255,${k})`, 0, 0, 320, 240); }
-      if (this.t > 2.6 && FM.blink(this.t, 2)) this.hud.text(`PRESS ${FM.KEY.reel}`, 160, 232, { align: 'center', col: '#0c1638', edge: null });
+      if (this.t > 2.6 && FM.blink(this.t, 2)) this.hud.mid(`PRESS ${FM.KEY.reel}`, 160, 232, '#0c1638', { edge: null });
     }
 
     // ---------- The one that got away ----------
@@ -350,7 +350,7 @@
       w.begin({ eye: [.78, 2.62 + y, -1.85], to: [-.3, 1.35 + y, 5], fov: 54 }, L); w.sea(); w.drift(boat, .4); w.drawRings();
       if (this.t < 2.2) { const a = s * Math.PI; w.drawCatch(this.fight.sp.model, [2 + s * 7, Math.sin(a) * 2.6 - .5, 26 + s * 9], [.6, Math.cos(a) * .9, .7], len); }
       w.drawBoat(boat, { cabin: false }); w.drawMaster(boat, { ...FM.fightPose(-.4, 0), nod: .2, load: 0, crank: this.crank, pull: [0, 0, 4] }); w.drawSpray();
-      if (this.t > 1.3) { this.hud.text(this.lies[0], 160, 162, { align: 'center' }); if (this.t > 2.3) this.hud.text(this.lies[1], 160, 176, { align: 'center', s: 1, col: '#ffd84a' }); }
+      if (this.t > 1.3) { this.hud.mid(this.lies[0], 160, 162); if (this.t > 2.3) this.hud.mid(this.lies[1], 160, 176, '#ffd84a', { s: 1 }); }
       this.hud.captions(dt, 96);
     }
 
