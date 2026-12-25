@@ -63,11 +63,13 @@ const playing = async () => {
 };
 
 const waiting = async () => {
-  const out = { 'the first time below the sea': pair(), 'turning the case over': pair(), 'eleven prints for the album': pair(), 'one print, opened': pair() }, still = pair();
+  const out = { 'the first time below the sea': pair(), 'turning the case over': pair(), 'eleven prints for the album, longest stop': pair(), 'eleven prints for the album, the last one': pair(), 'one print, opened': pair() }, still = pair();
   for (let i = 0; i < rounds; i++) for (const who of turns(i)) {
     const b = await chrome({ flags, env, early }); await b.view(1280, 800); await go(b, '/'); for (let k = 0; k < 9; k++) still[who].push(await b.run('return control()')); await go(b, `/${who}/`); await b.pause(1500);
     const r = await b.run(`const G = FM.game, gl = G.R.gl, dot = new Uint8Array(4), done = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, dot), took = f => { done(); const t = performance.now(); f(); done(); return performance.now() - t; }; G.still = true;
-      return [took(() => { G.dive({ part: 'cards', p1: 90, bottles: 60, lent: 1, round: 0, cards: 0 }); G.enter('meishi'); G.frame(1 / 60); }), (G.deep = null, G.enter('cover'), took(() => { document.body.classList.add('turned'); FM.fillStills(G); document.getElementById('still4').getContext('2d').getImageData(0, 0, 1, 1); document.body.classList.remove('turned'); })), took(() => { G.card = FM.readCard(${JSON.stringify(JSON.stringify(FULL))}); G.showCard(); for (const c of document.querySelectorAll('#prints canvas')) c.getContext('2d').getImageData(0, 0, 1, 1); }), took(() => { FM.gyotaku('marlin', 612, undefined, 2).getContext('2d').getImageData(0, 0, 1, 1); })];`);
+      return [took(() => { G.dive({ part: 'cards', p1: 90, bottles: 60, lent: 1, round: 0, cards: 0 }); G.enter('meishi'); G.frame(1 / 60); }), (G.deep = null, G.enter('cover'), took(() => { document.body.classList.add('turned'); FM.fillStills(G); document.getElementById('still4').getContext('2d').getImageData(0, 0, 1, 1); document.body.classList.remove('turned'); })), ...await (async () => { // the page beats every moment, and the longest gap between two beats is the stop
+        const from = performance.now(), blank = () => [...document.querySelectorAll('#prints canvas')].some(c => !c.getContext('2d').getImageData(0, 0, 1, 1).data[3]); let was = from, most = 0; G.card = FM.readCard(${JSON.stringify(JSON.stringify(FULL))}); G.showCard();
+        for (let on = true; on;) { on = blank(); const t = performance.now(); most = Math.max(most, t - was); was = t; if (on) await new Promise(r => setTimeout(r)); } return [most, was - from]; })(), took(() => { FM.gyotaku('marlin', 612, undefined, 2).getContext('2d').getImageData(0, 0, 1, 1); })];`);
     Object.values(out).forEach((q, k) => q[who].push(r[k])); await b.close();
   }
   for (const [name, r] of Object.entries(out)) row(name, r.old, r.new); row('  control', still.old, still.new);

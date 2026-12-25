@@ -397,7 +397,7 @@
       add('Best day', c.best ? `${c.best.toLocaleString('en-US')} points` : 'No full day yet');
       if (c.champ) add('Aloha Cup', c.champ > 1 ? `Won ${c.champ} times` : 'Won'); else if (cup) add('Aloha Cup', `${FM.DAYS[cup.day].en[0]}${FM.DAYS[cup.day].en.slice(1).toLowerCase()} ${cup.evening ? 'evening' : c.weekend.clock < 12 ? 'morning' : 'afternoon'}`);
       if (c.palace) add('Dragon Palace', c.pearls ? `${c.pearls} pearls` : 'Been'); else if (c.deep) add('Dragon Palace', 'On his way');
-      rows.forEach(r => add(...r)); FM.showPrints(c.fish, c.when, c.man && FM.inkMan(this) ? c.man : 0);
+      rows.forEach(r => add(...r)); FM.showPrints(c.fish, c.when, this.dark || this.R.gl.isContextLost() ? 0 : c.man);
     }
     listen() {
       const act = { start: () => this.start(), eject: () => this.eject(), mute: () => this.mute(), pause: () => this.pause(), turn: () => FM.turnCase(this), save: () => FM.savePrint(), shut: () => $('print').close(), swap: () => this.swap() }, inp = this.input;

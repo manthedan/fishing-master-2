@@ -49,7 +49,8 @@
     R.begin({ eye: [.2, .82, 9], to: [.2, .82, 0], up: [0, 1, 0], fov: .222, near: 1, far: 40, sun: [.1, .35, 1], sunC: [.62, .62, .62], amb: [.3, .3, .3], fog: [80, 90], fogC: [1, 0, 1], time: 0 }); FM.seated(w, M.id(), { left: [.30, .16, .20], right: [-.30, .16, .20], nod: .02 });
     g.drawImage(R.canvas, 0, 0); R.snap = snap; R.size(width, height); if (R.gl.isContextLost()) return null;
     const px = g.getImageData(0, 0, W * 2, H * 2), d = px.data; for (let i = 0; i < d.length; i += 4) {
-      const [r, a, b] = [d[i], d[i + 1], d[i + 2]], out = r > 200 && b > 200 && a < 60, l = (r * .5 + a * .4 + b * .1) / 255, dip = FM.smooth(l, .18, .28) * (1 - FM.smooth(l, .34, .52)); d[i] = 23; d[i + 1] = 18; d[i + 2] = 15; d[i + 3] = out ? 0 : 235 * (1 - dip * .9);
+      const r = d[i], a = d[i + 1], b = d[i + 2]; if (r > 200 && b > 200 && a < 60) { d[i + 3] = 0; continue; } // nobody there
+      const l = (r * .5 + a * .4 + b * .1) / 255, dip = FM.smooth(l, .18, .28) * (1 - FM.smooth(l, .34, .52)); d[i] = 23; d[i + 1] = 18; d[i + 2] = 15; d[i + 3] = 235 * (1 - dip * .9);
     }
     g.putImageData(px, 0, 0); return man = c;
   };
@@ -72,7 +73,7 @@
     const he = kind === 'man', sp = he ? MAN : FM.SPECIES[kind], r = FM.rng(lb * 7 + 3), c = FM.canvas(W * scale, H * scale), g = c.getContext('2d'), layer = FM.canvas(W * scale, H * scale), l = layer.getContext('2d'), m = he ? MAN.m : FM.fishLength(kind, lb); g.scale(scale, scale); l.scale(scale, scale);
     g.fillStyle = PAPER; g.fillRect(0, 0, W, H);
     for (let i = 0; i < 420; i++) { g.strokeStyle = `rgba(${r() < .5 ? '122,92,52' : '255,255,250'},${.07 + r() * .16})`; g.lineWidth = .6 + r() * .8; const x = r() * W, y = r() * H, a = r() * 6.3, n = 8 + r() * 30; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + Math.cos(a) * n * .5 + r() * 8, y + Math.sin(a) * n * .5 + r() * 8, x + Math.cos(a) * n, y + Math.sin(a) * n); g.stroke(); }
-    if (he) { l.drawImage(man, 0, 0, W, H); blot(l, r, 2300); } else kind === 'vend' ? inkMachine(l, r) : inkFish(l, sp.model, r); g.drawImage(layer, 0, 0, W, H);
+    if (he) { l.drawImage(FM.inkMan(FM.game), 0, 0, W, H); blot(l, r, 2300); } else kind === 'vend' ? inkMachine(l, r) : inkFish(l, sp.model, r); g.drawImage(layer, 0, 0, W, H);
     down(g, sp.jp, 592, 52, sp.jp.length > 6 ? 38 : 42); down(g, `重量 ${kan(lb)}封度`, 546, 44, 21); down(g, `全長 ${kan(Math.floor(m))}米${[...m.toFixed(2).slice(-2)].map(d => DIGIT[d]).join('')}${he ? ' 椅子込' : ''}`, 517, 44, 21); down(g, he ? '釣人 横綱' : '釣人 名人', 546, 306, 21); down(g, '立会人 海亀', 517, 284, 21); down(g, he ? '本日 満潮' : date, 32, 40, 19); down(g, he ? 'ホテル竜宮前' : 'ハワイ島コナ沖', 60, 40, 17);
     seal(g, 594, 392, 46, he ? '横綱之印' : '名人之印', r); paw(g, 40, 392); return c;
   };
@@ -80,11 +81,16 @@
   // ---------- The album, on the sheet beside the case ----------
 
   let shown = '', open = null;
-  const name = kind => kind === 'man' ? 'The Master, with chair' : FM.NAMES[kind];
+  const name = kind => kind === 'man' ? 'The Master, with chair' : FM.NAMES[kind], sits = kind => kind !== 'man' || FM.inkMan(FM.game); // a fish always does
   FM.showPrints = (all, when = {}, he = 0) => { // he: what the Master weighed, once he has been caught himself
     const fish = { ...all, man: he }, kinds = [...Object.keys(FM.SPECIES), 'man'].filter(k => fish[k]), key = kinds.map(k => k + fish[k]).join(); $('album').hidden = !kinds.length; if (key === shown) return; shown = key;
-    const draw = () => { const list = $('prints'); list.textContent = ''; for (const k of kinds) { const li = document.createElement('li'), b = document.createElement('button'), c = FM.canvas(160, 110); c.getContext('2d').drawImage(FM.gyotaku(k, fish[k], when[k]), 0, 0, 160, 110); b.type = 'button'; b.setAttribute('aria-label', `${name(k)}, ${fish[k]} lb. Open the print`); b.append(c); b.onclick = () => show(k, fish[k], when[k]); li.append(b); list.append(li); } };
-    draw(); document.fonts?.load?.(`900 30px ${FM.BRUSH}`, FM.LETTERS.brush).then(f => { if (f.length && key === shown) draw(); }, () => 0); // again, once the brush has arrived
+    const list = $('prints'); list.textContent = ''; const jobs = kinds.map(k => {
+      const li = document.createElement('li'), b = document.createElement('button'), c = FM.canvas(160, 110); b.type = 'button'; b.setAttribute('aria-label', `${name(k)}, ${fish[k]} lb. Open the print`); b.append(c); b.onclick = () => { if (sits(k)) show(k, fish[k], when[k]); }; li.append(b); list.append(li);
+      return () => { if (key !== shown) return; if (sits(k)) c.getContext('2d').drawImage(FM.gyotaku(k, fish[k], when[k]), 0, 0, 160, 110); else shown = ''; }; // without him the album is not finished
+    });
+    // The pictures follow one by one, once the brush has arrived. If it is late they do without it, and are done again.
+    const paint = () => jobs.forEach(FM.soon), brush = Promise.resolve(FM.fonts).then(() => document.fonts.load(`900 30px ${FM.BRUSH}`, FM.LETTERS.brush)).catch(() => 0);
+    let late = false; Promise.race([brush, new Promise(r => setTimeout(() => { late = true; r(); }, 2500))]).then(paint); brush.then(() => { if (late) paint(); });
   };
   function show(kind, lb, date) {
     open = { kind, lb, canvas: FM.gyotaku(kind, lb, date, 2) }; $('saved').textContent = ''; const d = $('print'), box = $('sheet'), he = kind === 'man', boss = !he && FM.SPECIES[kind].boss; box.textContent = ''; open.canvas.setAttribute('role', 'img'); open.canvas.setAttribute('aria-label', `An ink print of ${name(kind)}, ${lb} pounds, with the date, the place and two red seals`); box.append(open.canvas);

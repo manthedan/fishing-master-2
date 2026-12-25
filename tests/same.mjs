@@ -49,6 +49,8 @@ try {
   await both('the pause', `deal(3); G.dawn(null); G.enter('troll'); watch(30, 30); G.paused = true; const out = watch(2, 1); G.paused = false; return out;`);
   console.log('every film'); for (const [name, code] of films) await both(name, `deal(${n++}); ${code}; return film();`);
   console.log('the pictures on the back'); await both('the back of the case', `deal(4); G.enter('cover'); return FM.takeStills(G).map(flat);`);
+  console.log('the album'); await b.run(`for (const w of W) w.eval("Object.assign(FM.game.card, { fish: { marlin: 612, vend: 880, yokozuna: 1244, mola: 90 }, when: { mola: '一月二日' }, man: 219 }); FM.game.enter('cover'); FM.game.showCard()"); const blank = () => W.some(w => [...w.document.querySelectorAll('#prints canvas')].some(c => !w.flat(c)[3])); for (let i = 0; i < 200 && blank(); i++) await new Promise(r => setTimeout(r, 50));`);
+  await both('the album', `return [...document.querySelectorAll('#prints canvas')].map(flat);`);
   console.log('the prints'); await both('the prints', `FM.inkMan(G); return [...Object.keys(FM.SPECIES), 'man'].flatMap((k, i) => [1, 2].map(s => flat(FM.gyotaku(k, 100 + i * 61, undefined, s))));`);
 
   console.log('every texture'); const names = await b.run(`return W.map(w => Object.keys(w.FM.T).sort().join());`); if (names[0] !== names[1]) { bad++; console.log('  FAIL not the same textures:', ...names); }
