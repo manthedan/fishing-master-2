@@ -1,0 +1,198 @@
+/* world.js: the place. Sky and light by the hour, the sea, the boat riding it,
+   spray, birds, and the camera set-ups the game cuts between. */
+(FM => {
+  'use strict';
+  const { V, M, clamp, mix, seaH } = FM;
+  const D2R = Math.PI / 180;
+
+  // Kona by the clock: zenith, middle sky, horizon, sunlight, shade, sea tint.
+  const HOURS = [
+    [7, [.16, .30, .68], [.44, .64, .92], [.99, .82, .68], [.92, .70, .48], [.52, .54, .66], [.92, .96, 1.04]],
+    [9.5, [.07, .23, .68], [.22, .49, .90], [.68, .86, .99], [.86, .82, .70], [.56, .60, .70], [1, 1, 1]],
+    [14, [.06, .21, .66], [.20, .47, .90], [.64, .84, .99], [.88, .83, .70], [.56, .60, .70], [1, 1, 1]],
+    [16.5, [.12, .23, .60], [.44, .54, .82], [.99, .82, .58], [1.0, .76, .46], [.54, .52, .60], [1, .94, .96]],
+    [17.6, [.17, .14, .44], [.74, .37, .47], [1, .62, .30], [1.1, .56, .28], [.48, .40, .52], [1.1, .78, .86]],
+    [18.6, [.08, .07, .27], [.44, .21, .43], [.94, .44, .31], [.7, .34, .26], [.40, .35, .50], [.8, .62, .82]]];
+  FM.light = clock => {
+    const c = clamp(clock, 7, 18.6);
+    let k = 1; while (k < HOURS.length - 1 && HOURS[k][0] < c) k++;
+    const a = HOURS[k - 1], b = HOURS[k], t = clamp((c - a[0]) / (b[0] - a[0]));
+    const [top, mid, hor, sunC, amb, sea] = [1, 2, 3, 4, 5, 6].map(i => V.lerp(a[i], b[i], t));
+    const phi = mix(12, 176, (c - 7) / 11.6) * D2R;            // up over the island, down over the stern
+    return { top, mid, hor, sunC, amb, sea, sun: V.norm([-.32, Math.sin(phi), -Math.cos(phi)]) };
+  };
+
+  FM.World = class {
+    constructor(R) {
+      this.R = R; this.t = 0; this.dyn = new FM.Dyn(); this.drops = []; this.rings = []; this.flow = [0, 0];
+      FM.makeArt(R);
+      this.master = FM.makeMaster(R); this.fish = FM.makeFish(R); this.lure = FM.makeLure(R); this.honu = FM.makeHonu(R);
+      this.boat = FM.makeBoat(R); this.island = FM.makeIsland(R);
+      const near = new FM.Mesh(), far = new FM.Mesh(), N = 52, S = 2.6, G = [];
+      for (let j = 0; j <= N; j++) { G.push([]); for (let i = 0; i <= N; i++) G[j].push([(i - N / 2) * S, 0, (j - N / 2) * S]); }
+      near.grid(G, { ref: () => [0, -99, 0] }); this.near = near.done(R); this.cell = S;
+      const F = [56, 90, 150, 260, 460, 880].map(r => Array.from({ length: 41 }, (_, i) => [Math.sin(i / 40 * 2 * Math.PI) * r, 0, Math.cos(i / 40 * 2 * Math.PI) * r]));
+      far.grid(F, { ref: () => [0, -99, 0] }); this.far = far.done(R);
+      const r = FM.rng(8);
+      this.clouds = Array.from({ length: 17 }, (_, i) => ({ a: i / 17 * 360 + r() * 14, e: 4 + r() * 17, w: 70 + r() * 95, k: r() < .5 ? 0 : 1 }));
+    }
+
+    // Open the frame: set the camera and light, then paint the sky and the horizon.
+    begin(cam, L, { fog = [110, 620] } = {}) {
+      const R = this.R, f = V.norm(V.sub(cam.to, cam.eye)), right = V.norm(V.cross(f, [0, 1, 0]));
+      this.cam = { ...cam, f, right, up: V.cross(right, f) }; this.L = L;
+      R.begin({ eye: cam.eye, to: cam.to, up: cam.up, fov: cam.fov * D2R, near: .12, far: 1000, sun: cam.sun || L.sun, sunC: L.sunC, amb: L.amb, fog, fogC: L.hor, time: this.t, flow: this.flow });
+      const d = this.dyn, eye = cam.eye, out = [9e4, 9e5], E = [-6, 0, 5, 12, 22, 40, 64, 90], N = 20, sun = L.sun;
+      const at = (az, el, r = 500) => [eye[0] + Math.sin(az) * Math.cos(el) * r, eye[1] + Math.sin(el) * r, eye[2] - Math.cos(az) * Math.cos(el) * r];
+      const shade = (az, e) => {
+        const c = e <= 0 ? L.hor : e < 22 ? V.lerp(L.hor, L.mid, (e / 22) ** .7) : V.lerp(L.mid, L.top, clamp((e - 22) / 44));
+        const dot = Math.sin(az) * Math.cos(e * D2R) * sun[0] + Math.sin(e * D2R) * sun[1] - Math.cos(az) * Math.cos(e * D2R) * sun[2];
+        return V.mad(c, L.sunC, Math.max(0, dot) ** 7 * .38 * clamp(1.15 - sun[1]));
+      };
+      for (let j = 0; j < E.length - 1; j++) for (let i = 0; i < N; i++) {
+        const a = i / N * 6.2832, b = (i + 1) / N * 6.2832, e = E[j], g = E[j + 1];
+        const p = [[a, e], [b, e], [b, g], [a, g]], P = p.map(q => at(q[0], q[1] * D2R)), C = p.map(q => shade(q[0], q[1]));
+        for (const k of [0, 1, 2, 0, 2, 3]) d.vert(P[k], [0, 0], C[k]);
+      }
+      const sky = { kind: 2, depth: false, aff: 0, fog: out };
+      R.flush(d, sky);
+      if (sun[1] < .62) { // the sun itself, once it is low enough to look at
+        const c = V.mad(eye, sun, 480), rr = V.norm(V.cross(sun, [0, 1, 0])), uu = V.cross(rr, sun);
+        for (const [q, col] of [[46, V.mul(L.sunC, .3)], [22, [1, .93, .72]]]) {
+          for (let i = 0; i < 16; i++) { const a = i / 16 * 6.2832, b = (i + 1) / 16 * 6.2832, w = x => V.add(c, V.add(V.mul(rr, Math.cos(x) * q), V.mul(uu, Math.sin(x) * q))); d.vert(c, [0, 0], col); d.vert(w(a), [0, 0], q > 30 ? [0, 0, 0] : col); d.vert(w(b), [0, 0], q > 30 ? [0, 0, 0] : col); }
+          R.flush(d, { ...sky, blend: q > 30 ? 2 : 0 });
+        }
+      }
+      if (cam.rainbow) this.rainbow(at, cam.rainbow, sky);
+      const tint = V.lerp([1, 1, 1], L.hor, .45);
+      for (const c of this.clouds) {
+        const az = (c.a + this.t * .12) * D2R, el = c.e * D2R, p = at(az, el, 470), rr = [Math.cos(az), 0, Math.sin(az)], w = c.w * .5, h = c.w * .26, u = [0, 1, 0];
+        const q = (x, y) => V.add(p, V.add(V.mul(rr, x * w), V.mul(u, y * h)));
+        d.quad(q(-1, 1), q(1, 1), q(1, -1), q(-1, -1), [c.k * .5, 0, c.k * .5 + .5, 1], tint);
+      }
+      R.flush(d, { ...sky, tex: FM.T.cloud, blend: 1 });
+      R.draw(this.island, { m: M.move(eye[0], 0, eye[2]), kind: 2, fog: [380, 1700], tint: V.lerp([1, 1, 1], L.hor, .35), depth: false, aff: 0 });
+    }
+
+    rainbow(at, k, sky) { // red outside, violet inside, over the island after a shower
+      const cols = [[1, .2, .2], [1, .55, .15], [1, .95, .3], [.3, .95, .4], [.25, .55, 1], [.6, .3, .95]];
+      for (let b = 0; b < 6; b++) for (let i = 0; i < 24; i++) {
+        const P = [[i, b], [i + 1, b], [i + 1, b + 1], [i, b + 1]].map(([x, y]) => { const a = (x / 24 * 180) * D2R, r = (41 - y * 1.15) * D2R; return at(-.1 - Math.cos(a) * r, Math.sin(a) * r * .95 - .30); });
+        this.dyn.quad(...P, [0, 0, 1, 1], cols[b].map(x => x * k * .34));
+      }
+      this.R.flush(this.dyn, { ...sky, blend: 2 });
+    }
+
+    sea() {
+      const [x, , z] = this.cam.eye, S = this.cell, m = M.move(Math.round(x / S) * S, 0, Math.round(z / S) * S), o = { m, kind: 1, aff: 0, tex: FM.T.sea, tint: this.L.sea };
+      this.R.draw(this.far, o); this.R.draw(this.near, o);
+    }
+
+    // How the hull sits on the swell. heading 0 points the bow at -z.
+    pose(x, z, head) {
+      const s = Math.sin(head), c = Math.cos(head), h = (a, b) => seaH(x + s * a + c * b, z - c * a + s * b, this.t);
+      const bow = h(5, 0), aft = h(-4, 0), r = h(0, 1.8), l = h(0, -1.8);
+      return M.mul(M.move(x, (bow + aft + r + l) / 4 + .06, z), M.ry(-head), M.rx(Math.atan((bow - aft) / 9) * .75), M.rz(Math.atan((r - l) / 3.6) * .5));
+    }
+    drawBoat(m, { cabin = true, chair = true } = {}) {
+      const R = this.R, b = this.boat, T = FM.T;
+      R.draw(b.hull, { m }); R.draw(b.deck, { m, tex: T.deck }); R.draw(b.stern, { m, tex: T.transom });
+      if (cabin) { R.draw(b.top, { m }); FM.drawFlag(R, this.dyn, m, this.t); }
+      if (chair) R.draw(b.chair, { m: M.mul(m, M.move(...FM.CHAIR)) });
+    }
+    drawMaster(boat, pose) { return FM.drawMaster(this.R, this.master, this.dyn, M.mul(boat, M.move(...FM.HIPS)), pose); }
+
+    // A foam trail: points run from the stern backwards, {x, z, w (half-width), k (brightness)}.
+    wake(pts) {
+      const d = this.dyn;
+      for (let i = 0; i < pts.length - 1; i++) {
+        const a = pts[i], b = pts[i + 1], dir = V.norm([a.x - b.x, 0, a.z - b.z]), n = [dir[2], 0, -dir[0]];
+        const e = (p, s) => { const x = p.x + n[0] * p.w * s, z = p.z + n[2] * p.w * s; return [x, seaH(x, z, this.t) + .05, z]; };
+        const ca = V.mul([.8, .9, 1], a.k), cb = V.mul([.8, .9, 1], b.k);
+        d.quad(e(a, -1), e(a, 1), e(b, 1), e(b, -1), [0, a.v * .22, 1, b.v * .22], ca, cb);
+      }
+      this.R.flush(d, { tex: FM.T.foam, kind: 2, blend: 2, depth: false, aff: 0 });
+    }
+    drift(m, speed = 1) { // the wake of a boat that is only idling along
+      const p = M.at(m, [0, 0, 2.7]);
+      this.wake(Array.from({ length: 14 }, (_, i) => ({ x: p[0], z: p[2] + i * 2.4, w: 1.2 + i * .28, k: .62 * (1 - i / 13), v: i * 2.4 - this.t * 2 * speed })));
+    }
+
+    // ---------- Spray ----------
+    splash(p, size = 1, n = 56) {
+      for (let i = 0; i < n; i++) {
+        const a = Math.random() * 6.283, r = Math.random(), up = (3 + Math.random() * 6.5) * Math.sqrt(size), out = (.4 + r * 2.6) * Math.sqrt(size);
+        this.drops.push({ p: [p[0] + Math.cos(a) * r * .9 * size, p[1], p[2] + Math.sin(a) * r * .9 * size], v: [Math.cos(a) * out, up * (1.1 - r * .6), Math.sin(a) * out], t: 0, life: .7 + Math.random() * .8, s: (.3 + Math.random() * .75) * size * (i % 3 ? .55 : 1), k: i % 3 ? 1 : 0, g: 9.5 });
+      }
+      this.rings.push({ p: [p[0], 0, p[2]], t: 0, s: size });
+      if (this.drops.length > 420) this.drops.splice(0, this.drops.length - 420);
+    }
+    spray(p, v, s, k = 1, life = .6, g = 9) { this.drops.push({ p: p.slice(), v, t: 0, life, s, k, g }); }
+    step(dt) {
+      this.t += dt;
+      for (const q of this.drops) { q.t += dt; q.v[1] -= q.g * dt; q.p = V.mad(q.p, q.v, dt); }
+      this.drops = this.drops.filter(q => q.t < q.life && (q.p[1] > -.8 || q.g <= 0));
+      for (const r of this.rings) r.t += dt;
+      this.rings = this.rings.filter(r => r.t < 1.8);
+    }
+    drawRings() {
+      for (const r of this.rings) {
+        const w = (1 + r.t * 3.2) * r.s, y = seaH(r.p[0], r.p[2], this.t) + .06, k = .8 * (1 - r.t / 1.8), q = (a, b) => [r.p[0] + a * w, y, r.p[2] + b * w];
+        this.dyn.quad(q(-1, -1), q(1, -1), q(1, 1), q(-1, 1), [0, .5, .5, 1], [k, k, k]);
+      }
+      this.R.flush(this.dyn, { tex: FM.T.spray, kind: 2, blend: 2, depth: false, aff: 0 });
+    }
+    drawSpray(tint = [1, 1, 1]) {
+      const { right: r, up: u } = this.cam, cell = [[0, 0, .5, .5], [.5, 0, 1, .5], [0, .5, .5, 1], [.5, .5, 1, 1]];
+      for (const q of this.drops) {
+        const s = q.s * (.5 + q.t / q.life * .9) * (q.t / q.life > .75 ? (1 - q.t / q.life) * 4 : 1), a = V.mul(r, s), b = V.mul(u, s), p = q.p;
+        this.dyn.quad(V.add(V.sub(p, a), b), V.add(V.add(p, a), b), V.sub(V.add(p, a), b), V.sub(V.sub(p, a), b), cell[q.k], tint);
+      }
+      this.R.flush(this.dyn, { tex: FM.T.spray, kind: 2, blend: 1, aff: 0 });
+    }
+
+    // ---------- Living things ----------
+    // Place a fish: p its middle, head the way it points, L its length in metres.
+    fishAt(p, head, L, roll = 0) {
+      const z = V.norm(head), x = V.norm(V.cross(Math.abs(z[1]) > .98 ? [1, 0, 0] : [0, 1, 0], z));
+      return M.mul(M.basis(x, V.cross(z, x), z, p), M.rz(roll), M.scale(L));
+    }
+    drawFish(model, m, { swim = 1, arch = 0, speed = 9, tint } = {}) { this.R.draw(this.fish[model], { m, tex: FM.T[model], bend: [.09 * swim, 5, this.t * speed, arch], tint }); }
+    drawLei(fishM, model) { const r = { marlin: .112, mahi: .115, ahi: .15, ono: .07 }[model] || .1; this.R.draw(this.master.lei, { m: M.mul(fishM, M.move(0, 0, .2), M.rx(Math.PI / 2), M.scale(r * .8, r * .9, r * 1.08)) }); }
+
+    line(a, b, slack) {
+      const N = 16, d = this.dyn, c = [.95, .97, 1], sag = Math.min(V.len(V.sub(b, a)) * .16, 5) * clamp(slack);
+      let p = a;
+      for (let i = 1; i <= N; i++) { const t = i / N, q = V.lerp(a, b, t); q[1] -= sag * 4 * t * (1 - t); d.line(p, q, c); p = q; }
+      this.R.flush(d, { lines: true, kind: 2, aff: 0 });
+    }
+    birds(x, z, seed, n = 7) {
+      const d = this.dyn, t = this.t;
+      for (let i = 0; i < n; i++) {
+        const a = t * (.5 + i % 3 * .12) + i * 2.1 + seed, r = 5 + (i * 37 % 7), p = [x + Math.cos(a) * r, 7 + (i * 53 % 6) + Math.sin(t + i) * 1.2, z + Math.sin(a) * r];
+        const f = [-Math.sin(a), 0, Math.cos(a)], s = [Math.cos(a), 0, Math.sin(a)], w = Math.sin(t * 7 + i * 1.7) * .8, L = 1.7;
+        for (const q of [-1, 1]) { const m = V.add(p, V.add(V.mul(s, q * L * .5), [0, .3 + w * .3, 0])), e = V.add(p, V.add(V.mul(s, q * L), [0, w * .7, 0])); d.tri(V.mad(p, f, .4), V.mad(p, f, -.4), m, [1, 1, 1]); d.tri(V.mad(p, f, .1), m, V.mad(e, f, -.35), [.32, .36, .44]); }
+      }
+      this.R.flush(d, { kind: 2 });
+    }
+  };
+
+  /* The cover shot: low, from his right side, Master at the left edge and open
+     sea to the right. The game returns to it whenever a fish leaps, so that he
+     and the fish are in the same picture when he bows. */
+  FM.SHOT = { eye: [-1.75, 1.45, 1.25], f: V.norm([.967, .06, -.25]), fov: 46 };
+  // On the case itself it is cropped tighter, at the knees.
+  FM.COVER = { eye: FM.SHOT.eye, f: V.norm([.943, .122, -.331]), fov: 36.2 };
+  FM.coverCam = (boat, shot = FM.SHOT) => { const e = M.at(boat, shot.eye); return { eye: e, to: V.add(e, shot.f), fov: shot.fov }; };
+
+  /* A leap across that shot. s runs 0 to 1 from water to water; sx, sy place it
+     on screen; dist is how far off; lift keeps the nose up. foot is the water
+     under the fish, back a little behind it, so that spray does not hide it. */
+  FM.leap = (cam, s, L, { dist = 14, sx = 3, sy = 0, high = 3.4, lift = 0, nod = 0 } = {}) => {
+    const f = V.norm(V.sub(cam.to, cam.eye)), r = V.norm(V.cross(f, [0, 1, 0])), flat = V.norm([f[0], 0, f[2]]);
+    const base = V.add(cam.eye, V.add(V.mul(flat, dist), V.mul(r, sx - (s - .5) * 3.4)));
+    const p = [base[0], sy - .9 + high * 4 * s * (1 - s), base[2]], pitch = mix(1.2, -1.05, s) + lift - nod;
+    const go = V.add(V.mul(r, -.92), V.mul(flat, -.38));
+    return { p, head: V.add(V.mul(V.norm(go), Math.cos(pitch)), [0, Math.sin(pitch), 0]), foot: [base[0], 0, base[2]], back: [base[0] + flat[0] * 1.1, .1, base[2] + flat[2] * 1.1] };
+  };
+})(globalThis.FM ??= {});

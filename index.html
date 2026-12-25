@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Fishing Master II</title>
+<meta name="claude:search" content="A playable big-game fishing game in the style of a late-1990s console disc, set off Kona, Hawaii. The player trolls behind the birds, hooks mahimahi, ono, ahi and marlin, fights them on rod and reel, bows politely when they jump, and lands them on a wrestling three-count refereed by a sea turtle. Low-poly 3D with dithered color, shown on the front of a CD jewel case. Also a marlin fishing or retro arcade sports game.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<script>
+// The fonts load beside the game and never hold it up. On a slow network the
+// lettering is plainer, and that is all.
+globalThis.FM = {};
+FM.fonts = Promise.all([
+  'https://fonts.googleapis.com/css2?family=Cinzel:wght@900&family=Jost:ital,wght@0,400;0,500;0,600;0,700;1,700&display=swap',
+  'https://fonts.googleapis.com/css2?family=Dela+Gothic+One&display=swap&text=%20%21%2C-.0123456789%3FBIL%E2%80%A6%E3%80%81%E3%80%82%E3%81%84%E3%81%86%E3%81%8A%E3%81%8B%E3%81%8C%E3%81%8D%E3%81%8E%E3%81%8F%E3%81%93%E3%81%95%E3%81%97%E3%81%99%E3%81%9E%E3%81%9F%E3%81%A0%E3%81%A3%E3%81%A7%E3%81%AA%E3%81%AB%E3%81%AE%E3%81%B0%E3%81%B8%E3%81%BE%E3%82%82%E3%82%88%E3%82%89%E3%82%8A%E3%82%8B%E3%82%8C%E3%82%93%E3%82%A2%E3%82%A4%E3%82%A6%E3%82%AB%E3%82%AD%E3%82%AF%E3%82%B0%E3%82%B3%E3%82%B5%E3%82%B7%E3%82%B8%E3%82%B9%E3%83%80%E3%83%83%E3%83%84%E3%83%88%E3%83%8A%E3%83%8F%E3%83%92%E3%83%97%E3%83%9E%E3%83%A9%E3%83%AA%E3%83%AD%E3%83%AF%E3%83%B3%E3%83%BC%E4%B8%AD%E4%B8%B8%E4%BA%BA%E4%BC%91%E4%BC%9A%E5%90%88%E5%90%8D%E5%A0%B4%E5%A4%A7%E5%AE%8C%E6%86%A9%E6%95%AC%E6%97%A9%E6%9C%80%E6%9D%A5%E6%A8%AA%E6%B0%97%E6%BC%81%E6%BD%9C%E7%84%A1%E7%92%A7%E7%96%B2%E7%99%BB%E7%A4%BC%E7%B3%B8%E7%B6%B1%E7%BF%92%E8%80%85%E8%88%B9%E8%A1%8C%E8%A6%8B%E8%A7%A3%E8%AA%AC%E8%BF%94%E9%80%9F%E9%81%85%E9%81%94%E9%87%88%E9%A0%AD%E9%A3%9F',
+].map(href => new Promise(done => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = href; l.onload = l.onerror = done; document.head.append(l); })));
+</script>
+<style>
+/* A jewel case lies on an aloha shirt with its paper obi beside it. The cover is
+   the game itself, running; pressing start lifts it out to fill the window. */
+:root {
+  --cloth: #d5e8e3;      /* sea-glass cotton */
+  --print: #bfdad4;      /* the shirt's one-tone print */
+  --ink: #12204a;        /* deep-water navy */
+  --hibiscus: #d8331c;   /* the red of the II */
+  --paper: #fffdf7;      /* the obi */
+  --case: #14161b;       /* case plastic */
+  --display: 'Cinzel', 'Friz Quadrata', 'Palatino Linotype', Palatino, serif;
+  --poster: 'Dela Gothic One', 'Hiragino Kaku Gothic StdN', 'Noto Sans CJK JP', sans-serif;
+  --body: 'Jost', 'Futura', 'Century Gothic', 'Trebuchet MS', sans-serif;
+  color-scheme: light;
+}
+*, *::before, *::after { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body { background: var(--cloth); color: var(--ink); font: 400 17px/1.45 var(--body); }
+button { font: inherit; color: inherit; cursor: pointer; }
+:focus-visible { outline: 3px solid var(--hibiscus); outline-offset: 3px; }
+#screen:focus-visible { outline: none; }
+h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+.desk { min-height: 100%; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 40px; padding: 32px 24px; }
+
+/* The case */
+.case { position: relative; flex: 0 1 auto; width: min(100%, 700px, calc((100vh - 64px) * 1.096)); min-width: min(100%, 340px); aspect-ratio: 956 / 872; container-type: inline-size;
+  background: var(--case); border-radius: 7px; box-shadow: 0 2px 0 #fff6 inset, 0 0 0 1px #0007, 0 26px 44px -18px #12204a99, 0 4px 10px #12204a55; }
+.hinge { position: absolute; inset: .6% auto .6% .5%; width: 5.6%; border-radius: 4px; background: repeating-linear-gradient(0deg, #24272e 0 2px, #0b0c10 2px 5px); box-shadow: 1px 0 0 #4a4f5a, 5px 0 0 -2px #000; }
+.insert { position: absolute; left: 7.6%; right: 2.2%; top: 2.3%; bottom: 2.5%; display: grid; grid-template-columns: 14.15% minmax(0, 1fr); }
+.gloss { position: absolute; inset: 0; border-radius: 7px; pointer-events: none; border: .45cqw solid #ffffff24;
+  background: linear-gradient(112deg, #ffffff38 0, #ffffff0d 13%, transparent 13.3% 62%, #ffffff0f 62.3% 78%, transparent 78.3%); }
+
+.strip { background: #07080b; color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: 2.2cqw 0 1.5cqw; overflow: hidden; white-space: nowrap; }
+.badge { width: 9.6cqw; padding: .7cqw 0 .5cqw; border: .15cqw solid #5c6068; text-align: center; font: 500 1.28cqw/1.2 var(--body); }
+.badge svg { display: block; width: 6.6cqw; margin: 0 auto .3cqw; }
+.region { margin-top: .9cqw; padding: 0 .8cqw; background: #fff; color: #07080b; font: 700 1.16cqw/1.35 var(--body); text-align: center; }
+.word { writing-mode: vertical-rl; transform: rotate(180deg); font: 500 7.7cqw/1 var(--body); letter-spacing: -.015em; }
+.rating { width: 9.5cqw; background: #fff; color: #07080b; border: .22cqw solid #fff; text-align: center; font: 700 .78cqw/1.25 var(--body); }
+.rating b { display: block; background: #07080b; color: #fff; font: 700 1.7cqw/1.15 var(--body); letter-spacing: .12em; }
+.rating i { display: block; font: 900 7.4cqw/.98 var(--display); transform: skewX(-8deg); }
+.code { margin-top: .7cqw; font: 600 1.16cqw/1.2 var(--body); text-align: center; }
+
+#art { position: relative; overflow: hidden; background: linear-gradient(#17399c, #4e8fe0 55%, #cfe6fa 57%, #16357f 58%, #0d2358); }
+#art #screen { position: absolute; inset: 0; }
+#screen canvas { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; }
+.logo { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.kona { position: absolute; right: 4.8%; bottom: 5.4%; width: 13.4%; pointer-events: none; }
+#trouble { position: absolute; inset: auto 8% 30%; margin: 0; color: #fff; }
+#trouble:empty { display: none; }
+
+/* The obi: red spine, paper face */
+.obi { flex: 0 1 400px; min-width: min(100%, 320px); display: grid; grid-template-columns: 62px minmax(0, 1fr); background: var(--paper); box-shadow: 0 22px 36px -20px #12204a88, 0 1px 3px #12204a44; }
+.spine { margin: 0; padding: 20px 0; background: var(--hibiscus); color: #fff; writing-mode: vertical-rl; font: 400 29px/62px var(--poster); letter-spacing: .06em; }
+.inside { padding: 24px 24px 18px; display: grid; gap: 18px; }
+.inside p { margin: 0; max-width: 40ch; text-wrap: pretty; }
+.go { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.go button { min-height: 48px; padding: 0 20px; border: 2px solid var(--ink); background: transparent; font-weight: 600; }
+.go #start { flex: 1 1 100%; background: var(--ink); color: #fff; font-size: 19px; }
+.go #start:hover { background: var(--hibiscus); border-color: var(--hibiscus); }
+.go button:not(#start):hover { background: var(--cloth); }
+claude-share { --claude-color: var(--ink); --claude-background: transparent; --claude-radius: 0px; --claude-height: 48px; --claude-font-family: var(--body); }
+h2 { margin: 0 0 8px; font: 700 17px/1.2 var(--body); }
+dl { margin: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 5px 14px; align-items: baseline; font-size: 16px; line-height: 1.35; }
+dd { margin: 0; }
+kbd { display: inline-block; min-width: 27px; padding: 1px 6px; border: 1.5px solid var(--ink); border-radius: 4px; font: 600 14px/1.4 var(--body); text-align: center; }
+.pad { display: none; } @media (pointer: coarse) { .key { display: none; } .pad { display: inline-block; } }
+#card { grid-template-columns: minmax(0, 1fr) auto; } #card dd { font-weight: 600; font-variant-numeric: tabular-nums; }
+.small { display: flex; flex-wrap: wrap; gap: 4px 16px; padding-top: 12px; border-top: 1.5px solid var(--ink); font-size: 14px; }
+
+/* Playing */
+#tv { position: fixed; inset: 0; display: none; container-type: size; background: #090d20; color: #dfe6ff; grid-template-rows: minmax(0, 1fr) auto; }
+.playing #tv { display: grid; } .playing .desk { display: none; } .playing { overflow: hidden; background: #090d20; }
+#tv #screen { position: relative; place-self: center; width: min(100cqw, calc((100cqh - 56px) * 4 / 3)); aspect-ratio: 4 / 3; background: #0c1638; }
+.bar { min-height: 56px; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 18px; padding: 8px 16px; font-size: 15px; }
+.bar button { min-height: 38px; padding: 0 14px; border: 1.5px solid #5d6ba0; background: transparent; } .bar button:hover { background: #1d2850; }
+.bar kbd { border-color: #8593c8; }
+@media (max-width: 860px) { .bar .hint { display: none; } }
+.pads { display: none; }
+.pads button { min-width: 56px; min-height: 56px; border: 2px solid #8593c8; border-radius: 12px; background: #1a2448cc; color: #fff; font-weight: 600; touch-action: none; user-select: none; -webkit-user-select: none; }
+.pads button.down { background: var(--hibiscus); border-color: #fff; }
+.cross { display: grid; grid-template-columns: repeat(3, 56px); gap: 4px; } .cross [data-key=up], .cross [data-key=down] { grid-column: 2; } .cross [data-key=left] { grid-column: 1; } .cross [data-key=right] { grid-column: 3; }
+.deck { display: grid; grid-template-columns: repeat(2, 72px); gap: 8px; justify-items: stretch; } .deck .reel { grid-column: 1 / -1; min-height: 92px; font-size: 22px; background: #8e2414; }
+@media (pointer: coarse) {
+  .pads { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 14px; } .bar .hint { display: none; }
+  #tv { grid-template-rows: auto minmax(0, 1fr) auto; }
+  #tv #screen { width: min(100cqw, calc((100cqh - 270px) * 4 / 3)); }
+}
+@media (pointer: coarse) and (orientation: landscape) {
+  #tv { grid-template-rows: minmax(0, 1fr) auto; } #tv #screen { grid-area: 1 / 1; width: min(calc(100cqw - 370px), calc((100cqh - 52px) * 4 / 3)); }
+  .pads { grid-area: 1 / 1; z-index: 1; pointer-events: none; padding: 0 6px; } .pads button { pointer-events: auto; }
+}
+@media (max-width: 480px) { .desk { padding: 16px; gap: 20px; } .obi { grid-template-columns: 46px minmax(0, 1fr); } .spine { font-size: 23px; line-height: 46px; } .inside { padding: 20px 16px 16px; } }
+</style>
+</head>
+<body>
+<h1>Fishing Master II: The Big Game</h1>
+<main class="desk">
+  <div class="case">
+    <div class="hinge"></div>
+    <div class="insert">
+      <div class="strip" aria-hidden="true">
+        <div>
+          <div class="badge">
+            <svg viewBox="0 0 66 44"><path d="M4 22C14 4 40 2 52 17L63 8Q59 22 63 36L52 27C40 42 14 40 4 22Z" fill="#e8892b"/><path d="M12 14Q28-1 47 12L44 6Q27-6 12 14ZM12 30Q28 45 47 32L44 38Q27 50 12 30Z" fill="#c9531f"/><circle cx="16" cy="17" r="3.6" fill="#fff"/><circle cx="15" cy="17" r="1.7"/><circle cx="24" cy="13.500" r="3.600" fill="#fff"/><circle cx="23" cy="13.500" r="1.700"/><g fill="#ffd35c"><circle cx="31" cy="24" r="2.800"/><circle cx="39" cy="17" r="2.200"/><circle cx="42" cy="28" r="2.400"/><circle cx="23" cy="30" r="2.200"/></g></svg>
+            PlaiceStation
+          </div>
+          <div class="region">NTSC | U/SEA</div>
+        </div>
+        <div class="word">PlaiceStation</div>
+        <div>
+          <div class="rating"><b>TUNA</b><i>T</i>CONTENT RATED BY<b>HONU</b></div>
+          <div class="code">SPLS-94421</div>
+        </div>
+      </div>
+      <div id="art">
+        <div id="screen" tabindex="-1"><canvas id="gl"></canvas><canvas id="hud"></canvas></div>
+        <svg class="logo" viewBox="0 0 740 830" aria-hidden="true">
+          <defs>
+            <linearGradient id="metal" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fbfcfe"/><stop offset=".42" stop-color="#b9c0cd"/><stop offset=".52" stop-color="#7d8698"/><stop offset=".8" stop-color="#c3cad6"/><stop offset="1" stop-color="#eef1f6"/></linearGradient>
+            <filter id="brush" x="-10%" y="-10%" width="120%" height="120%"><feTurbulence type="fractalNoise" baseFrequency=".035 .11" numOctaves="3" seed="4"/><feDisplacementMap in="SourceGraphic" scale="13" xChannelSelector="R" yChannelSelector="G"/></filter>
+          </defs>
+          <g font-family="Cinzel, 'Friz Quadrata', Palatino, serif" font-weight="900" transform="skewX(-12)">
+            <g fill="#141a28" stroke="#141a28" stroke-width="9" stroke-linejoin="round" opacity=".92"><text x="230" y="113" textLength="396" lengthAdjust="spacingAndGlyphs" font-size="96">F<tspan font-size="80">ISHING</tspan></text><text x="263" y="179" textLength="378" lengthAdjust="spacingAndGlyphs" font-size="90">M<tspan font-size="76">ASTER</tspan></text></g>
+            <g fill="url(#metal)" stroke="#eef2f8" stroke-width="1.6"><text x="226" y="107" textLength="396" lengthAdjust="spacingAndGlyphs" font-size="96">F<tspan font-size="80">ISHING</tspan></text><text x="259" y="173" textLength="378" lengthAdjust="spacingAndGlyphs" font-size="90">M<tspan font-size="76">ASTER</tspan></text></g>
+          </g>
+          <g filter="url(#brush)" fill="#dc3a1f"><path d="M604 54L732 26L728 50L610 78Z"/><path d="M566 188L702 160L694 186L570 214Z"/><path d="M640 58L670 52L632 192L600 198Z"/><path d="M694 48L722 42L682 180L652 186Z"/></g>
+          <text x="284" y="208" textLength="262" font-family="Jost, Futura, sans-serif" font-style="italic" font-weight="700" font-size="21" fill="#fff" stroke="#16306f" stroke-width="4" paint-order="stroke">THE BIG GAME</text>
+        </svg>
+        <svg class="kona" viewBox="0 0 100 104" aria-hidden="true"><rect width="100" height="104" fill="#fff"/><path d="M10 34Q28 6 48 20T90 14Q74 44 52 32T10 34Z" fill="#f08a1d"/><path d="M10 66Q28 38 48 52T90 46Q74 76 52 64T10 66Z" fill="#d8331c"/><text x="50" y="94" text-anchor="middle" textLength="74" font-family="Jost, Futura, sans-serif" font-weight="700" font-size="23" fill="#12204a">KONA</text></svg>
+        <p id="trouble" role="alert"></p>
+      </div>
+    </div>
+    <div class="gloss"></div>
+  </div>
+
+  <section class="obi" aria-label="About the game">
+    <p class="spine" lang="ja" title="The Master goes to Hawaii">名人、ハワイへ行く。</p>
+    <div class="inside">
+      <p>One long day off the Kona coast, from first light to the last fish. When a marlin jumps, bow to it. When it tires, pin it for a count of three.</p>
+      <div class="go"><button id="start" type="button" data-act="start">Start fishing</button><button id="sound" type="button" data-act="mute">Mute</button><claude-share></claude-share></div>
+      <div>
+        <h2>Controls</h2>
+        <dl>
+          <dt><kbd>←</kbd> <kbd>→</kbd></dt><dd>Steer the boat, or lean the rod</dd>
+          <dt><kbd class="key">Space</kbd><kbd class="pad">Reel</kbd></dt><dd>Reel. Also speeds up the boat, sets the hook and slaps the count</dd>
+          <dt><kbd class="key">↓</kbd><kbd class="pad">Pull</kbd></dt><dd>Pull the rod up</dd>
+          <dt><kbd class="key">↑</kbd><kbd class="pad">Bow</kbd></dt><dd>Dip the rod, and bow</dd>
+          <dt><kbd class="key">Q</kbd> <kbd class="key">E</kbd><kbd class="pad">Drag</kbd></dt><dd>Less drag, more drag</dd>
+          <dt><kbd class="key">F</kbd><kbd class="pad">Spirit</kbd></dt><dd>Fighting spirit, once the gauge is full</dd>
+        </dl>
+      </div>
+      <div>
+        <h2>Memory card</h2>
+        <dl id="card"><dt>Best day</dt><dd>No full day yet</dd></dl>
+      </div>
+      <p class="small"><span>1 player</span><span>1 block</span><span>Gamepad ready</span><span>¥5,800</span></p>
+    </div>
+  </section>
+</main>
+
+<div id="tv">
+  <div class="pads" aria-label="Touch controls">
+    <div class="cross"><button type="button" data-key="up">Bow</button><button type="button" data-key="left" aria-label="Left">←</button><button type="button" data-key="right" aria-label="Right">→</button><button type="button" data-key="down">Pull</button></div>
+    <div class="deck"><button type="button" class="reel" data-key="reel">Reel</button><button type="button" data-key="less">Drag −</button><button type="button" data-key="more">Drag +</button><button type="button" data-key="kiai" style="grid-column:1/-1">Spirit</button></div>
+  </div>
+  <div class="bar"><span class="hint"><kbd>←</kbd> <kbd>→</kbd> steer or lean</span><span class="hint"><kbd>Space</kbd> reel</span><span class="hint"><kbd>↓</kbd> pull</span><span class="hint"><kbd>↑</kbd> bow</span><button type="button" data-act="pause">Pause</button><button type="button" data-act="mute">Mute</button><button type="button" data-act="eject">Eject disc</button></div>
+</div>
+
+<script src="js/engine.js"></script>
+<script src="js/art.js"></script>
+<script src="js/models.js"></script>
+<script src="js/world.js"></script>
+<script src="js/fight.js"></script>
+<script src="js/lines.js"></script>
+<script src="js/hud.js"></script>
+<script src="js/sound.js"></script>
+<script src="js/game.js"></script>
+<script>
+// The aloha shirt under the case: hibiscus over seigaiha, the overlapping waves
+// of Japanese cloth. The first aloha shirts were sewn from kimono fabric.
+(() => {
+  const css = getComputedStyle(document.documentElement), S = 420, c = document.createElement('canvas'), g = c.getContext('2d');
+  c.width = c.height = S; g.fillStyle = css.getPropertyValue('--cloth'); g.fillRect(0, 0, S, S);
+  const print = css.getPropertyValue('--print'); g.strokeStyle = print; g.lineWidth = 2.5;
+  for (let j = 0; j < 14; j++) for (let i = -1; i < 8; i++) for (const r of [28, 19, 10]) { g.beginPath(); g.arc(i * 60 + (j % 2) * 30 + 30, j * 30 + 30, r, Math.PI, 0); g.stroke(); }
+  const flower = (x, y, r, a) => { for (const ox of [-S, 0, S]) for (const oy of [-S, 0, S]) {
+    g.save(); g.translate(x + ox, y + oy); g.rotate(a);
+    for (const [q, col] of [[1.1, css.getPropertyValue('--cloth')], [1, print]]) for (let k = 0; k < 5; k++) { g.save(); g.rotate(k * 1.2566); g.fillStyle = col; g.beginPath(); g.ellipse(-r * .2, -r * .56, r * .36 * q, r * .5 * q, -.3, 0, 7); g.ellipse(r * .2, -r * .56, r * .36 * q, r * .5 * q, .3, 0, 7); g.fill(); g.restore(); }
+    g.strokeStyle = css.getPropertyValue('--cloth'); g.lineWidth = r * .07; for (let k = 0; k < 5; k++) { g.save(); g.rotate(k * 1.2566); g.beginPath(); g.moveTo(0, -r * .16); g.lineTo(0, -r * .7); g.stroke(); g.restore(); }
+    g.lineWidth = r * .1; g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(r * .3, -r * .2, r * .62, -r * .16); g.stroke(); g.restore();
+  } };
+  flower(100, 120, 78, .3); flower(310, 300, 92, 1.1); flower(330, 60, 44, 2);
+  document.body.style.backgroundImage = `url(${c.toDataURL()})`; document.body.style.backgroundSize = '420px';
+})();
+// Picks up an unfinished day if the page was reloaded by a new version.
+window.claude?.hot?.ready ? window.claude.hot.ready(FM.boot) : FM.boot(window.claude?.hot?.data ?? {});
+</script>
+</body>
+</html>

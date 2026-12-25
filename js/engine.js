@@ -1,0 +1,355 @@
+/* engine.js: maths, the renderer and the mesh builder.
+   The renderer copies what made 1998 look like 1998: vertices snap to whole
+   pixels, textures are mapped without perspective correction, light is worked
+   out per vertex, and colour is dithered down to 15 bits.
+
+   Axes: x is left/right, y is up, z is depth. The boat's bow points to -z, so
+   the angler sits facing +z, over the stern. Units are metres. */
+(FM => {
+  'use strict';
+
+  const V = FM.V = {
+    add: (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]],
+    sub: (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]],
+    mul: (a, s) => [a[0] * s, a[1] * s, a[2] * s],
+    mad: (a, b, s) => [a[0] + b[0] * s, a[1] + b[1] * s, a[2] + b[2] * s],
+    dot: (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2],
+    cross: (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]],
+    len: a => Math.hypot(a[0], a[1], a[2]),
+    norm(a) { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; },
+    lerp: (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t],
+  };
+  FM.clamp = (x, a = 0, b = 1) => x < a ? a : x > b ? b : x;
+  FM.mix = (a, b, t) => a + (b - a) * t;
+  FM.ease = (from, to, rate, dt) => from + (to - from) * (1 - Math.exp(-rate * dt));
+
+  // 4x4 matrices, column-major, as plain arrays.
+  const M = FM.M = {
+    id: () => [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1],
+    mul(a, b, ...rest) {
+      const o = new Array(16);
+      for (let c = 0; c < 16; c += 4) for (let r = 0; r < 4; r++)
+        o[c + r] = a[r] * b[c] + a[4 + r] * b[c + 1] + a[8 + r] * b[c + 2] + a[12 + r] * b[c + 3];
+      return rest.length ? M.mul(o, ...rest) : o;
+    },
+    move: (x, y, z) => [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 1],
+    scale: (x, y = x, z = x) => [x, 0, 0, 0, 0, y, 0, 0, 0, 0, z, 0, 0, 0, 0, 1],
+    rx(a) { const c = Math.cos(a), s = Math.sin(a); return [1, 0, 0, 0, 0, c, s, 0, 0, -s, c, 0, 0, 0, 0, 1]; },
+    ry(a) { const c = Math.cos(a), s = Math.sin(a); return [c, 0, -s, 0, 0, 1, 0, 0, s, 0, c, 0, 0, 0, 0, 1]; },
+    rz(a) { const c = Math.cos(a), s = Math.sin(a); return [c, s, 0, 0, -s, c, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]; },
+    at: (m, p) => [
+      m[0] * p[0] + m[4] * p[1] + m[8] * p[2] + m[12],
+      m[1] * p[0] + m[5] * p[1] + m[9] * p[2] + m[13],
+      m[2] * p[0] + m[6] * p[1] + m[10] * p[2] + m[14]],
+    dir: (m, d) => [
+      m[0] * d[0] + m[4] * d[1] + m[8] * d[2],
+      m[1] * d[0] + m[5] * d[1] + m[9] * d[2],
+      m[2] * d[0] + m[6] * d[1] + m[10] * d[2]],
+    basis: (x, y, z, p) => [x[0], x[1], x[2], 0, y[0], y[1], y[2], 0, z[0], z[1], z[2], 0, p[0], p[1], p[2], 1],
+    // A limb: local +y runs from a to b, and local +z leans towards `pole`.
+    bone(a, b, pole) {
+      const y = V.norm(V.sub(b, a)), x = V.norm(V.cross(y, pole));
+      return M.basis(x, y, V.cross(x, y), a);
+    },
+    persp(fovy, aspect, n, f) {
+      const t = 1 / Math.tan(fovy / 2);
+      return [t / aspect, 0, 0, 0, 0, t, 0, 0, 0, 0, (f + n) / (n - f), -1, 0, 0, 2 * f * n / (n - f), 0];
+    },
+    look(eye, to, up = [0, 1, 0]) {
+      const z = V.norm(V.sub(eye, to)), x = V.norm(V.cross(up, z)), y = V.cross(z, x);
+      return [x[0], y[0], z[0], 0, x[1], y[1], z[1], 0, x[2], y[2], z[2], 0,
+        -V.dot(x, eye), -V.dot(y, eye), -V.dot(z, eye), 1];
+    },
+  };
+
+  // Height of the sea. The vertex shader has the same sum: change both together.
+  FM.seaH = (x, z, t) =>
+    .34 * Math.sin(x * .16 + t * .9) +
+    .24 * Math.sin(z * .21 - t * 1.1 + x * .05) +
+    .11 * Math.sin((x + z) * .47 + t * 1.7);
+
+  const VERT = `
+precision highp float;
+attribute vec3 aP; attribute vec3 aN; attribute vec2 aU; attribute vec3 aC;
+uniform mat4 uM; uniform mat4 uVP;
+uniform vec2 uRes; uniform vec3 uEye;
+uniform vec3 uSun; uniform vec3 uSunC; uniform vec3 uAmb; uniform vec3 uTint;
+uniform vec2 uFog; uniform vec4 uBend; uniform vec2 uFlow;
+uniform float uTime; uniform float uKind; uniform float uAff; uniform float uSnap;
+varying vec3 vU; varying vec3 vC; varying float vF;
+float sea(vec2 p){
+  return .34*sin(p.x*.16+uTime*.9)+.24*sin(p.y*.21-uTime*1.1+p.x*.05)+.11*sin((p.x+p.y)*.47+uTime*1.7);
+}
+void main(){
+  vec3 p=aP;
+  float w0=clamp(.5-p.z,0.,1.);
+  p.x+=uBend.x*w0*w0*sin(uBend.y*w0-uBend.z);
+  p.y+=uBend.w*p.z*p.z;
+  vec4 w=uM*vec4(p,1.);
+  vec3 n=uM[0].xyz*aN.x+uM[1].xyz*aN.y+uM[2].xyz*aN.z;
+  vec2 uv=aU; vec3 col=aC;
+  if(uKind>.5&&uKind<1.5){
+    float k=1.-smoothstep(36.,66.,distance(w.xz,uEye.xz));
+    float h=sea(w.xz);
+    float hx=sea(w.xz+vec2(1.2,0.)); float hz=sea(w.xz+vec2(0.,1.2));
+    w.y=h*k;
+    n=vec3((h-hx)*k*2.6,1.,(h-hz)*k*2.6);
+    uv=(w.xz+uFlow)*.085;
+    col*=.92+.55*h*k;
+  }
+  n=normalize(n);
+  if(uKind<1.5) col*=uAmb*(.8+.2*n.y)+uSunC*max(dot(n,uSun),0.);
+  vC=col*uTint;
+  vec4 c=uVP*w;
+  if(c.w>.05){
+    vec2 g=uRes*.5;
+    vec2 s=floor(c.xy/c.w*g+.5)/g*c.w;
+    c.xy=mix(c.xy,s,uSnap);
+  }
+  vF=clamp((c.w-uFog.x)/(uFog.y-uFog.x),0.,1.);
+  float a=mix(1.,max(c.w,.05),uAff);
+  vU=vec3(uv*a,a);
+  gl_Position=c;
+}`;
+
+  const FRAG = `
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+uniform sampler2D uTex; uniform vec3 uFogC; uniform float uAlpha; uniform float uCut;
+varying vec3 vU; varying vec3 vC; varying float vF;
+float b2(vec2 a){ a=mod(floor(a),2.); return fract(a.x*.5+a.y*.75); }
+void main(){
+  vec4 t=texture2D(uTex,vU.xy/vU.z);
+  if(t.a<uCut) discard;
+  vec3 c=clamp(mix(t.rgb*vC,uFogC,vF),0.,1.);
+  float d=b2(gl_FragCoord.xy*.5)*.25+b2(gl_FragCoord.xy);
+  gl_FragColor=vec4(floor(c*31.+d)/31.,t.a*uAlpha);
+}`;
+  FM.shaders = { VERT, FRAG };
+
+  const STRIDE = 11; // position 3, normal 3, uv 2, colour 3
+
+  FM.Renderer = class {
+    constructor(canvas) {
+      const gl = this.gl = canvas.getContext('webgl', { alpha: false, antialias: false, depth: true, preserveDrawingBuffer: true });
+      if (!gl) throw new Error('WebGL is not available');
+      this.canvas = canvas;
+      const sh = (type, src) => {
+        const s = gl.createShader(type);
+        gl.shaderSource(s, src); gl.compileShader(s);
+        if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error('Shader: ' + gl.getShaderInfoLog(s));
+        return s;
+      };
+      const p = this.prog = gl.createProgram();
+      gl.attachShader(p, sh(gl.VERTEX_SHADER, VERT));
+      gl.attachShader(p, sh(gl.FRAGMENT_SHADER, FRAG));
+      ['aP', 'aN', 'aU', 'aC'].forEach((n, i) => gl.bindAttribLocation(p, i, n));
+      gl.linkProgram(p);
+      if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error('Program: ' + gl.getProgramInfoLog(p));
+      gl.useProgram(p);
+      this.u = {};
+      for (let i = 0, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i < n; i++) {
+        const a = gl.getActiveUniform(p, i);
+        this.u[a.name] = gl.getUniformLocation(p, a.name);
+      }
+      for (let i = 0; i < 4; i++) gl.enableVertexAttribArray(i);
+      gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL);
+      this.dynBuf = gl.createBuffer();
+      const w = document.createElement('canvas'); w.width = w.height = 1;
+      const c = w.getContext('2d'); c.fillStyle = '#fff'; c.fillRect(0, 0, 1, 1);
+      this.white = this.texture(w);
+      this.snap = 1;
+    }
+
+    size(w, h) { if (this.canvas.width !== w || this.canvas.height !== h) { this.canvas.width = w; this.canvas.height = h; } }
+
+    texture(canvas, { mip = false } = {}) {
+      const gl = this.gl, t = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, t);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, canvas);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, mip ? gl.NEAREST_MIPMAP_LINEAR : gl.NEAREST);
+      if (mip) gl.generateMipmap(gl.TEXTURE_2D);
+      return t;
+    }
+
+    // env: {eye,to,up,fov,near,far,sun,sunC,amb,fog:[near,far],fogC,time,flow}
+    begin(env) {
+      const gl = this.gl, u = this.u, w = this.canvas.width, h = this.canvas.height;
+      this.env = env;
+      this.vp = M.mul(M.persp(env.fov, w / h, env.near || .1, env.far || 900), M.look(env.eye, env.to, env.up));
+      gl.viewport(0, 0, w, h);
+      gl.depthMask(true); gl.disable(gl.BLEND);
+      gl.clearColor(...env.fogC, 1);
+      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      gl.uniformMatrix4fv(u.uVP, false, this.vp);
+      gl.uniform2f(u.uRes, w, h);
+      gl.uniform3fv(u.uEye, env.eye);
+      gl.uniform3fv(u.uSun, V.norm(env.sun));
+      gl.uniform3fv(u.uSunC, env.sunC);
+      gl.uniform3fv(u.uAmb, env.amb);
+      gl.uniform2fv(u.uFog, env.fog);
+      gl.uniform3fv(u.uFogC, env.fogC);
+      gl.uniform1f(u.uTime, env.time);
+      gl.uniform2fv(u.uFlow, env.flow || [0, 0]);
+      gl.uniform1f(u.uSnap, this.snap);
+      gl.activeTexture(gl.TEXTURE0);
+    }
+
+    // kind: 0 lit, 1 sea, 2 unlit. blend: 0 none, 1 alpha, 2 additive.
+    state(o) {
+      const gl = this.gl, u = this.u, blend = o.blend || 0;
+      gl.bindTexture(gl.TEXTURE_2D, o.tex || this.white);
+      gl.uniformMatrix4fv(u.uM, false, o.m || M.id());
+      gl.uniform3fv(u.uTint, o.tint || [1, 1, 1]);
+      gl.uniform4fv(u.uBend, o.bend || [0, 0, 0, 0]);
+      gl.uniform1f(u.uKind, o.kind || 0);
+      gl.uniform1f(u.uAff, o.aff === undefined ? 1 : o.aff);
+      gl.uniform1f(u.uAlpha, o.alpha === undefined ? 1 : o.alpha);
+      gl.uniform1f(u.uCut, blend ? .02 : .5);
+      if (o.fog) gl.uniform2fv(u.uFog, o.fog);
+      if (blend) { gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, blend === 2 ? gl.ONE : gl.ONE_MINUS_SRC_ALPHA); }
+      else gl.disable(gl.BLEND);
+      if (o.depth === false) gl.disable(gl.DEPTH_TEST); else gl.enable(gl.DEPTH_TEST);
+      gl.depthMask(!blend && o.depth !== false);
+    }
+    after(o) { if (o.fog) this.gl.uniform2fv(this.u.uFog, this.env.fog); }
+
+    bind(buf) {
+      const gl = this.gl;
+      gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+      gl.vertexAttribPointer(0, 3, gl.FLOAT, false, STRIDE * 4, 0);
+      gl.vertexAttribPointer(1, 3, gl.FLOAT, false, STRIDE * 4, 12);
+      gl.vertexAttribPointer(2, 2, gl.FLOAT, false, STRIDE * 4, 24);
+      gl.vertexAttribPointer(3, 3, gl.FLOAT, false, STRIDE * 4, 32);
+    }
+
+    draw(mesh, o = {}) {
+      const gl = this.gl;
+      this.state(o); this.bind(mesh.vbo);
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, mesh.ibo);
+      gl.drawElements(gl.TRIANGLES, mesh.n, gl.UNSIGNED_SHORT, 0);
+      this.after(o);
+    }
+
+    // Geometry rebuilt every frame: the rod, the line, spray, birds, the wake.
+    flush(dyn, o = {}) {
+      const n = dyn.v.length / STRIDE;
+      if (!n) return;
+      const gl = this.gl;
+      this.state(o); this.bind(this.dynBuf);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(dyn.v), gl.STREAM_DRAW);
+      gl.drawArrays(o.lines ? gl.LINES : gl.TRIANGLES, 0, n);
+      this.after(o);
+      dyn.v.length = 0;
+    }
+
+    // World point to pixel position, or null when it is behind the camera.
+    project(p) {
+      const m = this.vp, w = m[3] * p[0] + m[7] * p[1] + m[11] * p[2] + m[15];
+      if (w < .1) return null;
+      const x = (m[0] * p[0] + m[4] * p[1] + m[8] * p[2] + m[12]) / w;
+      const y = (m[1] * p[0] + m[5] * p[1] + m[9] * p[2] + m[13]) / w;
+      return [(x * .5 + .5) * this.canvas.width, (.5 - y * .5) * this.canvas.height, w];
+    }
+  };
+
+  FM.Dyn = class {
+    constructor() { this.v = []; }
+    vert(p, uv, c, n = [0, 1, 0]) { this.v.push(p[0], p[1], p[2], n[0], n[1], n[2], uv[0], uv[1], c[0], c[1], c[2]); }
+    tri(a, b, c, col, n) { this.vert(a, [0, 0], col, n); this.vert(b, [1, 0], col, n); this.vert(c, [.5, 1], col, n); }
+    quad(a, b, c, d, r, ca, cb = ca, n) {
+      this.vert(a, [r[0], r[1]], ca, n); this.vert(b, [r[2], r[1]], ca, n); this.vert(c, [r[2], r[3]], cb, n);
+      this.vert(a, [r[0], r[1]], ca, n); this.vert(c, [r[2], r[3]], cb, n); this.vert(d, [r[0], r[3]], cb, n);
+    }
+    line(a, b, ca, cb = ca) { this.vert(a, [0, 0], ca); this.vert(b, [0, 0], cb); }
+  };
+
+  /* Builds a mesh once. Everything is drawn double-sided, so only the normals
+     need to point outwards, and each helper checks that for itself. */
+  FM.Mesh = class {
+    constructor() { this.v = []; this.i = []; }
+
+    vert(p, n, uv, c, m) {
+      if (m) { p = M.at(m, p); n = V.norm(M.dir(m, n)); }
+      this.v.push(p[0], p[1], p[2], n[0], n[1], n[2], uv[0], uv[1], c[0], c[1], c[2]);
+      return this.v.length / STRIDE - 1;
+    }
+
+    // Flat polygon. `out` is a direction its normal must lean towards.
+    poly(pts, { col = [1, 1, 1], uv = null, out = null, m = null } = {}) {
+      let n = V.norm(V.cross(V.sub(pts[1], pts[0]), V.sub(pts[2], pts[0])));
+      if (out && V.dot(n, out) < 0) n = V.mul(n, -1);
+      const corner = uv || [[0, 0], [1, 0], [1, 1], [0, 1]];
+      const id = pts.map((p, k) => this.vert(p, n, corner[k % corner.length], Array.isArray(col[0]) ? col[k] : col, m));
+      for (let k = 2; k < id.length; k++) this.i.push(id[0], id[k - 1], id[k]);
+      return this;
+    }
+
+    box(cx, cy, cz, sx, sy, sz, o = {}) {
+      const x = sx / 2, y = sy / 2, z = sz / 2, P = (a, b, c) => [cx + a * x, cy + b * y, cz + c * z];
+      const f = (a, b, c, d, out) => this.poly([a, b, c, d], { ...o, out });
+      f(P(-1, 1, 1), P(1, 1, 1), P(1, -1, 1), P(-1, -1, 1), [0, 0, 1]);
+      f(P(1, 1, -1), P(-1, 1, -1), P(-1, -1, -1), P(1, -1, -1), [0, 0, -1]);
+      f(P(1, 1, 1), P(1, 1, -1), P(1, -1, -1), P(1, -1, 1), [1, 0, 0]);
+      f(P(-1, 1, -1), P(-1, 1, 1), P(-1, -1, 1), P(-1, -1, -1), [-1, 0, 0]);
+      f(P(-1, 1, -1), P(1, 1, -1), P(1, 1, 1), P(-1, 1, 1), [0, 1, 0]);
+      f(P(-1, -1, 1), P(1, -1, 1), P(1, -1, -1), P(-1, -1, -1), [0, -1, 0]);
+      return this;
+    }
+
+    // Smooth surface through a grid of points P[row][column].
+    // ref(row) is a point inside the shape, used to turn normals outwards.
+    grid(P, { ref, uv, col = [1, 1, 1], wrap = false, m = null }) {
+      const R = P.length, C = P[0].length, id = [];
+      for (let j = 0; j < R; j++) {
+        id.push([]);
+        for (let i = 0; i < C; i++) {
+          const l = wrap ? P[j][i === 0 ? C - 2 : i - 1] : P[j][Math.max(i - 1, 0)];
+          const r = wrap ? P[j][i === C - 1 ? 1 : i + 1] : P[j][Math.min(i + 1, C - 1)];
+          const d = P[Math.max(j - 1, 0)][i], u = P[Math.min(j + 1, R - 1)][i];
+          const away = V.sub(P[j][i], ref(j, i));
+          let n = V.cross(V.sub(r, l), V.sub(u, d));
+          n = V.len(n) < 1e-9 ? V.norm(V.sub(P[j][i], ref(j === 0 ? 1 : j - 1, i))) : V.norm(n);
+          if (V.dot(n, away) < 0) n = V.mul(n, -1);
+          const t = uv ? uv(j, i) : [i / (C - 1), 1 - j / (R - 1)];
+          id[j].push(this.vert(P[j][i], n, t, typeof col === 'function' ? col(j, i) : col, m));
+        }
+      }
+      for (let j = 0; j < R - 1; j++) for (let i = 0; i < C - 1; i++)
+        this.i.push(id[j][i], id[j][i + 1], id[j + 1][i + 1], id[j][i], id[j + 1][i + 1], id[j + 1][i]);
+      return this;
+    }
+
+    /* A tube of rings stacked up the y axis. Column 0 and column n are the back
+       seam, column n/2 is the front (+z), so textures read left to right as
+       you face the model. Ring: {y,rx,zf,zb,x,z,sq,v,bump(u)->[dx,dy,dz]} */
+    loft(rings, n, { uv = [0, 0, 1, 1], col, m = null } = {}) {
+      const P = rings.map(r => {
+        const row = [], e = r.sq || 1, zf = r.zf === undefined ? r.rx : r.zf, zb = r.zb === undefined ? zf : r.zb;
+        for (let i = 0; i <= n; i++) {
+          const a = Math.PI + 2 * Math.PI * i / n, s = Math.sin(a), c = Math.cos(a);
+          const sx = Math.sign(s) * Math.abs(s) ** e, cz = Math.sign(c) * Math.abs(c) ** e;
+          const b = r.bump ? r.bump(i / n) || [0, 0, 0] : [0, 0, 0];
+          row.push([(r.x || 0) + sx * r.rx + b[0], r.y + b[1], (r.z || 0) + cz * (c > 0 ? zf : zb) + b[2]]);
+        }
+        return row;
+      });
+      const v = rings.map((r, j) => r.v === undefined ? 1 - j / (rings.length - 1) : r.v);
+      return this.grid(P, {
+        ref: j => [rings[j].x || 0, rings[j].y, rings[j].z || 0], wrap: true, col, m,
+        uv: (j, i) => [uv[0] + (uv[2] - uv[0]) * i / n, uv[1] + (uv[3] - uv[1]) * v[j]],
+      });
+    }
+
+    done(R) {
+      const gl = R.gl, vbo = gl.createBuffer(), ibo = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, vbo); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(this.v), gl.STATIC_DRAW);
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibo); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(this.i), gl.STATIC_DRAW);
+      return { vbo, ibo, n: this.i.length };
+    }
+  };
+})(globalThis.FM ??= {});
