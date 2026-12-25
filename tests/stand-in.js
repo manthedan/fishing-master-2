@@ -10,7 +10,8 @@ exports.rng = s => () => { s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 1
 // About how wide a line of the poster face is: Japanese letters are square.
 const wide = (font, s) => { const px = parseFloat(/([\d.]+)px/.exec(font)[1]); return [...String(s)].reduce((a, ch) => a + px * (ch.codePointAt(0) > 0x2e80 ? 1 : .7), 0); };
 
-exports.open = (dir, { seed = 11, calm = false, memory = {} } = {}) => {
+// blind: draws only one frame in so many, for playing a great many days.
+exports.open = (dir, { seed = 11, calm = false, memory = {}, blind = 0 } = {}) => {
   const faults = new Map(), note = k => faults.set(k, (faults.get(k) || 0) + 1);
   const mode = () => W.FM?.game ? W.FM.game.mode : 'boot';
   const on = {}, onPage = {}, parts = {}, pads = [], held = {}, sounds = [];
@@ -18,6 +19,9 @@ exports.open = (dir, { seed = 11, calm = false, memory = {} } = {}) => {
 
   // ---------- Canvas and WebGL ----------
   const colour = c => { if (typeof c === 'string' && /NaN|undefined|Infinity/.test(c)) throw new SyntaxError('colour ' + c); };
+  // The page fetches only the Japanese letters that get painted, so each has to be on the list for its typeface.
+  const FACES = { '"Dela Gothic One"': 'poster', '"Noto Serif JP"': 'film', '"Yuji Boku"': 'brush' };
+  const letters = (font, s) => { const face = FACES[/px ("[^"]+")/.exec(font)?.[1]], list = W.FM.LETTERS?.[face]; if (list) for (const c of String(s)) if (c !== ' ' && !list.includes(c)) note(`the letter ${c} is painted in the ${face} face and never fetched`); };
   const flat = canvas => new Proxy({ canvas, font: '10px x' }, {
     get(o, k) {
       if (k in o) return o[k];
@@ -29,6 +33,7 @@ exports.open = (dir, { seed = 11, calm = false, memory = {} } = {}) => {
         return { addColorStop(p, c) { if (!(p >= 0 && p <= 1)) throw new RangeError('colour stop at ' + p); colour(c); } };
       };
       return (...a) => {
+        if (/^(fill|stroke)Text$/.test(name)) letters(o.font, a[0]);
         if (a.some(x => typeof x === 'number' && !finite(x))) note(`${name} given a broken number in ${mode()}`);
         if (name === 'arc' && a[2] < 0 || name === 'ellipse' && (a[2] < 0 || a[3] < 0)) throw new RangeError(name + ' with a negative radius');
         if (name === 'drawImage' && !(a[0].width > 0 && a[0].height > 0)) throw new Error('drawImage from an empty canvas');
@@ -66,7 +71,7 @@ exports.open = (dir, { seed = 11, calm = false, memory = {} } = {}) => {
   const part = id => {
     const at = {}, classes = new Set();
     const e = { id, textContent: '', dataset: {}, classes, fire(type, o = {}) { for (const f of at[type] || []) f({ preventDefault() {}, target: e, ...o }); }, style: { setProperty() {} }, width: 300, height: 150, hidden: false, children: [],
-      classList: { add: c => classes.add(c), remove: c => classes.delete(c), toggle: (c, on) => on ? classes.add(c) : classes.delete(c), contains: c => classes.has(c) }, append() {}, prepend() {}, replaceChildren() {}, remove() {}, focus() {}, blur() {}, click() {}, animate() {}, addEventListener(t, f) { (at[t] ||= []).push(f); }, setPointerCapture() {}, setAttribute() {}, removeAttribute() {},
+      classList: { add: c => classes.add(c), remove: c => classes.delete(c), toggle: (c, on) => on ? classes.add(c) : classes.delete(c), contains: c => classes.has(c) }, append() {}, prepend() {}, replaceChildren() {}, remove() {}, focus() {}, blur() {}, click() {}, animate() {}, addEventListener(t, f) { (at[t] ||= []).push(f); }, setPointerCapture() {}, setAttribute() {}, removeAttribute() {}, showModal() { e.open = true; }, close() { e.open = false; },
       querySelector: () => part('inside'), querySelectorAll: () => [], getBoundingClientRect: () => ({ left: 0, top: 0, width: 320, height: 240 }),
       getContext(t) { return t === '2d' ? e.flat ||= flat(e) : e.solid ||= solid(); }, toDataURL: () => 'data:,', toBlob: f => f({}) };
     return e;
@@ -106,17 +111,23 @@ exports.open = (dir, { seed = 11, calm = false, memory = {} } = {}) => {
   const FM = W.FM;
 
   // ---------- Lettering: note what leaves the screen, and what sits on something else for long ----------
-  const H = FM.HUD.prototype, { text, big } = H, streak = new Map(), plain = s => String(s).replace(/\d/g, '#');
+  const H = FM.HUD.prototype, { text, big, mincho } = H, streak = new Map(), plain = s => String(s).replace(/\d/g, '#'), real = hud => hud.canvas === parts.hud; // the films also draw on screens of their own
   H.text = function (s, x, y, o = {}) {
     const k = o.s || 1, w = String(s).length * 6 * k - k, x0 = o.align === 'center' ? x - w / 2 : o.align === 'right' ? x - w : x;
-    boxes.push({ s: y === 229 ? '(commentary)' : plain(s), x0, x1: x0 + w, y0: y, y1: y + 7 * k });
+    if (real(this)) boxes.push({ s: y === 229 ? '(commentary)' : plain(s), x0, x1: x0 + w, y0: y, y1: y + 7 * k });
     return text.call(this, s, x, y, o);
   };
   H.big = function (s, x, y, px, o = {}) {
     const w = wide(px + 'px', s), k = Math.min(1, (o.max || 306) / (w + 10)), h = px * .92 * k;
-    if ((o.alpha ?? 1) > .3) boxes.push({ s: plain(s), x0: x - w * k / 2, x1: x + w * k / 2, y0: y - h / 2, y1: y + h / 2 });
+    if (real(this) && (o.alpha ?? 1) > .3) boxes.push({ s: plain(s), x0: x - w * k / 2, x1: x + w * k / 2, y0: y - h / 2, y1: y + h / 2 });
     return big.call(this, s, x, y, px, o);
   };
+  H.mincho = function (s, x, y, px, o = {}) {
+    const w = Math.min(px * [...s].length * (o.squeeze || 1), o.max || 296), x0 = o.align === 'left' ? x : o.align === 'right' ? x - w : x - w / 2;
+    if (real(this) && (o.alpha ?? 1) > .3 && o.col !== '#000') boxes.push({ s, x0, x1: x0 + w, y0: y - px * .46, y1: y + px * .46 }); // the black one is a shadow
+    return mincho.call(this, s, x, y, px, o);
+  };
+  if (blind) for (const k of Object.getOwnPropertyNames(FM.Game.prototype)) if (k.startsWith('draw_')) { const draw = FM.Game.prototype[k]; let n = 0; FM.Game.prototype[k] = function (dt) { if (n++ % blind === 0) draw.call(this, dt); }; }
   const layout = () => {
     const c = parts.hud, now = new Set();
     for (const b of boxes) if (b.x0 < 0 || b.x1 > c.width || b.y0 < 0 || b.y1 > c.height) now.add(`off the screen in ${mode()}: "${b.s}" ${b.x0.toFixed(0)}..${b.x1.toFixed(0)}, ${b.y0.toFixed(0)}..${b.y1.toFixed(0)}`);

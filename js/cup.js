@@ -2,8 +2,6 @@
    rivals, a shop that takes fish money, and a stamp card for the exercises. */
 (FM => {
   'use strict';
-  const { clamp } = FM;
-
   // waters: what swims past, and how often. find: the one thing that is not a fish.
   FM.DAYS = [
     { en: 'FRIDAY', jp: '金', date: "'98  7 31", kanji: '平成十年七月三十一日', boss: 'komusubi', waters: { mahi: .36, ono: .25, ahi: .2, ulua: .1, marlin: .09 } },
@@ -11,17 +9,18 @@
     { en: 'SUNDAY', jp: '日', date: "'98  8  2", kanji: '平成十年八月二日', boss: 'yokozuna', waters: { mahi: .22, ono: .18, ahi: .22, ulua: .12, mola: .08, marlin: .18 } },
   ];
   FM.DAY_OFF = { en: 'DAY OFF', jp: '休', date: "'98  8  3", kanji: '平成十年八月三日', boss: 'yokozuna', find: 12, waters: { mahi: .26, ono: .2, ahi: .2, ulua: .12, mola: .08, marlin: .14 } };
-  FM.HOUR = 13; // seconds of trolling to an hour of the day
+  FM.HOUR = 12; // seconds of trolling to an hour of the day
+  FM.PER_FISH = .75; // and what one fish takes out of it, with the photograph
 
-  // Totals after each day, for somebody who keeps pace with an ordinary player.
+  // Totals after each day, at full speed. PAR is the Master's total that brings this out in them. The less he has, the less they hurry.
+  FM.PAR = [13000, 28500, 46000];
   FM.RIVALS = [
-    { name: 'AUNTIE MOMI', at: [9800, 23200, 37400], say: ['AUNTIE SHUTS THE SHOP AT NOON. SHE FISHES TILL ONE.', 'AUNTIE HAS NOT LOST SINCE 1971.', 'AUNTIE SAYS THE SHOP WAS BUSY.'] },
-    { name: 'BOB FROM OHIO', at: [12400, 14100, 14800], say: ['BOB HAS NEVER BEEN IN A BOAT BEFORE.', 'BOB IS SUNBURNED ON ONE SIDE ONLY.', 'BOB IS EXTENDING HIS VACATION.'] },
-    { name: 'PROFESSOR KUJIRAI', at: [7600, 16900, 25800], say: ['THE PROFESSOR HAS A FORMULA. THE FISH DO NOT.', 'THE PROFESSOR HAS A NEW FORMULA.', 'THE PROFESSOR BLAMES THE MOON.'] },
-    { name: 'KENJI, AGE 9', at: [6100, 13800, 22300], say: ['KENJI USES A BAMBOO POLE. FROM THE PIER.', 'KENJI HAS SUMMER HOMEWORK. HE IS NOT DOING IT.', 'KENJI WROTE HIS HOMEWORK ABOUT THE MASTER.'] },
+    { name: 'AUNTIE MOMI', at: [13200, 29600, 47500], say: ['AUNTIE SHUTS THE SHOP AT NOON. SHE FISHES TILL ONE.', 'AUNTIE HAS NOT LOST SINCE 1971.', 'AUNTIE SAYS THE SHOP WAS BUSY.'] },
+    { name: 'BOB FROM OHIO', at: [14800, 15600, 16300], say: ['BOB HAS NEVER BEEN IN A BOAT BEFORE.', 'BOB IS SUNBURNED ON ONE SIDE ONLY.', 'BOB IS EXTENDING HIS VACATION.'] },
+    { name: 'PROFESSOR KUJIRAI', at: [9500, 21000, 32500], say: ['THE PROFESSOR HAS A FORMULA. THE FISH DO NOT.', 'THE PROFESSOR HAS A NEW FORMULA.', 'THE PROFESSOR BLAMES THE MOON.'] },
+    { name: 'KENJI, AGE 9', at: [7600, 17000, 27500], say: ['KENJI USES A BAMBOO POLE. FROM THE PIER.', 'KENJI HAS SUMMER HOMEWORK. HE IS NOT DOING IT.', 'KENJI WROTE HIS HOMEWORK ABOUT THE MASTER.'] },
     { name: 'THE HONEYMOONERS', at: [0, 40, 40], say: ['THE HONEYMOONERS DO NOT KNOW THERE IS A CUP.', 'THE HONEYMOONERS CAUGHT ONE. BY ACCIDENT.', 'THE HONEYMOONERS ARE STILL LOOKING AT THE SUNSET.'] },
   ];
-  FM.PACE = 12500;                                                  // points a day at which rivals fish at full speed
   FM.BANZUKE = ['横綱', '大関', '関脇', '小結', '前頭', '前頭'];      // the ranks on a sumo ranking sheet, from the top
 
   // Dollars a pound. Marlin swim home, so they pay in points alone.
@@ -66,12 +65,12 @@
     nextDay() { this.day++; this.evening = false; }
     again() { this.days.length = this.day; this.evening = false; this.tries++; } // Auntie winds the clock back
 
-    // Rivals fish at the player's pace, down to half speed, so the last day always matters. They ease off if it has to be fished again.
+    // Each day's catch is added at that day's speed, so nobody ever loses points. If Sunday has to be fished again, they take it easier each time.
     table() {
-      const n = this.day + 1, pace = clamp(this.days.reduce((a, b) => a + b, 0) / n / FM.PACE, .5, 1) * .94 ** this.tries;
-      const rows = FM.RIVALS.map(r => ({ name: r.name, points: Math.round(r.at[this.day] * pace / 10) * 10, say: r.say[this.day] }));
+      let sum = 0; const speed = FM.PAR.slice(0, this.day + 1).map((par, d) => (.2 + .8 * Math.min(1, (sum += this.days[d] || 0) / par)) * (d === 2 ? .7 ** this.tries : 1));
+      const rows = FM.RIVALS.map(r => ({ name: r.name, points: Math.round(speed.reduce((a, k, d) => a + k * (r.at[d] - (r.at[d - 1] || 0)), 0) / 10) * 10, say: r.say[this.day] }));
       rows.push({ name: 'THE MASTER', points: this.total, me: true });
-      return rows.sort((a, b) => b.points - a.points || (b.me ? 1 : 0)).map((r, i) => ({ ...r, rank: FM.BANZUKE[i] }));
+      return rows.sort((a, b) => b.points - a.points || !!b.me - !!a.me).map((r, i) => ({ ...r, rank: FM.BANZUKE[i] }));
     }
     get champion() { return this.table()[0].me === true; }
   };

@@ -109,7 +109,7 @@
     }
     step_troll(dt, i) {
       const tr = this.troll, w = this.world, { day, run } = this; tr.step(dt, i);
-      const before = this.clock, c = this.clock = Math.min(before + dt / FM.HOUR, tr.big ? 17.5 : 24), past = h => before < h && c >= h;
+      const c = this.clock = Math.min(this.clock + dt / FM.HOUR, tr.big ? 17.5 : 24), till = run.till ?? c, past = h => till < h && c >= h; run.till = c; // a fish takes a while, and what happened meanwhile still counts
       if (!tr.big && c > 16.6) { tr.callBoss(day.boss); this.say(day.boss, 2.8); this.chat(day.boss, true); this.snd.music('strike'); this.snd.fxPlay('clap'); }
       if (!tr.big && !run.found && c > day.find && !tr.schools.some(s => s.kind === 'vend')) { // it waits for him, all day if it has to
         tr.spawn(0, 'vend'); if (!run.told) { run.told = true; this.say('vend', 2.6, true); this.chat('vend', true); }
@@ -304,7 +304,7 @@
       this.wipe = 0; this.snd.fxPlay('shutter'); this.snd.music('aloha'); this.snd.level('engine', 0); this.hud.quiet();
     }
     step_photo(dt, i) { if (Math.random() < dt * 9) this.world.spray([(Math.random() - .3) * 4, 3.4, .9 + Math.random()], [.3, -.5, 0], .07, 3, 4, .12); if (i.go && this.t > 1.8) this.afterFish(); }
-    afterFish() { this.fight.sp.boss ? this.enter('pau') : (this.clock += .5, this.enter('troll')); }
+    afterFish() { this.fight.sp.boss ? this.enter('pau') : (this.clock += FM.PER_FISH, this.enter('troll')); }
     draw_photo() {
       const w = this.world, c = this.shot, t = w.t, L = FM.light(11), boat = M.move(0, .06, 0), d = w.dyn;
       w.flow = [0, -t]; w.begin({ eye: [.55, 1.95, 3.9], to: [.55, 1.86, 0], fov: 45, sun: [.4, .7, .8] }, L); w.sea(); w.drawBoat(boat, { cabin: false });

@@ -5,7 +5,8 @@ const path = require('path'), { open } = require('./stand-in'), dir = path.join(
 let bad = 0;
 const check = (what, ok, saw = '') => { if (!ok) { bad++; console.log('  FAIL', what, saw); } };
 const game = async (o, saved = {}) => { const g = open(dir, o); await g.FM.boot(JSON.parse(JSON.stringify(saved))); g.step(3); return g; };
-const begin = g => { g.click('start'); g.step(3); return g.FM.game; };
+// Out on the water: past the start-up screen, on a day off. A day that was left half way goes on instead.
+const begin = g => { g.click('start'); const G = g.FM.game; if (G.mode === 'boot') { G.dawn(null); G.enter('troll'); } g.step(3); return G; };
 const gamepad = (...on) => ({ buttons: Array.from({ length: 16 }, (_, i) => ({ pressed: on.includes(i) })), axes: [0, 0] });
 
 const tests = {
@@ -55,7 +56,7 @@ const tests = {
   async 'a reload in the middle of a day'() {
     const a = await game(), A = begin(a), run = { points: 900, catches: [{ kind: 'mahi', lb: 30 }], lost: 1 }; A.run = run; A.clock = 12; A.enter('fight', { kind: 'marlin', lb: 400 }); a.step(3);
     const b = await game({}, A.snapshot()), B = b.FM.game; check('the cover forgot the day it is holding', B.snapshot().run?.points === 900); begin(b); check('the day did not go on', B.mode === 'troll' && B.run.points === 900 && B.clock >= 12);
-    A.clock = 17.5; A.troll.callYokozuna(); A.enter('fight', { kind: 'yokozuna', lb: 1200 }); A.count = { hits: [.03, .05, .1] }; A.enter('photo'); a.step(3);
+    A.clock = 17.5; A.troll.callBoss('yokozuna'); A.enter('fight', { kind: 'yokozuna', lb: 1200 }); A.count = { hits: [.03, .05, .1] }; A.enter('photo'); a.step(3);
     const c = await game({}, A.snapshot()), C = begin(c); check('the last fish has to be caught twice', C.mode === 'pau', C.mode); check('the day was not counted', C.card.days === 1);
     const d = await game({ memory: c.memory }, C.snapshot()), D = begin(d); check('the day was counted twice', D.mode === 'pau' && D.card.days === 1, D.card.days);
   },
@@ -72,8 +73,13 @@ const tests = {
     }
   },
   async 'less motion'() {
-    const g = await game({ calm: true }), G = begin(g); let white = 0; const fill = G.hud.g.fillRect; G.hud.g.fillRect = (...a) => { if (/255,255,255/.test(G.hud.g.fillStyle)) white++; return fill(...a); };
-    check('a wipe', G.wipe === 0); G.enter('fight', { kind: 'marlin', lb: 400 }); G.count = { hits: [.1, .1, .1] }; G.enter('photo'); g.step(20); check('a white flash', !white && G.wipe === 0);
+    const g = await game({ calm: true }), { FM } = g, G = begin(g); let white = 0, wiped = ''; const { g: ink } = G.hud, fill = ink.fillRect; ink.fillRect = (...a) => { if (/255,255,255/.test(ink.fillStyle) && a[2] === 320 && a[3] === 240) white++; return fill(...a); };
+    const go = (mode, o, n = 20) => { G.enter(mode, o); for (let i = 0; i < n; i++) { g.step(); if (G.wipe) wiped = G.mode; } }; go('troll'); go('vs', { kind: 'marlin', lb: 400 }); go('fight', { kind: 'marlin', lb: 400 }); G.count = { hits: [.1, .1, .1] }; go('photo'); go('pau');
+    G.cup = new FM.Cup(); G.cup.day = 2; G.cup.days = [9e4, 9e4, 9e4]; go('card'); go('taiso'); G.enter('harbor'); G.goTo('shop'); G.shop(); g.step(20); go('ending', {}, 1); while (G.mode === 'ending') { g.step(10); if (G.wipe) wiped = 'ending'; } check('a wipe', !wiped, wiped); check('a white flash', !white, white);
+  },
+  async 'every shot of the film'() {
+    const g = await game({ blind: 4 }), G = begin(g); G.opening(); let shots = 0, last = -1; for (let i = 0; i < 60 * 40 && G.mode === 'film'; i++) { g.step(); if (G.reel.n !== last) { last = G.reel.n; shots++; } } check('the film stopped', G.mode === 'title' && shots > 11, `${G.mode} ${shots}`); check('something broke in it', !g.faults.size, [...g.faults.keys()].join('; '));
+    G.opening(); g.step(500); g.tap('KeyP'); g.step(60); g.tap('KeyP'); g.step(30); check('a pause in the film', G.mode === 'film' && !g.faults.size); g.fire('blur'); check('it plays to an empty room', G.paused);
   },
   async 'cues in words'() {
     const g = await game(), G = begin(g), said = new Set(); const look = () => said.add(g.parts.cue.textContent); look(); G.enter('strike', { kind: 'marlin' }); g.step(2); look();

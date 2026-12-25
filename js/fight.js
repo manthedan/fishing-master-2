@@ -12,9 +12,9 @@
     ahi: { name: 'ʻAHI', jp: 'キハダマグロ', model: 'ahi', lb: [90, 230], len: .30, pull: .84, run: 9, stam: 78, jump: 0, dive: 1.3, line: [95, 125], mult: 8, iv: .85 },
     ulua: { name: 'ULUA', jp: 'ロウニンアジ', model: 'ulua', lb: [40, 130], len: .30, pull: .88, run: 7, stam: 72, jump: 0, dive: 1, line: [65, 85], mult: 12, iv: .86 },
     marlin: { name: 'AʻU, BLUE MARLIN', jp: 'クロカジキ', model: 'marlin', lb: [180, 640], len: .42, pull: .92, run: 13, stam: 108, jump: 1.2, dive: .5, line: [150, 190], mult: 5, iv: .8 },
-    // Neither of these fights. A shy one leaves if you reel for too long at a time.
-    mola: { name: 'MOLA, THE SUNFISH', jp: 'マンボウ', model: 'mola', lb: [420, 980], len: .19, pull: .9, run: 0, stam: 60, jump: 0, dive: 0, line: [42, 52], mult: 3.5, iv: 1.05, calm: true, shy: true },
-    vend: { name: 'VENDING MACHINE', jp: '自動販売機', model: 'vend', lb: [880, 880], len: .191, pull: .9, run: 0, stam: 60, jump: 0, dive: 0, line: [36, 36], mult: 1, iv: .95, calm: true },
+    // Neither of these fights. A shy one leaves if you reel for too long at a time. dead: the weight on the line. tow: how slowly it comes.
+    mola: { name: 'MOLA, THE SUNFISH', jp: 'マンボウ', model: 'mola', lb: [420, 980], len: .19, pull: .9, run: 0, stam: 60, jump: 0, dive: 0, line: [42, 52], mult: 3.5, iv: 1.05, calm: true, shy: true, dead: .22, tow: .36 },
+    vend: { name: 'VENDING MACHINE', jp: '自動販売機', model: 'vend', lb: [880, 880], len: .191, pull: .9, run: 0, stam: 60, jump: 0, dive: 0, line: [36, 36], mult: 1, iv: .95, calm: true, dead: .44, tow: .27 },
     // The evening fish, ranked as in sumo. henka: how often he sidesteps in mid-run.
     komusubi: { name: 'SHIOMUSUBI', title: 'THE KOMUSUBI', jp: '小結 塩むすび', model: 'marlin', lb: [520, 690], len: .42, pull: .92, run: 13, stam: 112, jump: 1.6, dive: .3, line: [150, 175], mult: 5, iv: .82, boss: true },
     ozeki: { name: 'HONMAGURO', title: 'THE ŌZEKI', jp: '大関 本マグロ', model: 'marlin', lb: [760, 980], len: .42, pull: .95, run: 13.5, stam: 134, jump: 1.1, dive: .8, line: [175, 205], mult: 5, iv: .77, boss: true, henka: .45 },
@@ -157,13 +157,13 @@
 
       // Load on the line. 1 is what it can take.
       const grip = .52 + .16 * this.drag, F = this.pullNow, calm = this.kiaiOn > 0 ? .62 : 1;
-      let load = F * grip * (.8 + .2 * this.rod) + (input.reel ? .16 + .34 * F : 0) + .05 * raise - .1 * counter * F + saw;
+      let load = F * grip * (.8 + .2 * this.rod) + (input.reel ? .16 + .34 * F + (sp.dead || 0) : 0) + .05 * raise - .1 * counter * F + saw;
       if (this.rod < -.3) load *= .55;
       this.load = ease(this.load, load * calm, 6, dt);
 
       // Line out and line in. Lowering the rod while reeling is pump-and-wind, the quick way.
       const give = { run: 1, dive: .6, surge: .4, jump: .25, rest: 0 }[p.name] * sp.run * vigour * (1.5 - grip * .78);
-      const take = input.reel ? TUNE.reel * this.gear.reel * clamp(1.15 - F * .95, .08, 1) * (1 + .22 * wind) * (this.kiaiOn > 0 ? 1.8 : 1) : 0;
+      const take = input.reel ? TUNE.reel * this.gear.reel * (sp.tow || 1) * clamp(1.15 - F * .95, .08, 1) * (1 + .22 * wind) * (this.kiaiOn > 0 ? 1.8 : 1) : 0;
       this.out = give - take;
       this.line = Math.max(1, this.line + this.out * dt);
 

@@ -11,7 +11,7 @@
   /* Plays short scenes with the real rules and models while the real game waits:
      its own fight and its own screen, but no sound and no memory card. */
   FM.understudy = game => Object.assign(Object.create(game), {
-    hud: new FM.HUD(document.createElement('canvas')), snd: new Proxy({}, { get: () => () => 0 }), card: { best: 0, days: 0, fish: {}, seen: {} }, cup: null, cut: null, wipe: 0, nod: false, troll: null,
+    hud: new FM.HUD(document.createElement('canvas')), snd: new Proxy({}, { get: () => () => 0 }), card: { best: 0, days: 0, fish: {}, when: {}, seen: {} }, cup: null, cut: null, wipe: 0, nod: false, troll: null,
     run: { points: 4210, money: 0, catches: [{ kind: 'mahi', lb: 41 }, { kind: 'ono', lb: 60 }], lost: 0 }, clock: 10.4, tell() {}, store() {}, keep() {}, showCard() {}, enter(mode, o) { FM.Game.prototype.enter.call(this, mode, o); this.wipe = 0; },
   });
   const phase = (name, age, dir = 1) => ({ name, t: 9, len: 9, age, dir, since: 0, sidestep: 0, leapt: true });
@@ -133,7 +133,7 @@
       w.drawBoat(b, { cabin: true }); w.drawMaster(b, { lift: -.2, swing: .6, load: 0, pull: [3, 0, 5], look, lean: .02 });
     },
     stepCut(dt) { const c = this.cut; c.t += dt; if (c.t > (c.who === 'him' ? 1.1 : .9)) { this.cut = c.who === 'him' && this.fight.sp.boss ? { who: 'fish', t: 0 } : null; if (this.cut) this.chat('stare', true); } },
-    drawCut(dt) { const c = this.cut; if (c.who === 'him') { this.closeUp('fierce', 10 - c.t * .8); this.hud.panels(c.t); } else this.hud.fishEye(c.t); this.hud.captions(dt, 184); },
+    drawCut(dt) { const c = this.cut; if (c.who === 'him') { this.closeUp('fierce', 10 - c.t * .8); this.hud.panels(c.t); } else this.hud.fishEye(c.t); this.hud.captions(dt, 178); },
   });
   const copy = o => JSON.parse(JSON.stringify(o));
 })(globalThis.FM ??= {});
