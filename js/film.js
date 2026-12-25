@@ -69,7 +69,7 @@
       if (this.t > s.len * (calm && s.len < 1 ? 2 : 1)) this.nextShot();
     },
     draw_film(dt) { const s = this.reel.shot; if (!s) return; s.draw(this, this.world, this.t, clamp(this.t / s.len), dt); if (s.talk) this.hud.speech(s.who || 'AUNTIE MOMI', s.talk, this.t); else if (s.late && this.t > 4.6) this.hud.subtitle(...s.late, this.t - 4.6, s.len - 4.6); else if (!s.plain && !s.call) this.hud.subtitle(s.say?.[0], s.say?.[1], this.t, s.len);
-      if (s.call) this.hud.captions(dt, s.call === true ? 30 : s.call); // clear of the faces
+      if (s.call) this.hud.captions(dt, typeof s.call === 'number' ? s.call : 30); // clear of the faces
     },
 
     // ---------- Start-up ----------
@@ -83,7 +83,7 @@
 
     // ---------- Title ----------
     enter_title() {
-      this.cup = this.run = this.deep = null; this.idle = 0; this.cur = 0; this.leapT = this.sure = 0; this.rows = this.choices(); this.hud.quiet(); this.snd.music('title'); this.snd.level('sea', .2); this.snd.level('engine', 0); this.snd.level('reel', 0);
+      this.cup = this.run = this.deep = null; FM.beard = this.card.beard; this.idle = 0; this.cur = 0; this.leapT = this.sure = 0; this.rows = this.choices(); this.hud.quiet(); this.snd.music('title'); this.snd.level('sea', .2); this.snd.level('engine', 0); this.snd.level('reel', 0);
       this.tell(`Fishing Master II. Up and down to choose, reel to pick. ${this.rows.map(r => r[0]).join('. ')}`);
     },
     choices() {

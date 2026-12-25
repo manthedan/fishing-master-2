@@ -32,7 +32,7 @@
   FM.TUBE = [288, 330]; FM.TOLL = 712;
   FM.GATES = Array.from({ length: 27 }, (_, i) => 548 + i * 5.2);
   FM.LAMPS = Array.from({ length: 11 }, (_, i) => 706 + i * 17);
-  const AIR = { bubble: 4, drain: 2.3, hurry: 3.4, jelly: 9, lent: 45 };
+  const AIR = { bubble: 4, drain: 3.2, hurry: 3, jelly: 9, lent: 45 };
 
   // How far he can go to the side, and up: less in the lava tube, less under the gates.
   FM.room = s => { const tube = S(278, 290, s) * (1 - S(328, 340, s)), gates = S(530, 546, s) * (1 - S(684, 694, s)); return [5 - 2.2 * tube - 1.7 * gates, 3.1 - 1.7 * tube - 1.4 * gates]; };
@@ -100,7 +100,7 @@
         this.his = this.aim + (this.sway || 0) * Math.sin(this.t * 2.2) * (this.k ? 1 : 0);
         if (input.reel) { this.low = true; this.mine = Math.max(0, this.mine - this.speed * dt); if (!this.mine) this.fault('floor'); } else if (this.low) this.offer();
         if (this.state === 'mine' && this.age > this.wait) this.fault('slow');
-      } else if (this.state === 'back') { this.mine = ease(this.mine, this.aim + .2, 6, dt); if (this.age > .8) { this.low = false; if (!input.reel) this.set('mine'); } }
+      } else if (this.state === 'back') { this.mine = ease(this.mine, this.aim + .2, 6, dt); if (this.age > .8) { this.low = false; if (!input.reel) this.set('mine'); else if (this.age > 4) this.fault('slow'); } }
       else if (this.state === 'held' && this.age > .75) { if (this.k === this.dips.length) this.end('deep'); else { this.from = this.his; this.aim = this.dips[this.k]; this.set('his'); this.events.push({ type: 'lower', k: this.k }); } }
     }
     offer() { // he has let go: here is his card
@@ -133,7 +133,7 @@
       b += l.rest || 0; const line = { n, jp: l.jp, en: l.en, sung: l.sung, from: b * beat, words: [] };
       l.notes.forEach((str, k) => {
         const parts = str.split(',').map(q => { const [say, note, len] = q.split(' '), it = { say, note, at: b * beat, len: parseFloat(len) * beat, long: len.endsWith('~') }; b += parseFloat(len); return it; }).filter(q => q.say !== '-'), last = parts[parts.length - 1];
-        const w = { n: words.length, line: n, k, at: parts[0].at, end: last.at + last.len - .14, long: last.long && last.at + beat * .7, morae: parts }; words.push(w); line.words.push(w); morae.push(...parts);
+        const w = { n: words.length, line: n, k, at: parts[0].at, end: last.at + last.len - .14, long: last.long && last.at + beat * .7, morae: parts }; w.shakes = w.long ? Math.min(4, Math.floor((w.end - w.long) / .23)) : 0; words.push(w); line.words.push(w); morae.push(...parts);
       });
       line.to = b * beat; lines.push(line);
     });
@@ -150,13 +150,13 @@
       if (this.on && w && this.t >= w.at && this.t <= w.end) this.sung[this.k] += dt;
       if (this.on !== was) this.events.push({ type: this.on ? 'voice' : 'breath', inside });
       if (this.on && !inside) { this.astray += dt; if (this.astray > .3) { this.astray = 0; this.sour++; this.events.push({ type: 'sour' }); } } else this.astray = 0;
-      if (this.on && w?.long && this.t > w.long && this.t < w.end && input.x && input.x !== this.side) { this.side = input.x; if (this.wave < 4) { this.wave++; this.shook++; this.events.push({ type: 'shake', n: this.wave }); } }
+      if (this.on && w?.long && this.t > w.long && this.t < w.end && input.x && input.x !== this.side) { this.side = input.x; if (this.wave < w.shakes) { this.wave++; this.shook++; this.events.push({ type: 'shake', n: this.wave }); } }
       if (w && this.t > w.end + .12) { const q = clamp(this.sung[this.k] / (w.end - w.at)); this.marks.push(q); this.events.push({ type: 'word', q, n: this.k }); this.k++; this.wave = 0; this.side = 0; }
       if (this.t >= FM.SONG.len) { this.done = true; this.events.push({ type: 'over' }); }
     }
     get score() { // the machine is generous, but it is still a machine
-      const { words } = FM.SONG, long = words.filter(w => w.long).length * 4, held = words.reduce((a, w, i) => a + Math.min(1, clamp(this.sung[i] / (w.end - w.at)) / .92) * (w.end - w.at), 0) / words.reduce((a, w) => a + w.end - w.at, 0);
-      return Math.round(clamp(held * 86 + this.shook / long * 14 - this.sour * 2, 3, 100));
+      const { words } = FM.SONG, shakes = words.reduce((a, w) => a + w.shakes, 0), held = words.reduce((a, w, i) => a + Math.min(1, clamp(this.sung[i] / (w.end - w.at)) / .92) * (w.end - w.at), 0) / words.reduce((a, w) => a + w.end - w.at, 0);
+      return Math.round(clamp(held * 86 + this.shook / shakes * 14 - this.sour * 2, 3, 100));
     }
   };
 
@@ -167,9 +167,9 @@
      he jumps, he holds a pose at the very top, and it is the fish who has to bow. */
   const POSE = ['up', 'left', 'right', 'down'], UP = { WARN: 1, APEX: 1.1, LEAP: 2.3 }; FM.UP = UP;
   FM.Caught = class {
-    constructor(rand = Math.random) { Object.assign(this, { rand, t: 0, line: 46, energy: 100, wear: 0, load: .4, out: 0, x: 0, sport: 0, far: 46, snaps: 0, bows: [], poses: [], turns: 0, events: [], over: null }); this.set('rest', 3.4); }
-    set(name, t) { this.phase = { name, t, len: t, age: 0, dir: this.rand() < .5 ? -1 : 1 }; this.turns++; this.events.push({ type: name }); }
-    next() { const was = this.phase.name, r = this.rand; if (this.energy <= 0) return this.set('spent', 99); if (was === 'rest') return this.set('wind', 3 + r() * 1.2); if (was === 'wind' && this.turns % 4 === 2) return this.set('jump', UP.WARN + UP.LEAP); this.set('rest', 2.6 + r() * .8); }
+    constructor(rand = Math.random) { Object.assign(this, { rand, t: 0, line: 46, energy: 100, wear: 0, load: .4, out: 0, x: 0, sport: 0, far: 46, snaps: 0, bows: [], poses: [], winds: 0, jumps: 0, events: [], over: null }); this.set('rest', 3.4); }
+    set(name, t) { this.phase = { name, t, len: t, age: 0, dir: this.rand() < .5 ? -1 : 1 }; if (name === 'wind') this.winds++; if (name === 'jump') this.jumps++; this.events.push({ type: name }); }
+    next() { const was = this.phase.name, r = this.rand; if (this.energy <= 0) return this.set('spent', 99); if (was === 'rest') return this.set('wind', 3 + r() * 1.2); if (was === 'wind' && this.winds % 3) return this.set('jump', UP.WARN + UP.LEAP); this.set('rest', 2.6 + r() * .8); }
     step(dt, input) {
       if (this.over || !(dt > 0)) return; const p = this.phase, name = p.name; this.t += dt; p.t -= dt; p.age += dt;
       const run = !!input.reel, lean = name === 'wind' ? clamp(-input.x * p.dir, -1, 1) : 0; this.x = ease(this.x, clamp((name === 'wind' ? p.dir * .55 : 0) + input.x * .5, -1, 1), 2.4, dt);
@@ -183,7 +183,7 @@
       if (this.load > 1) this.wear += dt * .42; else this.wear = Math.max(0, this.wear - dt * .06);
       if (this.wear >= 1) { this.wear = 0; this.snaps++; this.sport = Math.max(0, this.sport - 15); this.events.push({ type: 'snap' }); this.set('rest', 3); return; }
       if (this.t > 66 && name !== 'jump' && name !== 'spent') { this.energy = 0; this.events.push({ type: 'dinner' }); this.set('spent', 99); return; }
-      if (this.line <= 7 && name !== 'jump') { if (this.t > 44 || name === 'spent') return this.end(); this.line = 12; this.events.push({ type: 'close' }); return this.set('rest', 3.2); }
+      if (this.line <= 7 && name !== 'jump') { if (this.jumps > 3 || name === 'spent') return this.end(); this.line = 12; this.events.push({ type: 'close' }); return this.next(); } // he has seen the boat, and jumps if it is time to
       if (p === this.phase && p.t <= 0) this.next();
     }
     jump(p, input) {
@@ -194,7 +194,7 @@
       this.sport += deg + (deg && fresh ? 10 : 0); this.energy = clamp(this.energy + (deg ? 6 : 0), 0, 100); this.events.push({ type: 'pose', way: p.pose, deg, fresh });
     }
     end() { this.over = 'alongside'; this.events.push({ type: 'over' }); }
-    get pearls() { return Math.round(Math.min(90, this.sport / 4)); }
+    get pearls() { return Math.round(Math.min(90, this.sport / 5)); }
   };
   FM.POSES = POSE;
 
@@ -222,6 +222,6 @@
     const rows = [['ONE ROOM, SEA VIEW ON ALL SIDES', 30], [`RAMUNE, ${d.bottles} BOTTLES`, d.bottles], [d.lent ? `AIR, BORROWED FROM TURTLE, ${d.lent}X` : 'AIR', d.lent ? d.lent * 5 : 0], [`BUSINESS CARDS, ${d.cards} OF 3`, d.cards * 5], [`ONE SONG, ${d.song} POINTS`, 20], ['BEING FISHED FOR', d.sport ? 40 : 0], ['CARPET, WHERE HE WAS PINNED', 5]].filter(r => r[1] || r[0] === 'AIR');
     const sum = rows.reduce((a, r) => a + r[1], 0); rows.push(d.pearls >= sum ? ['TIP, WHICH HE LEFT WITHOUT A WORD', d.pearls - sum] : ['DISCOUNT, FOR A GOOD BOW', d.pearls - sum]); return rows;
   };
-  FM.PALACE_RANKS = [{ min: 0, jp: 'お客様', en: 'A GUEST' }, { min: 150, jp: '常連様', en: 'A REGULAR' }, { min: 260, jp: '若旦那', en: 'ALMOST FAMILY' }, { min: 370, jp: '竜宮名人', en: 'MASTER OF THE PALACE' }];
+  FM.PALACE_RANKS = [{ min: 0, jp: 'お客様', en: 'A GUEST' }, { min: 150, jp: '常連様', en: 'A REGULAR' }, { min: 280, jp: '若旦那', en: 'ALMOST FAMILY' }, { min: 420, jp: '竜宮名人', en: 'MASTER OF THE PALACE' }];
   FM.palaceRank = n => FM.PALACE_RANKS.filter(r => n >= r.min).pop();
 })(globalThis.FM ??= {});

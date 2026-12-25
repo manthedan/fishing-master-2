@@ -146,7 +146,7 @@
     // He is home, and it counts from here: the beard is for keeps.
     openIt(wait) {
       const { card, deep } = this; card.palace = (card.palace || 0) + 1; card.pearls = Math.max(card.pearls || 0, FM.purse(deep)); card.man = Math.max(card.man || 0, deep.man); this.deep = card.deep = null; card.beard = true; this.store();
-      this.enter('film', { list: wait ? [SAT_ON, ...SMOKE] : SMOKE, skip: 'shot', end: () => { FM.beard = card.beard; this.enter('title'); } });
+      this.enter('film', { list: wait ? [SAT_ON, ...SMOKE] : SMOKE, skip: 'shot', end: () => this.enter('title') });
     },
   });
   const BOX = ['OPEN IT', 'OPEN IT LATER'];

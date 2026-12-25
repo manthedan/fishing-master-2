@@ -2,26 +2,11 @@
    sheet, the shop, the exercises, winning, losing, and coming back another time.
    Run: node tests/cup.js */
 'use strict';
-const path = require('path'), { open, rng } = require('./stand-in'), { PEOPLE, robot } = require('./players'), dir = path.join(__dirname, '..'), SAVE = 'fishing-master-2';
-let bad = 0; const check = (what, ok, saw = '') => { if (!ok) { bad++; console.log('  FAIL', what, saw); } };
-const { FM } = open(dir), item = id => FM.SHOP.find(q => q.id === id), copy = o => JSON.parse(JSON.stringify(o));
-
-// The real game with a memory card in it, past the start-up screen, at the title.
-const game = async (card = {}, o = {}) => { const g = open(dir, { blind: 12, memory: { [SAVE]: JSON.stringify({ film: 1, ...card }) }, ...o }); await g.FM.boot({}); g.step(3); g.click('start'); g.step(60); g.tap('Space'); g.step(30); return g; };
-const until = (g, ok, frame, limit = 60 * 60 * 20) => { for (let n = 0; n < limit; n++) { if (ok(g.FM.game)) return true; frame(); } return false; };
-const player = (g, o) => robot(g, PEOPLE.skilled, rng(5), o), kept = g => JSON.parse(g.memory[SAVE]);
+const { open, rng } = require('./stand-in'), { PEOPLE, robot } = require('./players'), { dir, SAVE, copy, game, until, kept, pickFirst, LEAVE, WAYS, comeBack, check, run } = require('./desk');
+const { FM } = open(dir), item = id => FM.SHOP.find(q => q.id === id), player = (g, o) => robot(g, PEOPLE.skilled, rng(5), o);
 const weekend = (points, more = {}) => { const c = new FM.Cup(); points.forEach((p, i) => { if (i) c.nextDay(); c.endDay(p, 100); }); return Object.assign(c, more); };
 // The memory card as it is in the harbour, after the last of those days.
 const ashore = (c, catches = []) => ({ weekend: { mode: 'harbor', run: { points: 0, money: 0, catches, lost: 0, over: true, best: 0 }, clock: 17.5, cup: copy(c) } });
-const pickFirst = g => { g.step(30); g.tap('Space'); g.step(5); };
-// Three ways to leave in a hurry. A reload gives no warning at all.
-const LEAVE = { ejecting: g => { g.click('pause'); g.click('eject'); g.step(3); }, 'looking away': g => g.hide(), 'a reload': () => {} };
-// Those, and a new version of the page, which is handed the moment itself. comeBack leaves in one of these ways and goes on from there.
-const WAYS = Object.entries({ ...LEAVE, 'a new version of the page': null });
-const comeBack = async (a, leave) => {
-  if (leave) { leave(a); const b = await game(kept(a)); pickFirst(b); return b; }
-  const b = open(dir, { blind: 12, memory: a.memory }); await b.FM.boot(copy(a.FM.game.snapshot())); b.step(3); b.click('start'); b.step(5); return b;
-};
 const land = G => { G.enter('count'); Object.assign(G.count, { hits: [.03, .05, .1], done: 'win' }); G.land(); G.enter('photo'); }; // three good slaps
 
 const tests = {
@@ -69,7 +54,7 @@ const tests = {
     const b = await game(kept(g)), B = b.FM.game; check('it is not offered', B.rows[0][0] === 'CONTINUE FRIDAY', B.rows.map(r => r[0]).join()); b.step(30); b.tap('Space'); b.step(5); check('it did not go on where it was', B.mode === 'troll' && B.cup.day === 0 && B.run.points === points && B.clock >= clock, `${B.mode} ${B.run?.points} ${B.clock}`);
     b.click('pause'); b.click('eject'); b.step(5); check('ejecting lost it', kept(b).weekend?.run.points === points);
     b.click('start'); b.step(60); b.tap('Space'); b.step(40); const off = player(b, { title: 'DAY OFF' }); check('no day off', until(b, G => G.mode === 'troll' && G.run?.catches.length === 1 && !G.cup, off)); check('a day off wiped out the cup', kept(b).weekend?.run.points === points && kept(b).now?.run.catches.length === 1);
-    b.click('pause'); b.click('eject'); b.step(5); b.click('start'); until(b, G => G.mode === 'title' && G.t > .5, () => b.step()); check('not both of them are offered', B.rows.map(r => r[0]).join() === 'CONTINUE FRIDAY,CONTINUE DAY OFF,NEW ALOHA CUP,NEW DAY OFF', B.rows.map(r => r[0]).join()); const back = player(b, { title: 'CONTINUE DAY OFF' }); check('the day off does not go on', until(b, G => G.mode === 'troll', back) && !B.cup && B.run.catches.length === 1);
+    b.click('pause'); b.click('eject'); b.step(5); b.click('start'); until(b, G => G.mode === 'title' && G.t > .5, () => b.step()); check('not both of them are offered', B.rows.map(r => r[0]).join() === 'CONTINUE FRIDAY,CONTINUE DAY OFF,NEW ALOHA CUP,NEW DAY OFF,DISC 2', B.rows.map(r => r[0]).join()); const back = player(b, { title: 'CONTINUE DAY OFF' }); check('the day off does not go on', until(b, G => G.mode === 'troll', back) && !B.cup && B.run.catches.length === 1);
     check('the day off never ended', until(b, G => G.mode === 'title', off)); check('a day off used up the cup', kept(b).weekend?.cup && !kept(b).now && B.rows[0][0] === 'CONTINUE FRIDAY'); check('the day off was not counted', B.card.days === 1);
   },
   async 'the last fish of the day'() {
@@ -168,7 +153,7 @@ const tests = {
     const g = await game(ashore(weekend([12000]))), G = g.FM.game, row = () => G.rows[1][0]; g.step(30); g.tap('ArrowDown'); check('the second row is not a new cup', G.cur === 1 && row() === 'NEW ALOHA CUP', row());
     g.tap('Space'); g.step(3); check('it does not ask', G.mode === 'title' && row() === 'THROW THE OLD ONE BACK?', `${G.mode} ${row()}`); g.tap('Space'); check('a double tap is an answer', G.mode === 'title'); g.step(30); g.tap('ArrowUp'); check('looking away does not take it back', row() === 'NEW ALOHA CUP', row()); check('the old cup is gone', kept(g).weekend.cup.days[0] === 12000);
     g.tap('ArrowDown'); g.tap('Space'); g.step(30); g.tap('Space'); g.step(3); check('no new cup', G.mode === 'card' && G.cup.day === 0 && !G.cup.days.length, G.mode); const b = await game(), B = b.FM.game; b.step(30); b.tap('Space'); b.step(3); check('it asks when there is nothing to lose', B.mode === 'card', B.mode);
-    const off = await game({ ...ashore(weekend([12000])), now: { mode: 'troll', run: { points: 400 }, clock: 9 } }), O = off.FM.game, last = () => O.rows[O.rows.length - 1][0]; off.step(30); off.tap('ArrowUp'); check('no new day off', last() === 'NEW DAY OFF' && O.cur === O.rows.length - 1, last()); off.tap('Space'); check('a day off is thrown back without a word', O.mode === 'title' && last() === 'THROW THE OLD ONE BACK?' && O.rows[2][0] === 'NEW ALOHA CUP', O.rows.map(r => r[0]).join()); off.step(30); off.tap('Space'); off.step(3); check('no new day off', O.mode === 'card' && !O.cup && O.run.points === 0 && kept(off).weekend.cup.days[0] === 12000);
+    const off = await game({ ...ashore(weekend([12000])), now: { mode: 'troll', run: { points: 400 }, clock: 9 } }), O = off.FM.game, last = () => O.rows[3][0]; off.step(30); off.tap('ArrowUp'); off.tap('ArrowUp'); check('no new day off', last() === 'NEW DAY OFF' && O.cur === 3, last()); off.tap('Space'); check('a day off is thrown back without a word', O.mode === 'title' && last() === 'THROW THE OLD ONE BACK?' && O.rows[2][0] === 'NEW ALOHA CUP', O.rows.map(r => r[0]).join()); off.step(30); off.tap('Space'); off.step(3); check('no new day off', O.mode === 'card' && !O.cup && O.run.points === 0 && kept(off).weekend.cup.days[0] === 12000);
   },
   async 'winning'() {
     const c = weekend([20000, 20000, 20000]), g = await game(ashore(c)), G = g.FM.game, go = player(g); g.step(30); g.tap('Space'); g.step(5); check('no ending', until(g, G => G.mode === 'ending', go)); check('it did not count', G.card.champ === 1 && kept(g).champ === 1);
@@ -190,7 +175,4 @@ const tests = {
     W.claude = { use: async n => ({ save: async o => { saved.push([n, o.filename]); } }) }; await F.savePrint(); check('not saved', saved.join() === 'downloads,gyotaku-ahi-121lb.png' && parts.saved.textContent === 'Saved.', saved.join()); parts.print.close(); list[0].first.onclick(); check('the next print is saved already', parts.saved.textContent === '', parts.saved.textContent); let done; W.claude = { use: async () => ({ save: () => new Promise(r => { done = r; }) }) }; const slow = F.savePrint(); while (!done) await null; list[0].first.onclick(); done(); await slow; check('news of the last print on the next one', parts.saved.textContent === '', parts.saved.textContent); W.claude = { use: async () => ({ save: async () => { throw new Error('no'); } }) }; await F.savePrint(); check('a refusal is not mentioned', parts.saved.textContent === 'Not saved.'); W.claude = { use: async () => null }; await F.savePrint(); check('no way to save, and no word about it', /Press and hold/.test(parts.saved.textContent));
   },
 };
-(async () => {
-  for (const [name, f] of Object.entries(tests)) { console.log(name); try { await f(); } catch (e) { check('stopped', false, e.stack.split('\n').slice(0, 4).join('\n')); } }
-  console.log(bad ? `FAILED ${bad}` : 'All good'); process.exitCode = bad ? 1 : 0;
-})();
+run(tests);

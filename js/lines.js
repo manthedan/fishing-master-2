@@ -141,8 +141,8 @@
   // Every Japanese letter that gets painted, by typeface. The page asks for only these.
   const all = o => typeof o === 'string' ? o : Object.values(o).map(all).join(''), jp = s => [...new Set(s)].filter(c => c > '\u2000').sort().join('');
   FM.LETTERS = {
-    poster: jp(all(FM.CALLS) + all(FM.RANKS) + Object.values(FM.SPECIES).map(s => s.jp).join('') + '停電アロハ丸大漁解説実況気合礼休憩中名人モミ商店いちにさんしラジオ体操出席カード金土日よくできましたざんねん氷祭コナ・コーヒーあったか〜いつめた〜い大当たり点真珠空気枚目' + all(FM.BOARDS.neon) + all(FM.BOARDS.signs)) + ' !,-.0123456789?BILSV…',
-    film: jp(all(FM.OPENING) + all(FM.ENDING) + all(FM.TITLES) + all(FM.TITLE_OFF) + all(FM.TITLE_AGAIN) + '「」' + [FM.DEEP_TITLES, FM.PROLOGUE, FM.HOTEL, FM.HOME, FM.CARDS, FM.PALACE_RANKS, FM.BOARDS.party, FM.SONG.lines.map(l => l.jp)].map(all).join('') + '自販機慕情唄御会計宿帳点様'),
+    poster: jp(all(FM.CALLS) + all(FM.RANKS) + Object.values(FM.SPECIES).map(s => s.jp).join('') + '停電アロハ丸大漁解説実況気合礼休憩中名人モミ商店いちにさんしラジオ体操出席カード金土日よくできましたざんねん氷祭コナ・コーヒーあったか〜いつめた〜い大当たり点真珠空気枚目本日の大物' + all(FM.BOARDS.neon) + all(FM.BOARDS.signs)) + ' !,-.0123456789?BILSV…',
+    film: jp(all(FM.OPENING) + all(FM.ENDING) + all(FM.TITLES) + all(FM.TITLE_OFF) + all(FM.TITLE_AGAIN) + '「」' + [FM.DEEP_TITLES, FM.PROLOGUE, FM.HOTEL, FM.HOME, FM.CARDS, FM.PALACE_RANKS, FM.BOARDS.party, FM.SONG.lines.map(l => l.jp)].map(all).join('') + '自販機恋歌御会計済宿帳点様'),
     brush: jp(all(FM.BANZUKE) + Object.values(FM.SPECIES).map(s => s.jp).join('') + all([...FM.DAYS, FM.DAY_OFF].map(d => d.kanji)) + '蒙御免魚拓重量全長貫封度米十百千〇一二三四五六七八九点場所ハワイ島コナ沖釣人名人立会人海亀現役・拓之印') + ' ',
   };
 })(globalThis.FM ??= {});

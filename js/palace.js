@@ -85,7 +85,7 @@
       for (const [p, tilt] of [[hold, .5], [V.add(card, [-.1, 0, 0]), -.5]]) { const q = (u, v) => V.add(p, [u * .1 * Math.cos(tilt), u * .1 * Math.sin(tilt), v * .075]); w.dyn.quad(q(-1, -1), q(1, -1), q(1, 1), q(-1, 1), [0, 0, 1, 1], [1.25, 1.25, 1.2], [1.05, 1.05, 1], [0, 1, 0]); const f = (u, v) => V.add(p, [u * .09, v * .052, .08]); w.dyn.quad(f(-1, 1), f(1, 1), f(1, -1), f(-1, -1), [0, 0, 1, 1], [1.25, 1.25, 1.2]); }
       R.flush(w.dyn, { aff: 0, kind: 2 });
       const line = h => R.project([0, y(h), .1])?.[1] ?? 0; this.hud.duel(c, { his: line(c.his), low: line(c.his - c.win), mine: line(c.mine) }, this.t, this.deep.round); if (this.word && this.word.t < 2.4 && !this.hud.call) this.hud.text(this.word.str, 160, 196, { align: 'center', col: '#ffef9a' });
-      if (c.done && this.wait > 2.2) this.hud.twoCards(c.who, this.wait - 2.2); this.hud.captions(dt, 70);
+      if (c.done && this.wait > 2.2) this.hud.twoCards(c.who, this.wait - 2.2); this.hud.captions(dt, 87);
     },
   });
 

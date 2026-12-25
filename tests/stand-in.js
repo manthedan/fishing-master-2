@@ -22,10 +22,12 @@ exports.open = (dir, { seed = 11, calm = false, memory = {}, blind = 0 } = {}) =
   // The page fetches only the Japanese letters that get painted, so each has to be on the list for its typeface.
   const FACES = { '"Dela Gothic One"': 'poster', '"Noto Serif JP"': 'film', '"Yuji Boku"': 'brush' };
   const letters = (font, s) => { const face = FACES[/px ("[^"]+")/.exec(font)?.[1]], list = W.FM.LETTERS?.[face]; if (list) for (const c of String(s)) if (c !== ' ' && !list.includes(c)) note(`the letter ${c} is painted in the ${face} face and never fetched`); };
-  const flat = canvas => new Proxy({ canvas, font: '10px x' }, {
+  const flat = canvas => new Proxy({ canvas, font: '10px x', here: [0, 0, 1], kept: [] }, { // here: how far the origin has been moved, and the scale
     get(o, k) {
       if (k in o) return o[k];
-      const name = String(k);
+      const name = String(k), [X, Y, K] = o.here;
+      if (name === 'save') return () => { o.kept.push(o.here); };
+      if (name === 'restore') return () => { o.here = o.kept.pop() || o.here; };
       if (name === 'measureText') return s => ({ width: wide(o.font, s) });
       if (/^(create|get)ImageData$/.test(name)) return (...a) => { const [w, h] = a.slice(-2); return { data: new Uint8ClampedArray(w * h * 4), width: w, height: h }; };
       if (/Gradient$/.test(name)) return (...a) => {
@@ -35,6 +37,7 @@ exports.open = (dir, { seed = 11, calm = false, memory = {}, blind = 0 } = {}) =
       return (...a) => {
         if (/^(fill|stroke)Text$/.test(name)) letters(o.font, a[0]);
         if (a.some(x => typeof x === 'number' && !finite(x))) note(`${name} given a broken number in ${mode()}`);
+        if (name === 'translate') o.here = [X + a[0] * K, Y + a[1] * K, K]; if (name === 'scale') o.here = [X, Y, K * a[1]];
         if (name === 'arc' && a[2] < 0 || name === 'ellipse' && (a[2] < 0 || a[3] < 0)) throw new RangeError(name + ' with a negative radius');
         if (name === 'drawImage' && !(a[0].width > 0 && a[0].height > 0)) throw new Error('drawImage from an empty canvas');
       };
@@ -112,19 +115,20 @@ exports.open = (dir, { seed = 11, calm = false, memory = {}, blind = 0 } = {}) =
 
   // ---------- Lettering: note what leaves the screen, and what sits on something else for long ----------
   const H = FM.HUD.prototype, { text, big, mincho } = H, streak = new Map(), plain = s => String(s).replace(/\d/g, '#'), real = hud => hud.canvas === parts.hud; // the films also draw on screens of their own
+  const put = (hud, b) => { const [X, Y, K] = hud.g.here; boxes.push({ s: b.s, x0: X + b.x0 * K, x1: X + b.x1 * K, y0: Y + b.y0 * K, y1: Y + b.y1 * K }); };
   H.text = function (s, x, y, o = {}) {
     const k = o.s || 1, w = String(s).length * 6 * k - k, x0 = o.align === 'center' ? x - w / 2 : o.align === 'right' ? x - w : x;
-    if (real(this)) boxes.push({ s: y === 229 ? '(commentary)' : plain(s), x0, x1: x0 + w, y0: y, y1: y + 7 * k });
+    if (real(this)) put(this, { s: y === 229 ? '(commentary)' : plain(s), x0, x1: x0 + w, y0: y, y1: y + 7 * k });
     return text.call(this, s, x, y, o);
   };
   H.big = function (s, x, y, px, o = {}) {
-    const w = wide(px + 'px', s), k = Math.min(1, (o.max || 306) / (w + 10)), h = px * .92 * k;
-    if (real(this) && (o.alpha ?? 1) > .3) boxes.push({ s: plain(s), x0: x - w * k / 2, x1: x + w * k / 2, y0: y - h / 2, y1: y + h / 2 });
+    const w = wide(px + 'px', s), k = Math.min(1, (o.max || 306) / (w + 10)), h = px * .92 * k, x0 = o.align === 'right' ? x - w * k : x - w * k / 2;
+    if (real(this) && (o.alpha ?? 1) > .3) put(this, { s: plain(s), x0, x1: x0 + w * k, y0: y - h / 2, y1: y + h / 2 });
     return big.call(this, s, x, y, px, o);
   };
   H.mincho = function (s, x, y, px, o = {}) {
     const w = Math.min(px * [...s].length * (o.squeeze || 1), o.max || 296), x0 = o.align === 'left' ? x : o.align === 'right' ? x - w : x - w / 2;
-    if (real(this) && (o.alpha ?? 1) > .3 && o.col !== '#000') boxes.push({ s, x0, x1: x0 + w, y0: y - px * .46, y1: y + px * .46 }); // the black one is a shadow
+    if (real(this) && (o.alpha ?? 1) > .3 && o.col !== '#000') put(this, { s, x0, x1: x0 + w, y0: y - px * .46, y1: y + px * .46 }); // the black one is a shadow
     return mincho.call(this, s, x, y, px, o);
   };
   if (blind) for (const k of Object.getOwnPropertyNames(FM.Game.prototype)) if (k.startsWith('draw_')) { const draw = FM.Game.prototype[k]; let n = 0; FM.Game.prototype[k] = function (dt) { if (n++ % blind === 0) draw.call(this, dt); }; }
@@ -133,6 +137,7 @@ exports.open = (dir, { seed = 11, calm = false, memory = {}, blind = 0 } = {}) =
     for (const b of boxes) if (b.x0 < 0 || b.x1 > c.width || b.y0 < 0 || b.y1 > c.height) now.add(`off the screen in ${mode()}: "${b.s}" ${b.x0.toFixed(0)}..${b.x1.toFixed(0)}, ${b.y0.toFixed(0)}..${b.y1.toFixed(0)}`);
     for (let i = 0; i < boxes.length; i++) for (let j = 0; j < i; j++) {
       const a = boxes[i], b = boxes[j], w = Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0), h = Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0);
+      if (a.s === b.s && a.x0 === b.x0 && a.y0 === b.y0) continue; // the words of a song, half of them coloured in
       if (w > 2 && h > 2) now.add(`overlap in ${mode()}: "${b.s}" and "${a.s}"`);
     }
     for (const k of streak.keys()) if (!now.has(k)) streak.delete(k);
