@@ -18,15 +18,31 @@
   const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d', { willReadFrequently: true }); return c; };
 
   // Paint a canvas one pixel at a time. fn(u, v, x, y) returns [r, g, b, a] from 0 to 1.
-  function paint(w, h, fn) {
-    const c = canvas(w, h), g = c.getContext('2d'), image = g.createImageData(w, h), d = image.data; // which rounds, and stops at 0 and 255, by itself
+  const paint = (w, h, fn) => board(w, h, g => {
+    const image = g.createImageData(w, h), d = image.data; // which rounds, and stops at 0 and 255, by itself
     for (let y = 0, k = 0; y < h; y++) for (let x = 0; x < w; x++, k += 4) {
       const p = fn((x + .5) / w, (y + .5) / h, x, y);
       d[k] = p[0] * 255; d[k + 1] = p[1] * 255; d[k + 2] = p[2] * 255; d[k + 3] = p.length > 3 ? p[3] * 255 : 255;
     }
     g.putImageData(image, 0, 0);
-    return c;
-  }
+  });
+
+  // ---------- The brush: a few strokes, the colour first ----------
+
+  const stroked = (g, col, wide) => { g.strokeStyle = col; g.lineWidth = wide; };
+  const path = (g, pts) => { g.beginPath(); pts.forEach((p, i) => i ? g.lineTo(...p) : g.moveTo(...p)); };
+  const block = (g, col, x, y, w, h) => { g.fillStyle = col; g.fillRect(x, y, w, h); }, frame = (g, col, wide, x, y, w, h) => { stroked(g, col, wide); g.strokeRect(x, y, w, h); };
+  const disc = (g, col, x, y, r, from = 0, to = 7) => { g.fillStyle = col; g.beginPath(); g.arc(x, y, r, from, to); g.fill(); }, ring = (g, col, wide, x, y, r, from = 0, to = 7) => { stroked(g, col, wide); g.beginPath(); g.arc(x, y, r, from, to); g.stroke(); };
+  const oval = (g, col, x, y, a, b, turn = 0) => { g.fillStyle = col; g.beginPath(); g.ellipse(x, y, a, b, turn, 0, 7); g.fill(); };
+  const shape = (g, col, ...pts) => { g.fillStyle = col; path(g, pts); g.fill(); }, stroke = (g, col, wide, ...pts) => { stroked(g, col, wide); path(g, pts); g.stroke(); };
+  const word = (g, str, x, y, font, col, max) => { g.font = font; g.fillStyle = col; g.fillText(str, x, y, max); };
+  const within = (g, x, y, turn, fn) => { g.save(); g.translate(x, y); g.rotate(turn); fn(); g.restore(); };
+  // A new canvas, and what is on it. Words are written round their middle.
+  const board = (w, h, fn) => { const c = canvas(w, h), g = c.getContext('2d'); g.textAlign = 'center'; g.textBaseline = 'middle'; fn(g); return c; };
+  // Something soft and round, a colour that changes on its way down, and the waves that every cloth in Japan has somewhere.
+  const puff = (g, x, y, r, up, from, to) => { const o = g.createRadialGradient(x, y - up, 0, x, y, r); o.addColorStop(0, from); o.addColorStop(1, to); block(g, o, x - r, y - r, r * 2, r * 2); };
+  const shade = (g, h, top, at, mid, foot) => { const o = g.createLinearGradient(0, 0, 0, h); o.addColorStop(0, top); o.addColorStop(at, mid); o.addColorStop(1, foot); return o; };
+  const waves = (n, rows, w, y, h, fn) => { for (let j = 0; j < rows; j++) for (let i = -1; i < n; i++) fn(i * w + j % 2 * (w >> 1), y + j * h); };
 
   // Smooth noise that tiles every `n` cells, a power of two. Called for every dot, so it makes nothing.
   const part = u => { u += 1 - Math.trunc(u); return u - Math.floor(u); };
@@ -101,20 +117,20 @@
       return p;
     });
     const g = c.getContext('2d'), ink = '#1b1210';
-    const both = f => { for (const s of [-1, 1]) { g.save(); g.translate(128, 0); g.scale(s, 1); f(); g.restore(); } };
+    const both = f => { for (const s of [-1, 1]) { within(g, 128, 0, 0, () => { g.scale(s, 1); f(); }); } };
     const line = (w, col, ...pts) => { g.strokeStyle = col; g.lineWidth = w; g.lineCap = 'round'; g.lineJoin = 'round'; g.beginPath(); pts.forEach((p, i) => i ? g.lineTo(...p) : g.moveTo(...p)); g.stroke(); };
     both(() => {
       if (look === 'fierce') line(6.5, ink, [6.5, 56], [16, 49.5], [29, 46]); else line(5.5, ink, [8, 53], [17, 48], [28, 50.5]); // brows, drawn down with resolve
       if (look === 'shut') line(2.6, ink, [9.5, 60], [17, 62.5], [25, 60]);
       else {
-        g.fillStyle = '#f3ece2'; g.beginPath(); g.ellipse(17, 60.5, 7, 3, .05, 0, 7); g.fill();
-        g.fillStyle = '#120b0a'; g.beginPath(); g.arc(16, 60, 3.1, 0, 7); g.fill();
-        g.fillStyle = '#fff'; g.fillRect(16, 58, look ? 3 : 2, look ? 2 : 1);
+        oval(g, '#f3ece2', 17, 60.5, 7, 3, .05);
+        disc(g, '#120b0a', 16, 60, 3.1);
+        block(g, '#fff', 16, 58, look ? 3 : 2, look ? 2 : 1);
         line(2.4, ink, [9.5, 60], [16, 56.8], [25, 59.5]);
       }
       line(1.4, '#8a4c33', [11, 65], [18, 66.5], [24, 64]);
       line(1.6, '#7a412c', [11, 85], [15, 91], [16, 97]);                         // smile lines he has never used
-      g.fillStyle = '#5a2c20'; g.beginPath(); g.ellipse(4.5, 84.5, 2.6, 1.5, 0, 0, 7); g.fill();
+      oval(g, '#5a2c20', 4.5, 84.5, 2.6, 1.5);
     });
     line(4.6, '#b0604a', [118, 98.5], [128, 99.5], [138, 98.5]);
     line(1.8, '#4f211a', [114.5, 97.5], [122, 96.6], [128, 97.4], [134, 96.6], [141.5, 97.5]);
@@ -138,51 +154,27 @@
   }
 
   // Two soft cumulus side by side.
-  function cloudTex() {
-    const c = canvas(256, 64), g = c.getContext('2d'), r = FM.rng(21);
+  const cloudTex = () => board(256, 64, g => {
+    const r = FM.rng(21);
     for (let k = 0; k < 2; k++) for (let i = 0; i < 46; i++) {
-      const t = r(), x = k * 128 + 22 + t * 84, hump = Math.sin(t * Math.PI), y = 47 - r() * 30 * hump, q = 5 + r() * 11 * (.4 + hump * .6);
-      const shade = Math.round(255 - 38 * clamp((y - 24) / 26));
-      const o = g.createRadialGradient(x, y - q * .2, 0, x, y, q);
-      o.addColorStop(0, `rgba(${shade},${shade + (255 - shade) / 2 | 0},255,.62)`); o.addColorStop(1, `rgba(${shade},${shade},255,0)`);
-      g.fillStyle = o; g.fillRect(x - q, y - q, q * 2, q * 2);
+      const t = r(), hump = Math.sin(t * Math.PI), y = 47 - r() * 30 * hump, q = 5 + r() * 11 * (.4 + hump * .6), shade = Math.round(255 - 38 * clamp((y - 24) / 26));
+      puff(g, k * 128 + 22 + t * 84, y, q, q * .2, `rgba(${shade},${shade + (255 - shade) / 2 | 0},255,.62)`, `rgba(${shade},${shade},255,0)`);
     }
-    return c;
-  }
+  });
 
   // Four cells: foam puff, flying drops, ring on the water, flower petal.
-  function sprayTex() {
-    const c = canvas(128, 128), g = c.getContext('2d'), r = FM.rng(33);
-    for (let i = 0; i < 40; i++) {
-      const a = r() * 6.28, d = r() * 20, x = 32 + Math.cos(a) * d, y = 32 + Math.sin(a) * d, q = 4 + r() * 8;
-      const o = g.createRadialGradient(x, y, 0, x, y, q);
-      o.addColorStop(0, 'rgba(255,255,255,.55)'); o.addColorStop(1, 'rgba(225,240,255,0)');
-      g.fillStyle = o; g.fillRect(x - q, y - q, q * 2, q * 2);
-    }
-    g.fillStyle = '#fff';
-    for (let i = 0; i < 70; i++) {
-      const a = r() * 6.28, d = Math.sqrt(r()) * 28, q = 1 + r() * 2.6;
-      g.globalAlpha = .55 + r() * .45; g.fillRect(96 + Math.cos(a) * d | 0, 32 + Math.sin(a) * d | 0, q, q);
-    }
+  const sprayTex = () => board(128, 128, g => {
+    const r = FM.rng(33), some = (n, fn) => { for (let i = 0; i < n; i++) { const a = r() * 6.28; fn(Math.cos(a), Math.sin(a)); } };
+    some(40, (x, y) => { const d = r() * 20; puff(g, 32 + x * d, 32 + y * d, 4 + r() * 8, 0, 'rgba(255,255,255,.55)', 'rgba(225,240,255,0)'); });
+    some(70, (x, y) => { const d = Math.sqrt(r()) * 28, q = 1 + r() * 2.6; g.globalAlpha = .55 + r() * .45; block(g, '#fff', 96 + x * d | 0, 32 + y * d | 0, q, q); });
     g.globalAlpha = 1;
-    for (let i = 0; i < 150; i++) {
-      const a = r() * 6.28, d = 22 + r() * 7;
-      g.fillStyle = `rgba(255,255,255,${.25 + r() * .5})`; g.fillRect(32 + Math.cos(a) * d, 96 + Math.sin(a) * d, 3, 3);
-    }
-    for (let i = 0; i < 5; i++) {
-      g.save(); g.translate(96, 96); g.rotate(i * 1.2566); g.fillStyle = '#fff7ef';
-      g.beginPath(); g.ellipse(0, -14, 8, 13, 0, 0, 7); g.fill();
-      g.fillStyle = '#ffd34d'; g.beginPath(); g.ellipse(0, -5, 4, 7, 0, 0, 7); g.fill(); g.restore();
-    }
-    return c;
-  }
+    some(150, (x, y) => { const d = 22 + r() * 7; block(g, `rgba(255,255,255,${.25 + r() * .5})`, 32 + x * d, 96 + y * d, 3, 3); });
+    for (let i = 0; i < 5; i++) within(g, 96, 96, i * 1.2566, () => { oval(g, '#fff7ef', 0, -14, 8, 13); oval(g, '#ffd34d', 0, -5, 4, 7); });
+  });
 
   function foamTex() {
     const a = noise(8, 41), b = noise(16, 42);
-    return paint(64, 64, (u, v) => {
-      const h = a(u, v) * .55 + b(u, v) * .45;
-      return [1, 1, 1, clamp((h - .4) * 3.2) * .95];
-    });
+    return paint(64, 64, (u, v) => [1, 1, 1, clamp((a(u, v) * .55 + b(u, v) * .45 - .4) * 3.2) * .95]);
   }
 
   // ---------- The Aloha Maru ----------
@@ -192,95 +184,68 @@
     return paint(32, 32, (u, v, x, y) => { const k = (y % 8 === 0 ? .8 : 1) * (.95 + r() * .06); return [.8 * k, .62 * k, .42 * k]; });
   }
 
-  const JP = '"Dela Gothic One", "Hiragino Kaku Gothic StdN", "Noto Sans CJK JP", sans-serif';
-  FM.JPFONT = JP;
+  const JP = FM.JPFONT = '"Dela Gothic One", "Hiragino Kaku Gothic StdN", "Noto Sans CJK JP", sans-serif', RED = '#d8331c', DEEP = '#14285f';
 
-  function transomTex() {
-    const c = canvas(256, 64), g = c.getContext('2d');
-    g.fillStyle = '#f4f6f8'; g.fillRect(0, 0, 256, 64);
-    g.fillStyle = '#1b3f96'; g.fillRect(0, 53, 256, 11);
-    g.fillStyle = '#d8331c'; g.fillRect(0, 50, 256, 2);
-    g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.fillStyle = '#14285f'; g.font = '30px ' + JP; g.fillText('アロハ丸', 128, 19);
-    g.font = 'italic 700 11px Jost, sans-serif'; g.fillText('ALOHA MARU    KONA, HAWAIʻI', 128, 42);
-    return c;
-  }
+  const transomTex = () => board(256, 64, g => {
+    block(g, '#f4f6f8', 0, 0, 256, 64); block(g, '#1b3f96', 0, 53, 256, 11); block(g, RED, 0, 50, 256, 2);
+    word(g, 'アロハ丸', 128, 19, '30px ' + JP, DEEP); word(g, 'ALOHA MARU    KONA, HAWAIʻI', 128, 42, 'italic 700 11px Jost, sans-serif', DEEP);
+  });
 
   // A tairyō-bata, the flag a Japanese boat flies home under after a big catch.
-  function flagTex() {
-    const c = canvas(256, 128), g = c.getContext('2d');
-    const sky = g.createLinearGradient(0, 0, 0, 128);
-    sky.addColorStop(0, '#e2482a'); sky.addColorStop(.55, '#f2a53a'); sky.addColorStop(1, '#f6d66b');
-    g.fillStyle = sky; g.fillRect(0, 0, 256, 128);
-    for (let row = 0; row < 4; row++) for (let i = -1; i < 9; i++) {
-      const x = i * 32 + (row % 2) * 16, y = 100 + row * 11;
-      ['#123a8c', '#fff', '#1f62c4', '#fff', '#3f97dd'].forEach((q, k) => { g.fillStyle = q; g.beginPath(); g.arc(x, y + 10, 18 - k * 3.4, Math.PI, 0); g.fill(); });
-    }
-    g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '66px ' + JP; g.lineJoin = 'round';
-    g.lineWidth = 12; g.strokeStyle = '#fff'; g.strokeText('大漁', 128, 48);
-    g.lineWidth = 6; g.strokeStyle = '#14285f'; g.strokeText('大漁', 128, 48);
-    g.fillStyle = '#fff'; g.fillText('大漁', 128, 48);
-    g.strokeStyle = '#14285f'; g.lineWidth = 5; g.strokeRect(2, 2, 252, 124);
-    return c;
-  }
+  const flagTex = () => board(256, 128, g => {
+    block(g, shade(g, 128, '#e2482a', .55, '#f2a53a', '#f6d66b'), 0, 0, 256, 128);
+    waves(9, 4, 32, 110, 11, (x, y) => ['#123a8c', '#fff', '#1f62c4', '#fff', '#3f97dd'].forEach((q, k) => disc(g, q, x, y, 18 - k * 3.4, Math.PI, 0)));
+    g.font = '66px ' + JP; g.lineJoin = 'round';
+    for (const [w, col] of [[12, '#fff'], [6, DEEP]]) { g.lineWidth = w; g.strokeStyle = col; g.strokeText('大漁', 128, 48); }
+    word(g, '大漁', 128, 48, g.font, '#fff'); frame(g, DEEP, 5, 2, 2, 252, 124);
+  });
 
+  // The referee's shirt: a turtle shell in black and white stripes.
   function honuTex() {
     const n = noise(8, 61);
-    // The referee's shirt: a turtle shell in black and white stripes.
-    return paint(64, 64, (u, v) => {
-      const s = Math.floor(u * 10) % 2 ? .94 : .1, k = .92 + .16 * n(u, v);
-      return [s * k, s * k, s * k];
-    });
+    return paint(64, 64, (u, v) => { const s = (Math.floor(u * 10) % 2 ? .94 : .1) * (.92 + .16 * n(u, v)); return [s, s, s]; });
   }
 
   // ---------- Cloth, paper and one machine ----------
 
   // Five petals and a long stamen, the flower on every shirt in the islands.
-  const hibiscus = (g, x, y, r, turn, petal, heart) => {
-    g.save(); g.translate(x, y); g.rotate(turn);
-    for (let k = 0; k < 5; k++) { g.save(); g.rotate(k * 1.2566); g.fillStyle = petal; g.beginPath(); g.ellipse(-r * .2, -r * .56, r * .36, r * .5, -.3, 0, 7); g.ellipse(r * .2, -r * .56, r * .36, r * .5, .3, 0, 7); g.fill(); g.restore(); }
-    g.strokeStyle = heart; g.lineWidth = Math.max(1, r * .14); g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(r * .3, -r * .2, r * .62, -r * .16); g.stroke(); g.restore();
-  };
-  FM.hibiscus = hibiscus;
+  const hibiscus = (g, x, y, r, turn, petal, heart) => within(g, x, y, turn, () => {
+    for (let k = 0; k < 5; k++) within(g, 0, 0, k * 1.2566, () => { g.fillStyle = petal; g.beginPath(); for (const s of [-1, 1]) g.ellipse(r * .2 * s, -r * .56, r * .36, r * .5, .3 * s, 0, 7); g.fill(); });
+    g.strokeStyle = heart; g.lineWidth = Math.max(1, r * .14); g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(r * .3, -r * .2, r * .62, -r * .16); g.stroke();
+  });
 
-  function alohaTex() { // $19.98. The front is u = .5, and the collar is cut away.
-    const c = canvas(128, 128), g = c.getContext('2d');
-    g.fillStyle = '#c3261c'; g.fillRect(0, 0, 128, 128);
-    for (const [x, y, a] of [[16, 30, 0], [52, 58, 1], [84, 34, 2.1], [112, 66, .4], [22, 84, 1.4], [70, 98, 2.6], [104, 112, .9], [40, 118, .2], [64, 14, 1.8]]) for (const ox of [-128, 0, 128]) { g.fillStyle = '#2f7a3d'; g.beginPath(); g.ellipse(x + ox + 12, y + 8, 11, 4, a, 0, 7); g.fill(); hibiscus(g, x + ox, y, 14, a, '#fff3ea', '#f6b22e'); }
-    g.fillStyle = '#8f170f'; g.fillRect(63, 34, 2, 94); g.fillStyle = '#fff'; for (let y = 44; y < 128; y += 17) g.fillRect(65, y, 3, 3);
-    g.globalCompositeOperation = 'destination-out'; g.beginPath(); g.moveTo(47, 0); g.lineTo(64, 36); g.lineTo(81, 0); g.fill(); g.globalCompositeOperation = 'source-over';
-    g.strokeStyle = '#ffd9c9'; g.lineWidth = 3; g.beginPath(); g.moveTo(45, 0); g.lineTo(63, 37); g.lineTo(83, 0); g.stroke();
-    return c;
-  }
+  const alohaTex = () => board(128, 128, g => { // $19.98. The front is u = .5, and the collar is cut away.
+    block(g, '#c3261c', 0, 0, 128, 128);
+    for (const [x, y, a] of [[16, 30, 0], [52, 58, 1], [84, 34, 2.1], [112, 66, .4], [22, 84, 1.4], [70, 98, 2.6], [104, 112, .9], [40, 118, .2], [64, 14, 1.8]]) for (const ox of [-128, 0, 128]) { oval(g, '#2f7a3d', x + ox + 12, y + 8, 11, 4, a); hibiscus(g, x + ox, y, 14, a, '#fff3ea', '#f6b22e'); }
+    block(g, '#8f170f', 63, 34, 2, 94); for (let y = 44; y < 128; y += 17) block(g, '#fff', 65, y, 3, 3);
+    g.globalCompositeOperation = 'destination-out'; shape(g, '#fff', [47, 0], [64, 36], [81, 0]); g.globalCompositeOperation = 'source-over';
+    stroke(g, '#ffd9c9', 3, [45, 0], [63, 37], [83, 0]);
+  });
 
-  function vendTex() {
-    const c = canvas(128, 256), g = c.getContext('2d'), cans = ['#5a2d14', '#d8331c', '#5a2d14', '#1f62c4', '#e9b52c', '#2f8a4c'];
-    g.fillStyle = '#d5291b'; g.fillRect(0, 0, 128, 256); g.fillStyle = '#fff'; g.fillRect(0, 0, 128, 27); g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.fillStyle = '#d5291b'; g.font = '16px ' + JP; g.fillText('コナ・コーヒー', 64, 14);
-    g.fillStyle = '#fbfdff'; g.fillRect(9, 34, 110, 112);
-    for (let row = 0; row < 2; row++) {
-      for (let i = 0; i < 6; i++) { const x = 13 + i * 17.4, y = 40 + row * 53; g.fillStyle = '#c9ced6'; g.fillRect(x, y, 14, 27); g.fillStyle = cans[(i + row * 2) % 6]; g.fillRect(x, y + 3, 14, 21); g.fillStyle = '#fff8'; g.fillRect(x + 2, y + 3, 3, 21); g.fillStyle = row ? '#1f62c4' : '#d8331c'; g.fillRect(x, y + 29, 14, 4); }
-      g.fillStyle = row ? '#1f62c4' : '#d8331c'; g.fillRect(9, 75 + row * 53, 110, 13); g.fillStyle = '#fff'; g.font = '10px ' + JP; g.fillText(row ? 'つめた〜い' : 'あったか〜い', 64, 82 + row * 53);
-    }
-    g.fillStyle = '#a51d12'; g.fillRect(9, 154, 110, 30); g.fillStyle = '#e9edf2'; g.fillRect(90, 158, 22, 22); g.fillStyle = '#14285f'; g.fillRect(99, 161, 4, 11); g.fillStyle = '#ffe36a'; g.font = '13px ' + JP; g.fillText('大当たり', 48, 169);
-    g.fillStyle = '#2a0f0c'; g.fillRect(18, 200, 92, 34); g.fillStyle = '#6a1c14'; g.fillRect(18, 200, 92, 8); g.fillStyle = '#7f150d'; g.fillRect(0, 244, 128, 12);
-    return c;
-  }
+  const vendTex = () => board(128, 256, g => {
+    const cans = ['#5a2d14', RED, '#5a2d14', '#1f62c4', '#e9b52c', '#2f8a4c'];
+    block(g, '#d5291b', 0, 0, 128, 256); block(g, '#fff', 0, 0, 128, 27); word(g, 'コナ・コーヒー', 64, 14, '16px ' + JP, '#d5291b');
+    block(g, '#fbfdff', 9, 34, 110, 112);
+    ['あったか〜い', 'つめた〜い'].forEach((temper, row) => { // the row for summer and the row for the rest of the year
+      const col = row ? '#1f62c4' : RED;
+      for (let i = 0; i < 6; i++) { const x = 13 + i * 17.4, y = 40 + row * 53; block(g, '#c9ced6', x, y, 14, 27); block(g, cans[(i + row * 2) % 6], x, y + 3, 14, 21); block(g, '#fff8', x + 2, y + 3, 3, 21); block(g, col, x, y + 29, 14, 4); }
+      block(g, col, 9, 75 + row * 53, 110, 13); word(g, temper, 64, 82 + row * 53, '10px ' + JP, '#fff');
+    });
+    block(g, '#a51d12', 9, 154, 110, 30); block(g, '#e9edf2', 90, 158, 22, 22); block(g, DEEP, 99, 161, 4, 11); word(g, '大当たり', 48, 169, '13px ' + JP, '#ffe36a');
+    block(g, '#2a0f0c', 18, 200, 92, 34); block(g, '#6a1c14', 18, 200, 92, 8); block(g, '#7f150d', 0, 244, 128, 12);
+  });
 
   // Shop curtain, shave-ice flag, paper lantern.
-  function norenTex() {
-    const c = canvas(128, 32), g = c.getContext('2d'); g.fillStyle = '#1c2f6e'; g.fillRect(0, 0, 128, 32); g.fillStyle = '#fff'; g.font = '21px ' + JP; g.textAlign = 'center'; g.textBaseline = 'middle';
-    ['モ', 'ミ', '商', '店'].forEach((q, i) => g.fillText(q, 16 + i * 32, 17)); g.clearRect(31, 9, 2, 23); g.clearRect(63, 9, 2, 23); g.clearRect(95, 9, 2, 23); return c;
-  }
-  function iceTex() {
-    const c = canvas(64, 128), g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 64, 128);
-    for (let j = 0; j < 4; j++) for (let i = -1; i < 5; i++) ['#1f62c4', '#fff', '#3f97dd'].forEach((q, k) => { g.fillStyle = q; g.beginPath(); g.arc(i * 18 + j % 2 * 9, 104 + j * 9, 11 - k * 3.6, Math.PI, 0); g.fill(); });
-    g.fillStyle = '#d8331c'; g.font = '54px ' + JP; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('氷', 32, 47); g.lineWidth = 3; g.strokeStyle = '#d8331c'; g.strokeRect(2, 2, 60, 124); return c;
-  }
-  function lampTex() {
-    const c = canvas(128, 64), g = c.getContext('2d'), f = g.createLinearGradient(0, 0, 0, 64); f.addColorStop(0, '#f08a3c'); f.addColorStop(.5, '#fff0c0'); f.addColorStop(1, '#ef7a34'); g.fillStyle = f; g.fillRect(0, 0, 128, 64);
-    g.fillStyle = 'rgba(150,60,20,.35)'; for (let y = 3; y < 64; y += 7) g.fillRect(0, y, 128, 1); g.fillStyle = '#c3261c'; g.font = '34px ' + JP; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('祭', 32, 33); g.fillText('祭', 96, 33); return c;
-  }
+  const norenTex = () => board(128, 32, g => {
+    block(g, '#1c2f6e', 0, 0, 128, 32); ['モ', 'ミ', '商', '店'].forEach((q, i) => word(g, q, 16 + i * 32, 17, '21px ' + JP, '#fff')); for (const x of [31, 63, 95]) g.clearRect(x, 9, 2, 23);
+  });
+  const iceTex = () => board(64, 128, g => {
+    block(g, '#fff', 0, 0, 64, 128); waves(5, 4, 18, 104, 9, (x, y) => ['#1f62c4', '#fff', '#3f97dd'].forEach((q, k) => disc(g, q, x, y, 11 - k * 3.6, Math.PI, 0)));
+    word(g, '氷', 32, 47, '54px ' + JP, RED); frame(g, RED, 3, 2, 2, 60, 124);
+  });
+  const lampTex = () => board(128, 64, g => {
+    block(g, shade(g, 64, '#f08a3c', .5, '#fff0c0', '#ef7a34'), 0, 0, 128, 64); for (let y = 3; y < 64; y += 7) block(g, 'rgba(150,60,20,.35)', 0, y, 128, 1); for (const x of [32, 96]) word(g, '祭', x, 33, '34px ' + JP, '#c3261c');
+  });
 
   // ---------- Fish: u runs back, flank, belly, flank, back. v runs head to tail. ----------
 
@@ -339,7 +304,7 @@
 
   // Seen from far away too, and so kept in smaller sizes as well.
   const far = c => Object.assign(c, { far: true });
-  Object.assign(FM, { paint, noise, canvas, far });
+  Object.assign(FM, { paint, noise, canvas, far, board, block, frame, disc, ring, oval, shape, stroke, word, within, waves, hibiscus });
   const scales = k => { const n = noise(16, 70 + k.length); return paint(64, 128, (u, v) => FISH[k](u, v, n)); };
   // What is on the cover is painted here and now, while the other files are still on their way.
   const cover = { skin: skinTex(), torso: torsoTex(), face: faceTex(), sea: far(seaTex()), cloud: cloudTex(), spray: sprayTex(), foam: foamTex(), deck: deckTex(), marlin: scales('marlin') };

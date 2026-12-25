@@ -3,7 +3,7 @@
    cover is here too. film.js and shore.js add what happens before and after. */
 (FM => {
   'use strict';
-  const { V, M, clamp, mix, ease, seaH } = FM;
+  const { V, M, clamp, mix, ease, seaH, block } = FM;
   const { WARN, APEX, LEAP } = FM.JUMP;
   const $ = id => document.getElementById(id);
   // The cover: deep summer blue, hard sun, the marlin hanging clear of the rod.
@@ -46,7 +46,7 @@
       if (this.wipe > 0) { // venetian wipe between scenes
         g.fillStyle = '#0c1638'; for (let y = 0; y < H; y += 16) g.fillRect(0, y, W, 16 * clamp(this.wipe));
       }
-      if (this.paused) { g.fillStyle = 'rgba(8,14,40,.6)'; g.fillRect(0, 0, W, H); this.hud.big('休憩中', W / 2, 104, 44); this.hud.text('PAUSED. ' + FM.KEY.resume, W / 2, 138, { align: 'center' }); }
+      if (this.paused) { block(g, 'rgba(8,14,40,.6)', 0, 0, W, H); this.hud.big('休憩中', W / 2, 104, 44); this.hud.text('PAUSED. ' + FM.KEY.resume, W / 2, 138, { align: 'center' }); }
     }
 
     say(name, hold, cool) { this.hud.say(name, hold, cool); this.tell(FM.CALLS[name]?.[1]); }
@@ -338,7 +338,7 @@
       const m = w.drawCatch(c.sp.model, stands ? [1.3, FM.DECK + .06 + len * .3, 1] : [.9, 2.2, .85], stands ? [-.22, 0, 1] : [1, .05, .14], len, { roll: stands ? 0 : Math.sin(t * 1.4) * .1, swim: .25, speed: 3, still: true }); w.drawLei(m, c.sp.model);
       w.drawMaster(boat, { lift: 1.22, swing: -.55, twist: .1, turn: .06, lean: .06, load: 0, crank: 1, lei: true, pull: [-3, 6, 3] }); w.drawSpray();
       this.hud.photo(c, this.t);
-      const g = this.hud.g, k = calm ? 0 : 1 - this.t * 2.6; if (k > 0) { g.fillStyle = `rgba(255,255,255,${k})`; g.fillRect(0, 0, 320, 240); }
+      const g = this.hud.g, k = calm ? 0 : 1 - this.t * 2.6; if (k > 0) { block(g, `rgba(255,255,255,${k})`, 0, 0, 320, 240); }
       if (this.t > 2.6 && FM.blink(this.t, 2)) this.hud.text(`PRESS ${FM.KEY.reel}`, 160, 232, { align: 'center', col: '#0c1638', edge: null });
     }
 

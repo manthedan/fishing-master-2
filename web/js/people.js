@@ -3,34 +3,31 @@
    exercise or dance at once. Local space: feet at 0, facing +z. */
 (FM => {
   'use strict';
-  const { V, M, clamp, mix } = FM;
+  const { V, M, mix, board, block, oval } = FM;
 
   // ---------- Faces and cloth ----------
 
   // A face wraps round the head: the front is u = .5, the chin is at the bottom.
-  function mug({ skin, hair, eyes = 'dot', burn, mouth = 1 }) {
-    const c = FM.canvas(64, 64), g = c.getContext('2d'), ink = '#1b1210';
-    g.fillStyle = skin; g.fillRect(0, 0, 64, 64);
-    if (burn) { g.fillStyle = burn; g.fillRect(32, 0, 32, 64); }
-    if (hair) { g.fillStyle = hair; g.fillRect(0, 0, 64, 13); g.fillRect(0, 0, 17, 46); g.fillRect(47, 0, 17, 46); }
+  const mug = ({ skin, hair, eyes = 'dot', burn, mouth = 1 }) => board(64, 64, g => {
+    const ink = '#1b1210';
+    block(g, skin, 0, 0, 64, 64);
+    if (burn) { block(g, burn, 32, 0, 32, 64); }
+    if (hair) { block(g, hair, 0, 0, 64, 13); g.fillRect(0, 0, 17, 46); g.fillRect(47, 0, 17, 46); }
     g.fillStyle = ink; g.strokeStyle = ink; g.lineWidth = 1.6;
     if (eyes === 'dot') { g.fillRect(26, 28, 3, 4); g.fillRect(35, 28, 3, 4); }
     if (eyes === 'happy') for (const x of [27, 37]) { g.beginPath(); g.arc(x, 31, 2.6, Math.PI, 0); g.stroke(); }
-    if (eyes === 'shades') { g.fillRect(20, 26, 24, 2); g.fillRect(23, 26, 8, 7); g.fillRect(33, 26, 8, 7); g.fillStyle = '#7fb6ff'; g.fillRect(24, 27, 2, 2); g.fillRect(34, 27, 2, 2); }
-    if (eyes === 'glasses') { g.fillStyle = '#fff'; for (const x of [27, 37]) { g.beginPath(); g.arc(x, 30, 4.4, 0, 7); g.fill(); g.stroke(); } g.fillStyle = ink; g.fillRect(26, 29, 2, 3); g.fillRect(36, 29, 2, 3); }
+    if (eyes === 'shades') { g.fillRect(20, 26, 24, 2); g.fillRect(23, 26, 8, 7); g.fillRect(33, 26, 8, 7); block(g, '#7fb6ff', 24, 27, 2, 2); g.fillRect(34, 27, 2, 2); }
+    if (eyes === 'glasses') { g.fillStyle = '#fff'; for (const x of [27, 37]) { g.beginPath(); g.arc(x, 30, 4.4, 0, 7); g.fill(); g.stroke(); } block(g, ink, 26, 29, 2, 3); g.fillRect(36, 29, 2, 3); }
     g.strokeStyle = '#8e2f22'; g.lineWidth = 2; g.beginPath(); if (mouth) g.arc(32, 41, 4.5, .35, Math.PI - .35); else { g.moveTo(29, 45); g.lineTo(35, 45); } g.stroke();
-    return c;
-  }
-  function print(ground, petal, leaf) { // hibiscus cotton
-    const c = FM.canvas(64, 64), g = c.getContext('2d'); g.fillStyle = ground; g.fillRect(0, 0, 64, 64);
-    for (const [x, y, a] of [[14, 14, 0], [46, 26, 1.2], [20, 48, 2.2], [52, 58, .5]]) for (const oy of [0, -64]) { g.fillStyle = leaf; g.beginPath(); g.ellipse(x + 8, y + oy + 5, 8, 3, a, 0, 7); g.fill(); FM.hibiscus(g, x, y + oy, 9, a, petal, '#ffd35c'); }
-    return c;
-  }
-  function yukata() { // white waves on indigo, tinted per dancer
-    const c = FM.canvas(64, 64), g = c.getContext('2d'); g.fillStyle = '#6d7fd0'; g.fillRect(0, 0, 64, 64); g.strokeStyle = '#fff'; g.lineWidth = 2;
+  });
+  const print = (ground, petal, leaf) => board(64, 64, g => { // hibiscus cotton
+    block(g, ground, 0, 0, 64, 64);
+    for (const [x, y, a] of [[14, 14, 0], [46, 26, 1.2], [20, 48, 2.2], [52, 58, .5]]) for (const oy of [0, -64]) { oval(g, leaf, x + 8, y + oy + 5, 8, 3, a); FM.hibiscus(g, x, y + oy, 9, a, petal, '#ffd35c'); }
+  });
+  const yukata = () => board(64, 64, g => { // white waves on indigo, tinted per dancer
+    block(g, '#6d7fd0', 0, 0, 64, 64); g.strokeStyle = '#fff'; g.lineWidth = 2;
     for (let j = 0; j < 5; j++) for (let i = -1; i < 5; i++) for (const r of [9, 5]) { g.beginPath(); g.arc(i * 21 + j % 2 * 10, j * 16 + 9, r, Math.PI, 0); g.stroke(); }
-    return c;
-  }
+  });
 
   // ---------- Bodies ----------
 
@@ -61,9 +58,9 @@
       cap: m => { m.loft([[.165, .17, .19, .15], [.17, .165, .185, .15], [.176, .098, .104, .108], [.24, .092, .095, .098], [.262, .01]], 12, { col: white }); m.box(0, -.30, .2, .13, .085, .06, [.16, .16, .18]).box(0, -.30, .24, .05, .05, .04, [.55, .6, .7]); } }),
     groom: () => person({ skin: tan, shoe: black, shorts: white, size: 1.02, sleeve: [.16, .42, .72], cloth: print('#2a6db8', '#fff', '#8ed0e8'), face: { skin: '#cf9268', hair: '#1b1512', eyes: 'happy' }, cap: m => m.loft([[.15, .092, .05, .106], [.2, .088, .084, .1], [.24, .055, .05, .06], [.256, .01]], 12, { col: black }) }),
     bride: () => person({ robe: true, skin: pale, shoe: white, size: .95, sleeve: [.16, .42, .72], cloth: print('#2a6db8', '#fff', '#8ed0e8'), face: { skin: '#f0c4a2', hair: '#2a1b16', eyes: 'happy' }, cap: m => { m.loft([[-.10, .09, .0, .11], [.1, .1, .01, .11], [.2, .088, .084, .1], [.24, .055, .05, .06], [.256, .01]], 12, { col: [.16, .10, .09] }); m.box(-.1, .15, .03, .02, .05, .05, [1, .4, .55]); } }),
-    kenji: () => person({ skin: tan, shoe: [.25, .4, .75], shorts: [.2, .3, .6], vest: true, size: .72, sleeve: tan, cuff: .06, cloth: (() => { const c = FM.canvas(16, 16), g = c.getContext('2d'); g.fillStyle = '#fbfbf6'; g.fillRect(0, 0, 16, 16); return c; })(), face: { skin: '#d69c72', hair: '#15100e' },
+    kenji: () => person({ skin: tan, shoe: [.25, .4, .75], shorts: [.2, .3, .6], vest: true, size: .72, sleeve: tan, cuff: .06, cloth: (() => board(16, 16, g => { block(g, '#fbfbf6', 0, 0, 16, 16); }))(), face: { skin: '#d69c72', hair: '#15100e' },
       cap: m => { m.loft([[.185, .24], [.192, .235], [.2, .11], [.262, .10], [.285, .01]], 12, { col: j => j < 2 ? straw : straw.map(x => x * .92) }); m.loft([[.198, .118], [.222, .113]], 12, { col: [.8, .16, .12] }); } }),
-    professor: () => person({ robe: true, skin: pale, shoe: black, size: 1, sleeve: white, cuff: .42, cloth: (() => { const c = FM.canvas(64, 64), g = c.getContext('2d'); g.fillStyle = '#f4f6f6'; g.fillRect(0, 0, 64, 64); g.fillStyle = '#27406e'; g.fillRect(14, 0, 4, 30); g.fillStyle = '#c9ced2'; for (const y of [10, 26, 42, 58]) g.fillRect(31, y, 2, 2); return c; })(), face: { skin: '#efc6a6', eyes: 'glasses', mouth: 0 },
+    professor: () => person({ robe: true, skin: pale, shoe: black, size: 1, sleeve: white, cuff: .42, cloth: (() => board(64, 64, g => { block(g, '#f4f6f6', 0, 0, 64, 64); block(g, '#27406e', 14, 0, 4, 30); g.fillStyle = '#c9ced2'; for (const y of [10, 26, 42, 58]) g.fillRect(31, y, 2, 2); }))(), face: { skin: '#efc6a6', eyes: 'glasses', mouth: 0 },
       cap: m => { for (const s of [-1, 1]) m.loft([[0, .01], [.02, .035], [.06, .04], [.1, .01]], 8, { m: M.move(s * .09, .07, -.03), col: white }); } }),
     dancer: () => person({ robe: true, skin: pale, shoe: [.75, .5, .28], sash: [.95, .72, .25], size: .97, sleeve: [.55, .60, .86], cuff: .34, cloth: yukata(), face: { skin: '#eec09c', hair: '#17110f', eyes: 'happy' }, cap: m => { m.loft([[.12, .094, .02, .106], [.19, .092, .06, .104], [.235, .06, .05, .07], [.262, .01]], 12, { col: black }); m.loft([[0, .01], [.02, .045], [.06, .05], [.09, .01]], 8, { m: M.move(0, .19, -.09), col: black }); } }),
   });

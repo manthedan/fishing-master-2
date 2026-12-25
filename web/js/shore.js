@@ -2,7 +2,7 @@
    Auntie's shop and the ranking sheet, and the ending. */
 (FM => {
   'use strict';
-  const { V, M, clamp, mix, calm, at } = FM, smooth = q => { q = clamp(q); return q * q * (3 - 2 * q); };
+  const { V, M, clamp, mix, calm, at, block } = FM, smooth = q => { q = clamp(q); return q * q * (3 - 2 * q); };
   const OTHER = { up: 'down', down: 'up', left: 'right', right: 'left' }, COUNT = ['いち', 'に', 'さん', 'し'];
   const TURN = Math.PI + .278, STALL = M.put(3, 1, 4, TURN), COUNTER = M.at(STALL, [-.25, 0, -.1]), BESIDE = M.put(5.35, 1, 3.3, Math.PI + .5);
   const DOCK = { eye: [.6, 2.6, -4.8], to: [.55, 2.3, 4], fov: 53 }, CLOSE = { eye: [2.2, 2.45, 1.2], to: [2.43, 2.25, 4.73], fov: 40 };
@@ -152,7 +152,7 @@
     { len: 6.5, soft: true, say: FM.ENDING.smile, start(g) { g.snd.fxPlay('shutter'); g.snd.music('aloha'); }, draw(g, w, t) {
       pier(g, w, { eye: [0, 2.3, 6.2], to: [0, 1.75, 0], fov: 42, sun: [.3, .75, .75] }, { light: FM.light(8.2), him: null, shirt: false, chair: false, honu: false, pose: (n, i) => ({ l: i % 2 ? [.35, .9, .3] : [.3, -1, .1], r: i % 2 ? [-.3, -1, .1] : [-.35, .9, .3], side: i % 2 ? .06 : -.06 }), auntie: { l: [.3, .95, .2], r: [-.5, -.7, .3] } });
       w.free(-.15, 1.5, Math.PI - .5, { stand: true, shirt: true, nod: .3, turn: .15, left: [.2, .05, .16], right: [-.2, .05, .16] }); w.honu.draw(M.put(-1.02, 1.12, .75, .9), .3, FM.T.honu); // his back is to us
-      const g2 = g.hud.g, k = calm ? 0 : 1 - t * 2.4; if (k > 0) { g2.fillStyle = `rgba(255,255,255,${k})`; g2.fillRect(0, 0, 320, 240); }
+      const g2 = g.hud.g, k = calm ? 0 : 1 - t * 2.4; if (k > 0) { block(g2, `rgba(255,255,255,${k})`, 0, 0, 320, 240); }
     } },
     { len: 4.5, soft: true, plain: true, start(g) { g.snd.music(null); }, draw(g, w, t) { g.hud.fill('#000'); const a = calm ? 1 : clamp(t * 1.5); g.hud.mincho(FM.ENDING.end[0], 160, 104, 72, { alpha: a }); if (t > 1) g.hud.text('A HUI HOU. UNTIL WE MEET AGAIN.', 160, 172, { align: 'center' }); } },
   ];

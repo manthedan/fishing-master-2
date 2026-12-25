@@ -1,7 +1,7 @@
 /* hud.js: everything drawn over the 3D picture, at the same 320 x 240. */
 (FM => {
   'use strict';
-  const { clamp } = FM;
+  const { clamp, block, frame, disc, ring, shape } = FM;
 
   // 5 x 7 letters, one byte per column, top row in the lowest bit.
   const GLYPHS = {
@@ -93,8 +93,8 @@
       if (n) {
         n.t += dt;
         const g = this.g, typed = n.str.slice(0, Math.floor(n.t * 42));
-        g.fillStyle = 'rgba(8,14,40,.78)'; g.fillRect(0, 224, 320, 16);
-        g.fillStyle = n.live ? '#1f62c4' : '#d8331c'; g.fillRect(0, 224, 26, 16);
+        block(g, 'rgba(8,14,40,.78)', 0, 224, 320, 16);
+        block(g, n.live ? '#1f62c4' : '#d8331c', 0, 224, 26, 16);
         g.fillStyle = '#fff'; g.font = `10px ${FM.JPFONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(n.live ? '実況' : '解説', 13, 232.5);
         this.text(typed, 30, 229, { edge: null });
         if (n.t > n.str.length / 42 + (n.live ? 1.5 : 3.4)) { this.note = this.reply ? { str: this.reply, t: 0 } : null; this.reply = null; }
@@ -103,9 +103,9 @@
 
     bar(x, y, w, h, v, cols, flip) {
       const g = this.g;
-      g.fillStyle = '#fff'; g.fillRect(x - 2, y - 2, w + 4, h + 4); g.fillStyle = '#0c1638'; g.fillRect(x - 1, y - 1, w + 2, h + 2);
+      block(g, '#fff', x - 2, y - 2, w + 4, h + 4); block(g, '#0c1638', x - 1, y - 1, w + 2, h + 2);
       const q = Math.round(w * clamp(v)), f = g.createLinearGradient(0, y, 0, y + h);
-      f.addColorStop(0, cols[0]); f.addColorStop(1, cols[1]); g.fillStyle = f; g.fillRect(flip ? x + w - q : x, y, q, h);
+      f.addColorStop(0, cols[0]); f.addColorStop(1, cols[1]); block(g, f, flip ? x + w - q : x, y, q, h);
     }
 
     // ---------- Trolling ----------
@@ -116,17 +116,17 @@
       this.text(`${Math.round(tr.speed * 1.05)} KNOTS`, 8, 38, { col: tr.speed > 11 ? '#ff9a7a' : '#a8e4ff' });
       // Fish finder: the boat in the middle, bow up.
       const X = 283, Y = 37, S = 30, c = Math.cos(tr.head), s = Math.sin(tr.head);
-      g.fillStyle = 'rgba(4,34,40,.82)'; g.beginPath(); g.arc(X, Y, S, 0, 7); g.fill();
-      g.strokeStyle = '#7df5cf'; g.lineWidth = 1; g.beginPath(); g.arc(X, Y, S, 0, 7); g.stroke();
+      disc(g, 'rgba(4,34,40,.82)', X, Y, S);
+      ring(g, '#7df5cf', 1, X, Y, S);
       g.strokeStyle = 'rgba(125,245,207,.35)'; g.beginPath(); g.arc(X, Y, S / 2, 0, 7); g.stroke();
       const sw = t * 2.4; g.beginPath(); g.moveTo(X, Y); g.lineTo(X + Math.cos(sw) * S, Y + Math.sin(sw) * S); g.stroke();
-      g.fillStyle = '#fff'; g.fillRect(X - 1, Y - 3, 3, 6);
+      block(g, '#fff', X - 1, Y - 3, 3, 6);
       for (const f of tr.schools) {
         const dx = f.x - tr.x, dz = f.z - tr.z, rx = dx * c + dz * s, up = dx * s - dz * c;
         const d = Math.hypot(rx, up), k = Math.min(d / 170, .93) / (d || 1) * S, sp = FM.SPECIES[f.kind], r = sp.boss ? 6 : FINDER[f.kind][0], x = X + rx * k, y = Y - up * k;
         if (f.kind === 'vend') { this.text('?', x - 2, y - 3, { col: '#fff' }); continue; }
         if (!FM.calm && (t * 3 | 0) % 4 === 3 && r < 6) continue;
-        g.fillStyle = r > 5 ? '#ff5a3c' : color ? FINDER[f.kind][1] : '#d9ff5a'; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+        disc(g, r > 5 ? '#ff5a3c' : color ? FINDER[f.kind][1] : '#d9ff5a', x, y, r);
       }
       const near = color && tr.schools.map(f => [Math.hypot(f.x - tr.x, f.z - tr.z), f.kind]).sort((a, b) => a[0] - b[0])[0];
       this.text(near ? near[1] === 'vend' ? 'UNKNOWN' : FM.SPECIES[near[1]].name.replace(/^AʻU, |, THE SUNFISH/, '') : 'FISH FINDER', X, 72, { align: 'center', col: near && !FM.SPECIES[near[1]].boss ? FINDER[near[1]][1] : '#a8f5dc' });
@@ -145,23 +145,23 @@
       this.bar(X, Y, W, 10, 0, ['#000', '#000']);
       for (let i = 0; i < 36; i++) {
         const v = i / 36 * 1.35; if (v > f.load) break;
-        g.fillStyle = v > 1 ? '#ff3a22' : v > .8 ? '#ffc02e' : '#5fe07a'; g.fillRect(X + 1 + i * 5, Y + 1, 4, 8);
+        block(g, v > 1 ? '#ff3a22' : v > .8 ? '#ffc02e' : '#5fe07a', X + 1 + i * 5, Y + 1, 4, 8);
       }
-      g.fillStyle = '#fff'; g.fillRect(X + W / 1.35, Y - 4, 1, 18);
+      block(g, '#fff', X + W / 1.35, Y - 4, 1, 18);
       this.text('TENSION', X, Y - 11, { col: red && blink(t, 10) ? '#ff6a4a' : '#fff' }); this.text('DRAG', X + W - 60, Y - 11);
-      for (let i = 0; i < 5; i++) { g.fillStyle = '#0c1638'; g.fillRect(X + W - 34 + i * 7, Y - 11, 6, 7); g.fillStyle = i < f.drag ? '#ffd84a' : '#44507a'; g.fillRect(X + W - 33 + i * 7, Y - 10, 4, 5); }
+      for (let i = 0; i < 5; i++) { block(g, '#0c1638', X + W - 34 + i * 7, Y - 11, 6, 7); block(g, i < f.drag ? '#ffd84a' : '#44507a', X + W - 33 + i * 7, Y - 10, 4, 5); }
       // Kiai, his fighting spirit.
       const full = f.kiai >= 100, on = f.kiaiOn > 0;
       this.bar(276, 206, 34, 6, on ? f.kiaiOn / 5 : f.kiai / 100, full || on ? ['#fff', '#ff5a3c'] : ['#ffb39a', '#d8331c']);
       this.big('気合', 293, 193, full && blink(t, 6) ? 19 : 16);
       if (full) this.text(FM.KEY.kiai, 293, 176, { align: 'center', col: '#ffd84a' });
-      if (red && blink(t, 8)) { g.strokeStyle = '#ff3a22'; g.lineWidth = 4; g.strokeRect(2, 2, 316, 236); }
+      if (red && blink(t, 8)) { frame(g, '#ff3a22', 4, 2, 2, 316, 236); }
       if (hint) this.text(hint, 160, 176, { align: 'center', col: '#ffef9a' });
       const p = f.phase;
       if ((p.name === 'run' || p.name === 'surge') && (FM.calm || (t * 5 | 0) % 3)) { // which way to lean
         const d = -p.dir, x = 160 + d * 128, y = 128;
-        g.fillStyle = '#0c1638'; g.beginPath(); g.moveTo(x + d * 17, y); g.lineTo(x - d * 9, y - 17); g.lineTo(x - d * 9, y + 17); g.fill();
-        g.fillStyle = '#ffd84a'; g.beginPath(); g.moveTo(x + d * 13, y); g.lineTo(x - d * 6, y - 12); g.lineTo(x - d * 6, y + 12); g.fill();
+        shape(g, '#0c1638', [x + d * 17, y], [x - d * 9, y - 17], [x - d * 9, y + 17]);
+        shape(g, '#ffd84a', [x + d * 13, y], [x - d * 6, y - 12], [x - d * 6, y + 12]);
         this.text('LEAN', x, y + 20, { align: 'center' });
       }
     }
@@ -169,8 +169,8 @@
     // The bowing prompt: a protractor that closes on the top of the leap.
     bowing(off) {
       const g = this.g, r = 20 + clamp(Math.abs(off)) * 74, now = Math.abs(off) < .17;
-      g.lineWidth = 3; g.strokeStyle = now ? '#ffd84a' : '#fff'; g.beginPath(); g.arc(160, 158, off < 0 ? r : 20, 0, 7); g.stroke();
-      g.lineWidth = 2; g.strokeStyle = '#d8331c'; g.beginPath(); g.arc(160, 158, 20, 0, 7); g.stroke();
+      ring(g, now ? '#ffd84a' : '#fff', 3, 160, 158, off < 0 ? r : 20);
+      ring(g, '#d8331c', 2, 160, 158, 20);
       this.big('礼', 160, 159, now ? 27 : 22, { fill: now ? ['#fff', '#ffd23a', '#ff5a3c'] : ['#fff', '#cfe6ff', '#8ab8f0'] });
       this.text(now ? 'BOW!' : 'WAIT...', 160, 186, { align: 'center', s: 2, col: now ? '#ffd84a' : '#fff' });
     }
@@ -180,8 +180,8 @@
       for (let i = 0; i < 3; i++) this.big(String(i + 1), 110 + i * 50, 34, i < c.hits.length ? 42 : 30, { fill: i < c.hits.length ? undefined : ['#8a94b8', '#5a648c', '#3a4468'] });
       if (!c.done) {
         const r = 17 + clamp(-off / c.iv, 0, 2) * 40;
-        g.lineWidth = 3; g.strokeStyle = '#fff'; g.beginPath(); g.arc(160, 150, r, 0, 7); g.stroke();
-        g.lineWidth = 4; g.strokeStyle = Math.abs(off) < c.slop ? '#ffd84a' : '#d8331c'; g.beginPath(); g.arc(160, 150, 17, 0, 7); g.stroke();
+        ring(g, '#fff', 3, 160, 150, r);
+        ring(g, Math.abs(off) < c.slop ? '#ffd84a' : '#d8331c', 4, 160, 150, 17);
         this.text(c.next < 0 ? 'TWO KNOCKS, THEN THREE SLAPS' : `PRESS ${FM.KEY.reel} ON EACH SLAP`, 160, 209, { align: 'center', col: '#ffef9a' });
       }
     }
@@ -189,7 +189,7 @@
     // The 3D picture can be taken away for a moment, on a phone above all.
     outage() {
       const { width: W, height: H } = this.canvas;
-      this.g.fillStyle = '#0c1638'; this.g.fillRect(0, 0, W, H); this.big('停電', W / 2, H / 2 - 16, 48);
+      block(this.g, '#0c1638', 0, 0, W, H); this.big('停電', W / 2, H / 2 - 16, 48);
       this.text('THE PICTURE WENT OUT.', W / 2, H / 2 + 20, { align: 'center' }); this.text('THE FISH IS WAITING FOR IT TOO.', W / 2, H / 2 + 34, { align: 'center' });
       this.text('IF IT STAYS DARK, RELOAD THE PAGE', W / 2, H / 2 + 58, { align: 'center', col: '#a8e4ff' });
     }
@@ -197,21 +197,21 @@
     // The commemorative photograph, with the date burned into the corner.
     photo(c, t) {
       const g = this.g, n = v => Math.round(v * clamp((t - .7) / .8)).toLocaleString('en-US');
-      g.fillStyle = '#fff'; g.fillRect(0, 0, 320, 9); g.fillRect(0, 231, 320, 9); g.fillRect(0, 0, 9, 240); g.fillRect(311, 0, 9, 240);
+      block(g, '#fff', 0, 0, 320, 9); g.fillRect(0, 231, 320, 9); g.fillRect(0, 0, 9, 240); g.fillRect(311, 0, 9, 240);
       this.big(c.sp.jp, 160, 27, 24, { max: 210 });
       this.text(c.sp.name, 160, 43, { align: 'center' });
       this.big(`${n(c.lb)} LB`, 238, 140, 30, { max: 140 });
       this.text(`${c.metres.toFixed(2)} METERS`, 238, 159, { align: 'center' });
       const rows = [['FISH', c.score.fish], ['GOOD MANNERS', c.score.bows], ['CLEAN THREE-COUNT', c.score.clean], ['PERFECT TIMING', c.score.just], ['LOOSE CHANGE', c.score.change], ['KONA RECORD!', c.score.record], ['FISH MARKET', c.money && `$${c.money.toFixed(2)}`]].filter(r => r[1]);
-      if (t > 1.2) { g.fillStyle = 'rgba(8,14,40,.5)'; g.fillRect(168, 167, 139, rows.length * 9 + 3); }
+      if (t > 1.2) { block(g, 'rgba(8,14,40,.5)', 168, 167, 139, rows.length * 9 + 3); }
       rows.forEach(([k, v], i) => { if (t > 1.2 + i * .25) { this.text(k, 172, 170 + i * 9, { col: k === 'KONA RECORD!' ? '#ff9a7a' : '#fff' }); this.text(v.toLocaleString('en-US'), 303, 170 + i * 9, { align: 'right', col: '#ffd84a' }); } });
       this.text(c.date, 20, 203, { col: '#ff8a2a', edge: '#6a1c08' });
-      g.fillStyle = 'rgba(8,14,40,.78)'; g.fillRect(9, 215, 302, 16); this.text(FM.CAUGHT[c.kind], 160, 220, { align: 'center', col: '#ffef9a', edge: null });
+      block(g, 'rgba(8,14,40,.78)', 9, 215, 302, 16); this.text(FM.CAUGHT[c.kind], 160, 220, { align: 'center', col: '#ffef9a', edge: null });
     }
 
     results(run, best, t, next) {
       const g = this.g, r = FM.rankFor(run.points);
-      g.fillStyle = 'rgba(10,16,48,.45)'; g.fillRect(14, 14, 292, 206); g.strokeStyle = '#ffd84a'; g.lineWidth = 1; g.strokeRect(16.5, 16.5, 287, 201);
+      block(g, 'rgba(10,16,48,.45)', 14, 14, 292, 206); frame(g, '#ffd84a', 1, 16.5, 16.5, 287, 201);
       this.text('THE DAY\'S CATCH', 160, 23, { align: 'center', s: 2 });
       const top = run.catches.slice().sort((a, b) => b.lb - a.lb).slice(0, 5);
       top.forEach((c, i) => { this.text(FM.SPECIES[c.kind].name, 26, 46 + i * 11); this.text(`${c.lb} LB`, 294, 46 + i * 11, { align: 'right', col: '#ffd84a' }); });

@@ -2,7 +2,7 @@
    guest book, three business cards and one song. caught.js has the hour before dinner. */
 (FM => {
   'use strict';
-  const { V, M, clamp, mix, ease, calm, blink, WAY, smooth, under, shine, pool, lights, rider, flat, at, talkShot: talk } = FM, PI = Math.PI, H = FM.HUD.prototype;
+  const { V, M, clamp, mix, ease, calm, blink, WAY, smooth, under, shine, pool, lights, rider, flat, at, talkShot: talk, frame, disc, oval, within } = FM, PI = Math.PI, H = FM.HUD.prototype;
 
   // ---------- The rooms ----------
 
@@ -91,12 +91,12 @@
 
   H.star = function (x, y, r, col) { this.shape(Array.from({ length: 10 }, (_, i) => { const a = i * PI / 5 - PI / 2, q = i % 2 ? r * .44 : r; return [x + Math.cos(a) * q, y + Math.sin(a) * q]; }), col); };
   H.guestBook = function (rows, page, pages, t) {
-    const g = this.g, ink = '#2a1a16'; this.fill('#4a1626'); for (let j = 0; j < 9; j++) for (let i = 0; i < 12; i++) if ((i + j) % 2) this.fill('#571d2f', i * 28 - 8, j * 28 - 6, 28, 28); this.fill('#d9c79a', 13, 13, 298, 218); this.fill('#f4ecd6', 10, 10, 298, 216); g.strokeStyle = '#b8402e'; g.lineWidth = 1; g.strokeRect(14.5, 14.5, 289, 207);
+    const g = this.g, ink = '#2a1a16'; this.fill('#4a1626'); for (let j = 0; j < 9; j++) for (let i = 0; i < 12; i++) if ((i + j) % 2) this.fill('#571d2f', i * 28 - 8, j * 28 - 6, 28, 28); this.fill('#d9c79a', 13, 13, 298, 218); this.fill('#f4ecd6', 10, 10, 298, 216); frame(g, '#b8402e', 1, 14.5, 14.5, 289, 207);
     this.mincho('御宿帳', 26, 34, 25, { align: 'left', col: ink }); this.text('GUEST BOOK', 112, 24, { s: 2, col: ink, edge: null }); this.text('WHAT OUR GUESTS SAY ABOUT YOU', 112, 41, { col: '#8a4a36', edge: null }); this.fill('#b8402e', 22, 52, 275, 1);
     if (!rows.length) { FM.NO_REVIEWS.forEach((s, i) => this.text(s, 159, 110 + i * 16, { align: 'center', col: ink, edge: null })); }
     rows.forEach((k, i) => {
       const y = 62 + i * 38, age = calm ? 9 : t - .25 - i * .55, sp = FM.SPECIES[k], [str, stars] = FM.REVIEWS[k]; if (age < 0) return; this.text((sp.title || sp.name).replace(/^AʻU, /, ''), 46, y, { col: '#a03322', edge: null }); for (let q = 0; q < 5; q++) this.star(250 + q * 11, y + 3, 5, q < stars ? '#d99a1e' : '#d8ccb0'); this.text(str.slice(0, Math.floor(age * 40)), 46, y + 13, { col: ink, edge: null }); this.fill('#cfc1a0', 22, y + 28, 275, 1);
-      g.fillStyle = ink; g.beginPath(); g.ellipse(33, y + 9, 9, k === 'mola' ? 8 : 4, -.2, 0, 7); g.fill(); this.shape(k === 'vend' ? [[26, y], [40, y], [40, y + 18], [26, y + 18]] : [[26, y + 10], [20, y + 5], [21, y + 16]], ink); // signed, in the only way he could
+      oval(g, ink, 33, y + 9, 9, k === 'mola' ? 8 : 4, -.2); this.shape(k === 'vend' ? [[26, y], [40, y], [40, y + 18], [26, y + 18]] : [[26, y + 10], [20, y + 5], [21, y + 16]], ink); // signed, in the only way he could
     });
     if (pages > 1) this.text(`${page} / ${pages}`, 294, 212, { align: 'right', col: '#8a4a36', edge: null }); if (t > 1.5 && blink(t, 2)) this.text(`PRESS ${FM.KEY.reel}`, 159, 212, { align: 'center', col: '#a03322', edge: null });
   };
@@ -110,11 +110,11 @@
       this.text(on ? c.low ? 'LET GO JUST BELOW HIS' : `HOLD ${FM.KEY.reel} TO LOWER YOUR CARD` : c.state === 'his' ? c.k ? 'NOW HE LOWERS HIS' : 'HE HOLDS OUT HIS CARD' : c.state === 'back' ? 'ONCE MORE' : '', 160, 210, { align: 'center', col: on ? '#ffef9a' : '#fff' }); if (on) this.bar(110, 224, 100, 3, 1 - c.age / c.wait, ['#fff', '#ffd84a']);
     }
     for (let i = 0; i < 3; i++) { g.globalAlpha = i < 3 - c.faults ? 1 : .22; this.flower(18 + i * 15, 52, .17, ''); g.globalAlpha = 1; } this.text('HIS PATIENCE', 66, 49, { col: '#ffb3a0' });
-    c.dips.forEach((_, i) => { g.fillStyle = '#0c1638'; g.beginPath(); g.arc(306 - i * 13, 52, 5, 0, 7); g.fill(); g.fillStyle = c.marks[c.dips.length - 1 - i] ? c.marks[c.dips.length - 1 - i] > 1 ? '#ffd84a' : '#7df5a0' : '#55618c'; g.beginPath(); g.arc(306 - i * 13, 52, 3.4, 0, 7); g.fill(); });
+    c.dips.forEach((_, i) => { disc(g, '#0c1638', 306 - i * 13, 52, 5); disc(g, c.marks[c.dips.length - 1 - i] ? c.marks[c.dips.length - 1 - i] > 1 ? '#ffd84a' : '#7df5a0' : '#55618c', 306 - i * 13, 52, 3.4); });
   };
   H.twoCards = function (who, t) { // his has one word on it. It is enough
-    const g = this.g, k = calm ? 1 : smooth(t, 0, .4), put = (x, y, a, W, fn) => { g.save(); g.translate(x, y + (1 - k) * 200); g.rotate(a); this.fill('rgba(0,0,0,.35)', 3 - W / 2, -38, W, 84); this.fill('#fbfaf4', -W / 2, -42, W, 84); fn(); g.restore(); }, [jp, a, b] = FM.CARDS[who], ink = '#1a1a22'; this.fill(`rgba(6,10,30,${.6 * k})`);
-    put(72, 112, -.05, 112, () => { this.mincho('名人', 0, 0, 34, { col: ink }); }); put(222, 118, .04, 166, () => { g.fillStyle = '#1f62c4'; g.beginPath(); g.arc(-73, -29, 5, 0, 7); g.fill(); this.text(a, 6, -32, { col: '#1f4a8c', edge: null, align: 'center' }); this.mincho(jp, 0, 1, Math.min(32, 140 / [...jp].length), { col: ink }); if (b) this.text(b, 0, 26, { col: ink, edge: null, align: 'center' }); });
+    const g = this.g, k = calm ? 1 : smooth(t, 0, .4), put = (x, y, a, W, fn) => { within(g, x, y + (1 - k) * 200, a, () => { this.fill('rgba(0,0,0,.35)', 3 - W / 2, -38, W, 84); this.fill('#fbfaf4', -W / 2, -42, W, 84); fn(); }); }, [jp, a, b] = FM.CARDS[who], ink = '#1a1a22'; this.fill(`rgba(6,10,30,${.6 * k})`);
+    put(72, 112, -.05, 112, () => { this.mincho('名人', 0, 0, 34, { col: ink }); }); put(222, 118, .04, 166, () => { disc(g, '#1f62c4', -73, -29, 5); this.text(a, 6, -32, { col: '#1f4a8c', edge: null, align: 'center' }); this.mincho(jp, 0, 1, Math.min(32, 140 / [...jp].length), { col: ink }); if (b) this.text(b, 0, 26, { col: ink, edge: null, align: 'center' }); });
     this.text('YOURS', 72, 164, { align: 'center' }); this.text('HIS', 222, 170, { align: 'center' }); if (t > .6 && blink(t, 2)) this.text(`PRESS ${FM.KEY.reel}`, 160, 206, { align: 'center', col: '#ffef9a' });
   };
 
@@ -167,7 +167,7 @@
     // The tune, going by.
     const X = 20, W = 280, Y = 56, from = l.from - .4, span = l.to - l.from + .8, px = s => X + (s - from) / span * W; this.fill('rgba(10,12,40,.62)', X - 8, 17, W + 16, 46); for (let i = 1; i < 4; i++) this.fill('rgba(255,255,255,.10)', X - 8, 17 + i * 11, W + 16, 1);
     for (const w of l.words) for (const m of w.morae) { const y = Y - (step(m.note) - step('E3')) * 2.45, a = px(m.at), b = px(m.at + m.len) - 1.5, got = clamp((T - m.at) / m.len) * (b - a), here = w.n === k.k && k.on; this.fill('#0c1638', a - 1, y - 1, b - a + 2, 6); this.fill(w.n < k.k ? k.marks[w.n] > .7 ? '#ffd84a' : '#7a86b4' : '#cfe0ff', a, y, b - a, 4); if (w.n === k.k && got > 0) this.fill(here ? '#ff5aa0' : '#8a94b8', a, y, got, 4); }
-    if (T > from) { this.fill('#fff', px(T), 18, 1, 44); if (k.on) { g.fillStyle = '#ff5aa0'; g.beginPath(); g.arc(px(T), k.mora ? Y - (step(k.mora.note) - step('E3')) * 2.45 + 2 : 60, 4, 0, 7); g.fill(); } } else { const c = Math.ceil((from - T) / SONG.beat); if (c < 5) for (let i = 0; i < c; i++) { g.fillStyle = '#ffd84a'; g.beginPath(); g.arc(X + 4 + i * 12, 88, 4, 0, 7); g.fill(); } }
+    if (T > from) { this.fill('#fff', px(T), 18, 1, 44); if (k.on) { disc(g, '#ff5aa0', px(T), k.mora ? Y - (step(k.mora.note) - step('E3')) * 2.45 + 2 : 60, 4); } } else { const c = Math.ceil((from - T) / SONG.beat); if (c < 5) for (let i = 0; i < c; i++) { disc(g, '#ffd84a', X + 4 + i * 12, 88, 4); } }
     // The words, coloured in as they are sung.
     const gap = 9, total = l.jp.reduce((a, s) => a + [...s].length, 0), size = Math.min(27, (300 - gap * (l.jp.length - 1)) / total); let x = 160 - (total * size + gap * (l.jp.length - 1)) / 2;
     l.words.forEach((w, i) => { const wide = [...l.jp[i]].length * size, q = clamp((T - w.at) / (w.end - w.at)), mid = x + wide / 2; g.lineJoin = 'round'; for (const [col, a, b] of [['#fff', q, 1], ['#ff5aa0', 0, q]]) if (b > a) { g.save(); g.beginPath(); g.rect(x - 3 + (wide + 6) * a, 168, (wide + 6) * (b - a), 40); g.clip(); this.mincho(l.jp[i], mid, 188, size, { col, edge: 5 }); g.restore(); } this.text(l.sung[i], mid, 206, { align: 'center', col: w.n === k.k ? '#ffd84a' : '#fff' }); x += wide + gap; });

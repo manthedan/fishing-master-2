@@ -2,7 +2,7 @@
    gates and the street lights. */
 (FM => {
   'use strict';
-  const { V, M, clamp, mix, paint, noise, smooth, WAY, far } = FM, PI = Math.PI;
+  const { V, M, clamp, mix, paint, noise, smooth, WAY, far, stroke } = FM, PI = Math.PI;
 
   // ---------- Reef fish ----------
 
@@ -53,7 +53,7 @@
       if (x < 64) { for (let k = 0; k < 6; k++) { const at = .12 + k * .152 + .06 * Math.sin((1 - b) * 5 + k * 1.7) * (1 - b), top = .08 + .13 * (k * 7 % 4); if (b > top && Math.abs(a - at) < .045 * Math.min(1, (b - top) * 5)) { const s = .55 + .6 * (1 - b) + (Math.abs(a - at) < .012 ? .2 : 0); return [s, s, s * .8]; } } return [0, 0, 0, 0]; }
       const s = .6 + .5 * Math.abs(Math.sin(a * 19 + 5 * n(a, b) + b * 6)); return [s, s, s];
     }), g = c.getContext('2d'), r = FM.rng(5);
-    g.lineCap = 'round'; const twig = (x, y, a, len, w) => { if (len < 2.4) return; const X = x + Math.cos(a) * len, Y = y + Math.sin(a) * len; g.strokeStyle = w > 1.6 ? '#8a7468' : r() < .5 ? '#fff' : '#ffd9c0'; g.lineWidth = w; g.beginPath(); g.moveTo(x, y); g.lineTo(X, Y); g.stroke(); for (let k = 0; k < 3; k++) twig(mix(x, X, .55 + k * .22), mix(y, Y, .55 + k * .22), a + (r() - .5) * 2.1, len * (.6 + r() * .18), w * .66); };
+    g.lineCap = 'round'; const twig = (x, y, a, len, w) => { if (len < 2.4) return; const X = x + Math.cos(a) * len, Y = y + Math.sin(a) * len; stroke(g, w > 1.6 ? '#8a7468' : r() < .5 ? '#fff' : '#ffd9c0', w, [x, y], [X, Y]); for (let k = 0; k < 3; k++) twig(mix(x, X, .55 + k * .22), mix(y, Y, .55 + k * .22), a + (r() - .5) * 2.1, len * (.6 + r() * .18), w * .66); };
     g.save(); g.beginPath(); g.rect(65, 1, 62, 62); g.clip(); twig(96, 63, -PI / 2, 21, 3.4); g.restore(); return c;
   }
   function causticTex() { // light through waves: the seams between cells

@@ -2,7 +2,7 @@
    biting. Then the weighing, the bill, and the way home with a box that nobody is to open. */
 (FM => {
   'use strict';
-  const { V, M, clamp, mix, ease, calm, blink, smooth, shine, lights, rider, at, seaH, UP } = FM, PI = Math.PI, H = FM.HUD.prototype, spot = FM.yard, talk = FM.talkShot, { SAT } = FM.PIER;
+  const { V, M, clamp, mix, ease, calm, blink, smooth, shine, lights, rider, at, seaH, UP, frame, disc, ring, within } = FM, PI = Math.PI, H = FM.HUD.prototype, spot = FM.yard, talk = FM.talkShot, { SAT } = FM.PIER;
 
   // Him in his chair, wherever the chair is and whichever way up. m is its foot.
   const seated = FM.seated = (w, m, pose) => { w.R.draw(w.boat.chair, { m: M.mul(m, M.move(0, 0, -.08)) }); return FM.drawFree(w.R, w.master, M.mul(m, M.move(0, .565, 0)), pose); };
@@ -194,12 +194,12 @@
     this.bar(10, 18, 112, 9, line, line > .4 ? ['#ffe98a', '#f2a01e'] : ['#ff9a7a', '#d8331c'], true); this.bar(198, 18, 112, 9, c.energy / 100, ['#9be6ff', '#1f62c4']); this.text('KONAFUJI', 10, 6); this.text('THE MASTER', 310, 6, { align: 'right' }); this.text('HIS LINE', 10, 32, { col: '#ffd84a' }); this.text('BREATH', 310, 32, { align: 'right', col: '#9be6ff' });
     this.text(`${Math.round(c.line)}`, 160, 6, { s: 3, align: 'center', col: c.line < 14 ? '#ffd84a' : '#fff' }); this.text('METERS', 160, 31, { align: 'center' }); this.text(`SPORT ${Math.round(c.sport)}`, 10, 44, { col: '#fff' }); this.text(`6:${String(min).padStart(2, '0')} PM`, 310, 200, { align: 'right' }); this.text('DINNER 7:00', 310, 211, { align: 'right', col: '#a8e4ff' });
     const X = 72, Y = 203, W = 140; this.bar(X, Y, W, 10, 0, ['#000', '#000']); for (let i = 0; i < 28; i++) { const v = i / 28 * 1.35; if (v > c.load) break; this.fill(v > 1 ? '#ff3a22' : v > .8 ? '#ffc02e' : '#5fe07a', X + 1 + i * 5, Y + 1, 4, 8); } this.fill('#fff', X + W / 1.35, Y - 4, 1, 18); this.text('TENSION', X - 6, Y + 2, { align: 'right', col: red && blink(t, 10) ? '#ff6a4a' : '#fff' });
-    if (red && blink(t, 8)) { g.strokeStyle = '#ff3a22'; g.lineWidth = 4; g.strokeRect(2, 2, 316, 236); } if (hint) { this.fill('rgba(8,14,40,.55)', X + W / 2 - hint.length * 3 - 4, 184, hint.length * 6 + 7, 12); this.text(hint, X + W / 2, 187, { align: 'center', col: '#ffef9a' }); }
+    if (red && blink(t, 8)) { frame(g, '#ff3a22', 4, 2, 2, 316, 236); } if (hint) { this.fill('rgba(8,14,40,.55)', X + W / 2 - hint.length * 3 - 4, 184, hint.length * 6 + 7, 12); this.text(hint, X + W / 2, 187, { align: 'center', col: '#ffef9a' }); }
     if (p.name === 'wind' && (calm || (t * 5 | 0) % 3)) { const d = -p.dir, x = 160 + d * 128, y = 122; this.shape([[x + d * 17, y], [x - d * 9, y - 17], [x - d * 9, y + 17]], '#0c1638'); this.shape([[x + d * 13, y], [x - d * 6, y - 12], [x - d * 6, y + 12]], '#ffd84a'); this.text('LEAN', x, y + 20, { align: 'center' }); }
   };
   H.posing = function (off, used, [x, y]) { // the ring closes on him at the top of the leap. The poses he has shown already are pale
     const g = this.g, X = clamp(x, 60, 262), Y = clamp(y, 64, 140), r = 17 + clamp(Math.abs(off)) * 60, now = Math.abs(off) < .2; for (const [way, a, b] of [['up', 0, -46], ['left', -46, 0], ['right', 46, 0], ['down', 0, 46]]) this.arrow(way, X + a, Y + b, 1.1, used.includes(way));
-    g.lineWidth = 3; g.strokeStyle = now ? '#ffd84a' : '#fff'; g.beginPath(); g.arc(X, Y, off < 0 ? r : 17, 0, 7); g.stroke(); g.lineWidth = 2; g.strokeStyle = '#d8331c'; g.beginPath(); g.arc(X, Y, 17, 0, 7); g.stroke();
+    ring(g, now ? '#ffd84a' : '#fff', 3, X, Y, off < 0 ? r : 17); ring(g, '#d8331c', 2, X, Y, 17);
     this.big('決', X, Y + 1, now ? 24 : 19, { fill: now ? ['#fff', '#ffd23a', '#ff5a3c'] : ['#fff', '#cfe6ff', '#8ab8f0'] }); this.text(now ? 'POSE!' : 'WAIT...', X, Y + 60, { align: 'center', s: 2, col: now ? '#ffd84a' : '#fff' });
   };
   H.shoulders = function (k, wait) {
@@ -216,14 +216,14 @@
     const g = this.g, ink = { col: '#2a2230', edge: null }, dots = y => { for (let x = 48; x < 272; x += 5) this.fill('#b8ab94', x, y, 3, 1); }; this.fill('#141238'); for (let i = 0; i < 40; i++) this.fill('rgba(150,200,255,.10)', i * 83 % 320, i * 47 % 240, 2, 2); this.fill('#fbf6e6', 38, 0, 244, 226); for (let i = 0; i < 24; i++) this.shape([[38 + i * 10.17, 226], [48.17 + i * 10.17, 226], [43.1 + i * 10.17, 232]], '#fbf6e6');
     this.mincho('御会計', 160, 20, 24, { col: '#2a2230' }); this.text('HOTEL RYŪGŪ. ALL PRICES IN PEARLS', 160, 37, { align: 'center', ...ink }); dots(48); rows.slice(0, shown).forEach(([k, v], i) => { this.text(k, 48, 55 + i * 13, ink); this.text(String(v), 272, 55 + i * 13, { align: 'right', ...ink }); });
     const y = 59 + rows.length * 13; dots(y); if (paid <= 0) return; this.text('TOTAL', 48, y + 9, { s: 2, ...ink }); this.text(String(total), 272, y + 9, { s: 2, align: 'right', ...ink }); this.text('YOU HAVE', 48, y + 28, ink); this.text(String(total), 272, y + 28, { align: 'right', ...ink });
-    if (paid > .9) { const k = calm ? 1 : 1 + clamp((1.05 - paid) * 6) * .8, r = FM.palaceRank(total); g.save(); g.translate(176, y + 20); g.rotate(-.18); g.scale(k, k); g.strokeStyle = '#d8331c'; g.lineWidth = 3; g.beginPath(); g.arc(0, 0, 21, 0, 7); g.stroke(); g.restore(); this.mincho('済', 176, y + 20, 26 * k, { col: '#d8331c' }); this.mincho(r.jp, 94, y + 50, 17, { col: '#d8331c', max: 92 }); this.text(r.en, 272, y + 46, { align: 'right', ...ink, col: '#c8281e' }); }
+    if (paid > .9) { const k = calm ? 1 : 1 + clamp((1.05 - paid) * 6) * .8, r = FM.palaceRank(total); within(g, 176, y + 20, -.18, () => { g.scale(k, k); ring(g, '#d8331c', 3, 0, 0, 21); }); this.mincho('済', 176, y + 20, 26 * k, { col: '#d8331c' }); this.mincho(r.jp, 94, y + 50, 17, { col: '#d8331c', max: 92 }); this.text(r.en, 272, y + 46, { align: 'right', ...ink, col: '#c8281e' }); }
   };
   // Smoke, out of a box at (x, y). q: 0 is none, 1 is nothing else.
   H.smoke = function (x, y, q, t) {
-    if (q <= 0) return; const g = this.g; for (let i = 0; i < 54; i++) { const a = i * 2.4, d = Math.sqrt(i / 54) * 235 * q, r = (10 + i * 7 % 5 * 9) * q * 1.5 + 2, lift = (1 - i / 54) * 40 * q, k = i % 3; g.fillStyle = `rgba(${['236,240,248', '214,221,236', '250,250,252'][k]},${.55 + .4 * q})`; g.beginPath(); g.arc(x + Math.cos(a + t * .12) * d, y - lift + Math.sin(a + t * .12) * d * .8, r, 0, 7); g.fill(); } if (q > .8) this.fill(`rgba(236,240,248,${(q - .8) * 5})`);
+    if (q <= 0) return; const g = this.g; for (let i = 0; i < 54; i++) { const a = i * 2.4, d = Math.sqrt(i / 54) * 235 * q, r = (10 + i * 7 % 5 * 9) * q * 1.5 + 2, lift = (1 - i / 54) * 40 * q, k = i % 3; disc(g, `rgba(${['236,240,248', '214,221,236', '250,250,252'][k]},${.55 + .4 * q})`, x + Math.cos(a + t * .12) * d, y - lift + Math.sin(a + t * .12) * d * .8, r); } if (q > .8) this.fill(`rgba(236,240,248,${(q - .8) * 5})`);
   };
   H.years = function (t) { // three hundred of them, going back where they came from
-    const g = this.g, q = smooth(t, .7, 5.2), year = Math.round(mix(2298, 1998, q)); this.fill('#ecf0f8'); for (let i = 0; i < 26; i++) { const a = i * 2.4 + t * .1, d = 40 + i * 6.4; g.fillStyle = i % 2 ? 'rgba(205,213,232,.6)' : 'rgba(255,255,255,.8)'; g.beginPath(); g.arc(160 + Math.cos(a) * d, 110 + Math.sin(a) * d * .7, 26 + i * 7 % 22, 0, 7); g.fill(); }
+    const g = this.g, q = smooth(t, .7, 5.2), year = Math.round(mix(2298, 1998, q)); this.fill('#ecf0f8'); for (let i = 0; i < 26; i++) { const a = i * 2.4 + t * .1, d = 40 + i * 6.4; disc(g, i % 2 ? 'rgba(205,213,232,.6)' : 'rgba(255,255,255,.8)', 160 + Math.cos(a) * d, 110 + Math.sin(a) * d * .7, 26 + i * 7 % 22); }
     for (let i = 0; i < 9; i++) { const a = i * .7 + q * 5.4, d = 74 + i % 3 * 26, x = 160 + Math.cos(a) * d * 1.25, y = 104 + Math.sin(a) * d * .62, r = 13 + i % 4 * 3, m = -q * (60 + i * 17); g.fillStyle = '#fff'; g.strokeStyle = '#5a648c'; g.lineWidth = 2; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); g.stroke(); for (const [s, len] of [[m, .72], [m / 12, .46]]) { g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.sin(s) * r * len, y - Math.cos(s) * r * len); g.stroke(); } }
     this.big(String(year), 160, 104, 54, { fill: ['#f2fbff', '#8fd3ff', '#2a6fe0'] });
   };

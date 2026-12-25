@@ -2,52 +2,49 @@
    lobby, the hall with the gold screen, the manageress, and the things in the rooms. */
 (FM => {
   'use strict';
-  const { V, M, clamp, mix, paint, noise, far } = FM, PI = Math.PI;
+  const { V, M, mix, paint, noise, far, board, block, frame, ring, within, oval, disc } = FM, PI = Math.PI;
 
   // ---------- Paint ----------
 
-  const board = (w, h, fn) => { const c = FM.canvas(w, h), g = c.getContext('2d'); g.textAlign = 'center'; g.textBaseline = 'middle'; fn(g); return c; };
   const column = (g, str, x, y, px, face, gap = 1.06) => { g.font = `${px}px ${face}`; [...str].forEach((ch, i) => g.fillText(ch, x, y + i * px * gap)); };
 
   const neonTex = () => board(256, 128, g => FM.BOARDS.neon.forEach((ch, i) => {
     const x = i % 4 * 64 + 32, y = (i >> 2) * 64 + 34; g.font = `50px ${FM.JPFONT}`; g.lineJoin = 'round';
     for (const [w, a] of [[11, .14], [7, .22], [3.4, .6], [1.6, 1]]) { g.lineWidth = w; g.strokeStyle = `rgba(255,255,255,${a})`; g.strokeText(ch, x, y); }
   }));
-  function facadeTex() { // sixteen rooms, some of them up late
-    const c = FM.canvas(128, 128), g = c.getContext('2d'), r = FM.rng(31); g.fillStyle = '#8f8b8c'; g.fillRect(0, 0, 128, 128);
-    for (let i = 0; i < 900; i++) { g.fillStyle = r() < .5 ? 'rgba(60,70,80,.16)' : 'rgba(255,255,255,.07)'; g.fillRect(r() * 128, r() * 128, 1 + r() * 2, 1 + r() * 7); }
+  const facadeTex = () => board(128, 128, g => { // sixteen rooms, some of them up late
+    const r = FM.rng(31); block(g, '#8f8b8c', 0, 0, 128, 128);
+    for (let i = 0; i < 900; i++) { block(g, r() < .5 ? 'rgba(60,70,80,.16)' : 'rgba(255,255,255,.07)', r() * 128, r() * 128, 1 + r() * 2, 1 + r() * 7); }
     for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) {
-      const x = i * 32, y = j * 32, lit = r(), k = j * 4 + i; g.fillStyle = '#4a4a55'; g.fillRect(x + 3, y + 5, 26, 19); g.fillStyle = lit < .52 ? '#ffd98a' : lit < .64 ? '#9fd0ff' : lit < .72 ? '#ff9fc0' : '#1a2440'; g.fillRect(x + 5, y + 7, 22, 15);
+      const x = i * 32, y = j * 32, lit = r(), k = j * 4 + i; block(g, '#4a4a55', x + 3, y + 5, 26, 19); block(g, lit < .52 ? '#ffd98a' : lit < .64 ? '#9fd0ff' : lit < .72 ? '#ff9fc0' : '#1a2440', x + 5, y + 7, 22, 15);
       if (lit < .72) {
-        g.fillStyle = '#3a2430'; g.save(); g.translate(x + 9 + r() * 12, y + 17); g.beginPath();
-        if (k % 4 === 0) { g.arc(0, -2, 4, PI, 0); g.fill(); for (let q = -3; q < 4; q += 2) g.fillRect(q, -2, 1, 6); } else if (k % 4 === 2) { g.ellipse(0, 0, 7, 3, 0, 0, 7); g.fill(); g.beginPath(); g.moveTo(-6, 0); g.lineTo(-11, -4); g.lineTo(-11, 4); g.fill(); } else if (k % 4 === 3) { g.ellipse(0, -2, 3, 7, 0, 0, 7); g.fill(); g.fillRect(-1, -13, 2, 6); }
-        g.restore(); g.fillStyle = 'rgba(120,40,50,.5)'; if (r() < .5) g.fillRect(x + 5, y + 7, 5, 15); if (r() < .5) g.fillRect(x + 22, y + 7, 5, 15);
+        g.fillStyle = '#3a2430'; within(g, x + 9 + r() * 12, y + 17, 0, () => { g.beginPath();
+        if (k % 4 === 0) { g.arc(0, -2, 4, PI, 0); g.fill(); for (let q = -3; q < 4; q += 2) g.fillRect(q, -2, 1, 6); } else if (k % 4 === 2) { g.ellipse(0, 0, 7, 3, 0, 0, 7); g.fill(); g.beginPath(); g.moveTo(-6, 0); g.lineTo(-11, -4); g.lineTo(-11, 4); g.fill(); } else if (k % 4 === 3) { g.ellipse(0, -2, 3, 7, 0, 0, 7); g.fill(); g.fillRect(-1, -13, 2, 6); } }); g.fillStyle = 'rgba(120,40,50,.5)'; if (r() < .5) g.fillRect(x + 5, y + 7, 5, 15); if (r() < .5) g.fillRect(x + 22, y + 7, 5, 15);
       }
-      g.fillStyle = '#4a4a55'; g.fillRect(x + 15.5, y + 7, 1.4, 15); g.fillStyle = '#b9b4b2'; g.fillRect(x + 1, y + 26, 30, 3); g.fillStyle = '#6d696d'; g.fillRect(x + 1, y + 29, 30, 1.5); if (k % 3 === 1) { g.fillStyle = '#d8d6d2'; g.fillRect(x + 20, y + 22, 8, 5); g.fillStyle = '#7d7b7b'; g.fillRect(x + 22, y + 23, 4, 3); }
+      block(g, '#4a4a55', x + 15.5, y + 7, 1.4, 15); block(g, '#b9b4b2', x + 1, y + 26, 30, 3); block(g, '#6d696d', x + 1, y + 29, 30, 1.5); if (k % 3 === 1) { block(g, '#d8d6d2', x + 20, y + 22, 8, 5); block(g, '#7d7b7b', x + 22, y + 23, 4, 3); }
     }
-    return c;
-  }
+  });
   // The parties expected today, one board for each.
   const partyTex = () => board(256, 256, g => FM.BOARDS.party.forEach(([head, body, foot], i) => {
-    const x = i * 64; g.fillStyle = '#5d3a22'; g.fillRect(x + 2, 0, 60, 256); g.fillStyle = '#0d0c10'; g.fillRect(x + 6, 5, 52, 246); g.fillStyle = '#ff6d5a'; column(g, head, x + 32, 26, 22, FM.MINCHO); g.fillStyle = '#fff'; const px = Math.min(30, 148 / ([...body].length * 1.06)); column(g, body, x + 32, 74 + px / 2, px, FM.MINCHO); if (foot) { g.fillStyle = '#ffe08a'; column(g, foot, x + 32, 226, 13, FM.MINCHO); }
+    const x = i * 64; block(g, '#5d3a22', x + 2, 0, 60, 256); block(g, '#0d0c10', x + 6, 5, 52, 246); g.fillStyle = '#ff6d5a'; column(g, head, x + 32, 26, 22, FM.MINCHO); g.fillStyle = '#fff'; const px = Math.min(30, 148 / ([...body].length * 1.06)); column(g, body, x + 32, 74 + px / 2, px, FM.MINCHO); if (foot) { g.fillStyle = '#ffe08a'; column(g, foot, x + 32, 226, 13, FM.MINCHO); }
   }));
   const signTex = () => board(256, 256, g => FM.BOARDS.signs.forEach(([jp, en, ground, ink], i) => {
-    const y = i * 64; g.fillStyle = ground; g.fillRect(0, y, 256, 64); g.strokeStyle = ink; g.lineWidth = 3; g.strokeRect(5, y + 5, 246, 54); g.fillStyle = ink; g.font = `26px ${FM.JPFONT}`; g.fillText(jp, 128, y + 24, 236); g.font = `bold 15px Arial, Helvetica, sans-serif`; g.fillText(en, 128, y + 47, 236);
+    const y = i * 64; block(g, ground, 0, y, 256, 64); frame(g, ink, 3, 5, y + 5, 246, 54); g.fillStyle = ink; g.font = `26px ${FM.JPFONT}`; g.fillText(jp, 128, y + 24, 236); g.font = `bold 15px Arial, Helvetica, sans-serif`; g.fillText(en, 128, y + 47, 236);
   }));
   const carpetTex = () => { const n = noise(8, 55); return paint(64, 64, (u, v) => { const a = Math.hypot(u - .5, v - .5), b = Math.hypot((u + .5) % 1 - .5, (v + .5) % 1 - .5), s = .9 + .2 * n(u, v), c = Math.abs(a - .3) < .035 || a < .08 ? [.95, .7, .22] : Math.abs(b - .22) < .03 ? [.2, .5, .46] : b < .1 ? [.95, .45, .3] : (Math.floor(u * 16) + Math.floor(v * 16)) % 2 ? [.5, .08, .16] : [.42, .05, .14]; return V.mul(c, s); }); };
   const tatamiTex = () => { const n = noise(16, 56); return paint(64, 64, (u, v, x, y) => { if (x < 4 || x > 60) return [.13, .2, .16]; if (y < 1) return [.4, .38, .2]; const s = .84 + .16 * n(u, v) + (y % 2 ? .06 : 0) - (x % 8 === 0 ? .05 : 0); return [.74 * s, .72 * s, .42 * s]; }); };
   function goldTex() { // a pine, some clouds, the sea. Every hotel has one
     const c = paint(128, 128, (u, v, x, y) => { const k = (Math.floor(x / 16) * 7 + Math.floor(y / 16) * 13) % 5 / 5, edge = x % 16 < 1 || y % 16 < 1 ? .86 : 1, s = (.86 + .16 * k) * edge; return [1 * s, .77 * s, .3 * s]; }), g = c.getContext('2d');
     g.strokeStyle = '#3d2a1e'; g.lineCap = 'round'; g.lineWidth = 7; g.beginPath(); g.moveTo(26, 128); g.quadraticCurveTo(20, 84, 48, 66); g.quadraticCurveTo(70, 52, 62, 34); g.stroke(); g.lineWidth = 4; g.beginPath(); g.moveTo(46, 68); g.quadraticCurveTo(76, 66, 98, 56); g.stroke();
-    for (const [x, y, w] of [[62, 28, 26], [36, 54, 20], [98, 52, 24], [82, 38, 16], [22, 78, 15]]) { g.fillStyle = '#17492f'; g.beginPath(); g.ellipse(x, y, w, w * .36, 0, 0, 7); g.fill(); g.fillStyle = '#2f7d4a'; g.beginPath(); g.ellipse(x - 2, y - 3, w * .8, w * .22, 0, 0, 7); g.fill(); }
-    for (let j = 0; j < 3; j++) for (let i = -1; i < 9; i++) for (const [r, q] of [[9, '#1f5f9c'], [6.4, '#e9f4ff'], [4, '#1f5f9c']]) { g.fillStyle = q; g.beginPath(); g.arc(i * 16 + j % 2 * 8, 112 + j * 8, r, PI, 0); g.fill(); } return c;
+    for (const [x, y, w] of [[62, 28, 26], [36, 54, 20], [98, 52, 24], [82, 38, 16], [22, 78, 15]]) { oval(g, '#17492f', x, y, w, w * .36); oval(g, '#2f7d4a', x - 2, y - 3, w * .8, w * .22); }
+    for (let j = 0; j < 3; j++) for (let i = -1; i < 9; i++) for (const [r, q] of [[9, '#1f5f9c'], [6.4, '#e9f4ff'], [4, '#1f5f9c']]) { disc(g, q, i * 16 + j % 2 * 8, 112 + j * 8, r, PI, 0); } return c;
   }
   const wallTex = () => { const n = noise(16, 57); return paint(64, 64, (u, v, x) => { const s = .92 + .14 * n(u, v); return v > .7 ? V.mul(x % 16 < 1 ? [.2, .11, .07] : [.44, .26, .15], s) : v > .67 ? [.28, .16, .09] : (Math.floor(u * 8) % 2 ? [.93, .87, .72] : [.9, .83, .67]).map(q => q * s); }); };
-  const clockTex = () => board(64, 64, g => { g.fillStyle = '#c99a3c'; g.beginPath(); g.arc(32, 32, 31, 0, 7); g.fill(); g.fillStyle = '#fbf8ee'; g.beginPath(); g.arc(32, 32, 27, 0, 7); g.fill(); g.fillStyle = '#1b1210'; for (let i = 0; i < 12; i++) { const a = i / 12 * 2 * PI, q = i % 3 ? 2 : 4; g.fillRect(32 + Math.cos(a) * 23 - q / 2, 32 + Math.sin(a) * 23 - q / 2, q, q); } });
-  const keyTex = () => board(64, 64, g => { g.fillStyle = '#3b2115'; g.fillRect(0, 0, 64, 64); for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) { g.fillStyle = '#1a0d08'; g.fillRect(i * 16 + 2, j * 16 + 2, 12, 12); if ((i * 3 + j * 5) % 4) { g.fillStyle = '#e8c15a'; g.fillRect(i * 16 + 7, j * 16 + 4, 2, 4); g.fillStyle = '#c8281e'; g.fillRect(i * 16 + 6, j * 16 + 8, 4, 5); } } });
+  const clockTex = () => board(64, 64, g => { disc(g, '#c99a3c', 32, 32, 31); disc(g, '#fbf8ee', 32, 32, 27); g.fillStyle = '#1b1210'; for (let i = 0; i < 12; i++) { const a = i / 12 * 2 * PI, q = i % 3 ? 2 : 4; g.fillRect(32 + Math.cos(a) * 23 - q / 2, 32 + Math.sin(a) * 23 - q / 2, q, q); } });
+  const keyTex = () => board(64, 64, g => { block(g, '#3b2115', 0, 0, 64, 64); for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) { block(g, '#1a0d08', i * 16 + 2, j * 16 + 2, 12, 12); if ((i * 3 + j * 5) % 4) { block(g, '#e8c15a', i * 16 + 7, j * 16 + 4, 2, 4); block(g, '#c8281e', i * 16 + 6, j * 16 + 8, 4, 5); } } });
   const robeTex = () => board(64, 64, g => { // cranes would have been usual; these are bream
-    g.fillStyle = '#1f8f86'; g.fillRect(0, 0, 64, 64); for (let j = 0; j < 5; j++) for (let i = -1; i < 5; i++) { g.strokeStyle = 'rgba(255,255,255,.3)'; g.lineWidth = 1.4; g.beginPath(); g.arc(i * 16 + j % 2 * 8, j * 16 + 8, 7, PI, 0); g.stroke(); }
-    for (const [x, y, f] of [[16, 18, 1], [46, 44, -1], [50, 10, -1], [14, 52, 1]]) { g.fillStyle = '#ff8f7a'; g.beginPath(); g.ellipse(x, y, 8, 4.4, 0, 0, 7); g.fill(); g.beginPath(); g.moveTo(x - 6 * f, y); g.lineTo(x - 12 * f, y - 5); g.lineTo(x - 12 * f, y + 5); g.fill(); g.fillStyle = '#ffe28a'; g.fillRect(x + 3 * f, y - 2, 2, 2); }
+    block(g, '#1f8f86', 0, 0, 64, 64); for (let j = 0; j < 5; j++) for (let i = -1; i < 5; i++) { ring(g, 'rgba(255,255,255,.3)', 1.4, i * 16 + j % 2 * 8, j * 16 + 8, 7, PI, 0); }
+    for (const [x, y, f] of [[16, 18, 1], [46, 44, -1], [50, 10, -1], [14, 52, 1]]) { oval(g, '#ff8f7a', x, y, 8, 4.4); g.beginPath(); g.moveTo(x - 6 * f, y); g.lineTo(x - 12 * f, y - 5); g.lineTo(x - 12 * f, y + 5); g.fill(); block(g, '#ffe28a', x + 3 * f, y - 2, 2, 2); }
   });
 
   FM.boardArt = { neon: neonTex, party: partyTex, signs: signTex };

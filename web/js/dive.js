@@ -3,7 +3,7 @@
    the reef at night. palace.js has the hotel. */
 (FM => {
   'use strict';
-  const { V, M, clamp, mix, ease, calm, blink, WAY, smooth, at, seaH } = FM, PI = Math.PI, H = FM.HUD.prototype, $ = id => document.getElementById(id);
+  const { V, M, clamp, mix, calm, blink, WAY, smooth, at, disc, oval } = FM, PI = Math.PI, H = FM.HUD.prototype, $ = id => document.getElementById(id);
   const BLACK = [0, 0, 0], ALL = [0, 0, 1, 1], RING = [.02, .52, .48, .98], hash = n => { const s = Math.sin(n * 91.7 + 3.1) * 43758.5453; return s - Math.floor(s); };
 
   // ---------- Things that films and rides share ----------
@@ -98,15 +98,15 @@
   H.emaki = function (t) {
     const g = this.g, open = calm ? 1 : smooth(t, .2, 3.2), X = 304 - open * 288, Y = 26, HT = 134; this.fill('#1a1220'); g.save(); g.beginPath(); g.rect(X, Y, 306 - X, HT); g.clip();
     const paper = g.createLinearGradient(0, Y, 0, Y + HT); paper.addColorStop(0, '#e8d6a8'); paper.addColorStop(.5, '#f4e8c6'); paper.addColorStop(1, '#dfca98'); this.fill(paper, 0, Y, 320, HT); this.fill('#7c5a2c', 0, Y, 320, 5); this.fill('#7c5a2c', 0, Y + HT - 5, 320, 5);
-    const waves = (x0, x1, y, n) => { for (let j = 0; j < n; j++) for (let x = x0 + j % 2 * 9; x < x1; x += 18) for (const [r, c] of [[10, '#2b6f9c'], [7, '#e9f0e2'], [4.4, '#2b6f9c']]) { g.fillStyle = c; g.beginPath(); g.arc(x, y + j * 8, r, PI, 0); g.fill(); } }, oval = (x, y, a, b, c, r = 0) => { g.fillStyle = c; g.beginPath(); g.ellipse(x, y, a, b, r, 0, 7); g.fill(); };
+    const waves = (x0, x1, y, n) => { for (let j = 0; j < n; j++) for (let x = x0 + j % 2 * 9; x < x1; x += 18) for (const [r, c] of [[10, '#2b6f9c'], [7, '#e9f0e2'], [4.4, '#2b6f9c']]) { disc(g, c, x, y + j * 8, r, PI, 0); } }, blob = (x, y, a, b, c, r) => oval(g, c, x, y, a, b, r);
     // One: a turtle, and a fisherman who was only being polite.
-    waves(208, 316, 134, 3); oval(256, 112, 25, 12, '#54703a'); oval(256, 108, 18, 8, '#7d9a4e'); oval(284, 104, 7, 5, '#54703a', -.4); oval(236, 120, 11, 4, '#54703a', .5); this.fill('#2d3f7a', 249, 84, 13, 20); oval(255, 79, 5.4, 6, '#f1cfa8'); this.fill('#1a1512', 251, 71, 9, 4); g.strokeStyle = '#1a1512'; g.lineWidth = 1.4; g.beginPath(); g.moveTo(262, 92); g.quadraticCurveTo(286, 62, 298, 66); g.stroke(); oval(296, 46, 9, 9, '#c8281e');
+    waves(208, 316, 134, 3); blob(256, 112, 25, 12, '#54703a'); blob(256, 108, 18, 8, '#7d9a4e'); blob(284, 104, 7, 5, '#54703a', -.4); blob(236, 120, 11, 4, '#54703a', .5); this.fill('#2d3f7a', 249, 84, 13, 20); blob(255, 79, 5.4, 6, '#f1cfa8'); this.fill('#1a1512', 251, 71, 9, 4); g.strokeStyle = '#1a1512'; g.lineWidth = 1.4; g.beginPath(); g.moveTo(262, 92); g.quadraticCurveTo(286, 62, 298, 66); g.stroke(); blob(296, 46, 9, 9, '#c8281e');
     // Two: the palace, in its clouds.
     const roof = (x, y, w, h) => { this.shape([[x - w, y + 3], [x - w * .55, y - h * .5], [x - w * .3, y - h], [x + w * .3, y - h], [x + w * .55, y - h * .5], [x + w, y + 3]], '#1d6b5f'); }; this.fill('#b8321f', 140, 98, 44, 30); this.fill('#f4e8c6', 146, 104, 32, 18); for (const x of [146, 156, 167, 177]) this.fill('#b8321f', x, 98, 3, 30); roof(162, 98, 34, 13); this.fill('#b8321f', 150, 76, 24, 12); roof(162, 77, 23, 13); this.fill('#d9a63a', 160, 58, 4, 8);
-    for (const [x, y, w] of [[128, 56, 16], [198, 70, 14], [130, 128, 26], [190, 132, 28], [160, 140, 30]]) { oval(x, y, w, 5, '#e3b64c'); oval(x + w * .4, y - 4, w * .5, 4, '#e3b64c'); }
+    for (const [x, y, w] of [[128, 56, 16], [198, 70, 14], [130, 128, 26], [190, 132, 28], [160, 140, 30]]) { blob(x, y, w, 5, '#e3b64c'); blob(x + w * .4, y - 4, w * .5, 4, '#e3b64c'); }
     // Three: the box.
     waves(18, 100, 142, 2); this.fill('#1a1014', 40, 92, 40, 26); this.fill('#2c1a20', 37, 86, 46, 8); this.fill('#d9a63a', 40, 94, 40, 2); this.fill('#c8281e', 56, 86, 7, 32); this.shape([[59, 86], [46, 76], [48, 86]], '#e8402a'); this.shape([[60, 86], [73, 76], [71, 86]], '#e8402a');
-    if (t > 6.5) { const k = calm ? 1 : clamp((t - 6.5) / 2); g.globalAlpha = k * .8; for (let i = 0; i < 6; i++) oval(60 + Math.sin(i * 1.7 + t * .8) * (5 + i * 2.2), 80 - i * 8 * k, 6 + i * 1.6, 5 + i, '#a99fb0'); g.globalAlpha = 1; }
+    if (t > 6.5) { const k = calm ? 1 : clamp((t - 6.5) / 2); g.globalAlpha = k * .8; for (let i = 0; i < 6; i++) blob(60 + Math.sin(i * 1.7 + t * .8) * (5 + i * 2.2), 80 - i * 8 * k, 6 + i * 1.6, 5 + i, '#a99fb0'); g.globalAlpha = 1; }
     g.restore(); for (const x of [X - 4, 306]) { this.fill('#4a2a18', x - 3, Y - 7, 8, HT + 14); this.fill('#8a5a30', x - 1, Y - 7, 2, HT + 14); }
   };
 
@@ -245,13 +245,13 @@
   H.ramune = function (x, y, v, t) {
     const g = this.g, low = v < .28 && blink(t, 7), way = q => { g.beginPath(); g.moveTo(x + 7 - q, y - q); g.lineTo(x + 17 + q, y - q); g.lineTo(x + 17 + q, y + 11); g.quadraticCurveTo(x + 13 + q, y + 16, x + 17 + q, y + 21); g.quadraticCurveTo(x + 24 + q, y + 25, x + 24 + q, y + 34); g.lineTo(x + 24 + q, y + 82 + q); g.lineTo(x - q, y + 82 + q); g.lineTo(x - q, y + 34); g.quadraticCurveTo(x - q, y + 25, x + 7 - q, y + 21); g.quadraticCurveTo(x + 11 - q, y + 16, x + 7 - q, y + 11); g.closePath(); };
     way(2); g.fillStyle = low ? '#ff6a4a' : '#0c1638'; g.fill(); way(0); g.fillStyle = 'rgba(190,240,235,.30)'; g.fill(); g.save(); way(0); g.clip(); const top = y + 82 - 80 * clamp(v), wob = calm ? 0 : Math.sin(t * 4); g.fillStyle = low ? '#ff9a7a' : '#6fe3d4'; g.beginPath(); g.moveTo(x - 2, y + 84); g.lineTo(x - 2, top + wob); g.quadraticCurveTo(x + 12, top - wob * 1.5, x + 26, top + wob); g.lineTo(x + 26, y + 84); g.fill();
-    g.fillStyle = 'rgba(255,255,255,.55)'; for (let i = 0; i < 4; i++) { const q = calm ? .4 : (t * .5 + i * .27) % 1, Y = y + 80 - q * 78; if (Y > top) g.fillRect(x + 5 + i * 5, Y, 2, 2); } g.restore(); g.fillStyle = '#eafffb'; g.beginPath(); g.arc(x + 12, y + 16, 3.6, 0, 7); g.fill(); this.fill('rgba(255,255,255,.75)', x + 4, y + 34, 2, 30); this.text('AIR', x + 12, y + 89, { align: 'center', col: low ? '#ff9a7a' : '#fff' });
+    g.fillStyle = 'rgba(255,255,255,.55)'; for (let i = 0; i < 4; i++) { const q = calm ? .4 : (t * .5 + i * .27) % 1, Y = y + 80 - q * 78; if (Y > top) g.fillRect(x + 5 + i * 5, Y, 2, 2); } g.restore(); disc(g, '#eafffb', x + 12, y + 16, 3.6); this.fill('rgba(255,255,255,.75)', x + 4, y + 34, 2, 30); this.text('AIR', x + 12, y + 89, { align: 'center', col: low ? '#ff9a7a' : '#fff' });
   };
-  H.pearls = function (n, x, y) { const g = this.g, s = String(n), X = x - s.length * 12 - 10; for (const [r, c, o] of [[7, '#0c1638', 0], [5.6, '#f3ecf4', 0], [3, '#fff', -1.6]]) { g.fillStyle = c; g.beginPath(); g.arc(X + o, y + 7 + o, r, 0, 7); g.fill(); } this.text(s, x, y, { align: 'right', s: 2, col: '#ffe9f4' }); };
+  H.pearls = function (n, x, y) { const g = this.g, s = String(n), X = x - s.length * 12 - 10; for (const [r, c, o] of [[7, '#0c1638', 0], [5.6, '#f3ecf4', 0], [3, '#fff', -1.6]]) { disc(g, c, X + o, y + 7 + o, r); } this.text(s, x, y, { align: 'right', s: 2, col: '#ffe9f4' }); };
   H.dive = function (r, t, guest, gone, row) {
     if (gone > 1.8 && !calm) this.fill(`rgba(0,0,0,${clamp((gone - 1.8) / .7)})`);
     this.ramune(10, 14, r.air / 100, t); this.pearls(r.pearls, 312, 10); this.text(`${Math.round(-WAY.y(r.s) - r.y)} METERS DOWN`, 312, 30, { align: 'right', col: '#a8e4ff' });
-    const n = r.run % 7 || (r.run ? 7 : 0); for (let i = 0; i < 7; i++) { const g = this.g; g.fillStyle = '#0c1638'; g.beginPath(); g.arc(127 + i * 11, 14, 4.4, 0, 7); g.fill(); g.fillStyle = i < n ? '#6fe3d4' : 'rgba(150,190,220,.35)'; g.beginPath(); g.arc(127 + i * 11, 14, 3.2, 0, 7); g.fill(); }
+    const n = r.run % 7 || (r.run ? 7 : 0); for (let i = 0; i < 7; i++) { const g = this.g; disc(g, '#0c1638', 127 + i * 11, 14, 4.4); disc(g, i < n ? '#6fe3d4' : 'rgba(150,190,220,.35)', 127 + i * 11, 14, 3.2); }
     if (row) this.text('ALL SEVEN, +5', 160, 23, { align: 'center', col: '#6fe3d4' });
     if (guest && FM.MEET[guest.kind]) { const [name, en, line] = FM.MEET[guest.kind], s = name.length > 24 ? 1 : 2; this.fill('rgba(8,14,40,.62)', 0, 172, 320, 46); this.fill('#6fe3d4', 0, 172, 3, 46); this.text(name, 12, 178, { s }); this.text(en, 12, 196, { col: '#ffd84a' }); this.text(line, 12, 207); }
     else if (r.s < 70) { this.text(`STEER WITH THE ARROWS. HOLD ${FM.KEY.reel} TO HURRY`, 160, 196, { align: 'center', col: '#ffef9a' }); this.text('BUBBLES ARE AIR. JELLYFISH ARE NOT', 160, 208, { align: 'center', col: '#ffef9a' }); }

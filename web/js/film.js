@@ -3,7 +3,7 @@
    pull in the middle of a fight. shore.js adds the harbour and the ending. */
 (FM => {
   'use strict';
-  const { V, M, clamp, mix, ease, calm } = FM, D2R = Math.PI / 180;
+  const { M, clamp, mix, calm } = FM, D2R = Math.PI / 180;
   const NO_HANDS = { x: 0, y: 0, reel: false, kiai: false, tap: false, bow: false, less: false, more: false, hit: {}, at: null, go: false };
 
   // ---------- The understudy ----------
