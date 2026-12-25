@@ -143,15 +143,15 @@
   FM.reach = reach;
 
   // Chest, head and one arm, shared by the man fishing and the man without his rod.
-  const trunk = (R, A, body, o) => {
-    const T = FM.T; R.draw(A.torso, { m: body, tex: T.torso }); if (o.shirt ?? FM.shirt) R.draw(A.shirt, { m: body, tex: T.aloha });
+  const trunk = ({ R, master: A }, body, o) => {
+    const { T } = FM; R.draw(A.torso, { m: body, tex: T.torso }); if (o.shirt ?? FM.shirt) R.draw(A.shirt, { m: body, tex: T.aloha });
     const head = M.mul(body, M.move(0, .572, .010), M.ry(o.turn || 0), M.rx(o.nod || 0), M.scale(1.06));
     R.draw(A.head, { m: head, tex: T[o.look || 'face'] }); const old = o.beard ?? FM.beard; R.draw(A.hair, { m: head, tint: old ? [11, 13, 11] : undefined }); R.draw(A.ears, { m: head, tex: T.skin }); if (old) R.draw(A.beard, { m: head });
     if (o.lei) R.draw(A.lei, { m: M.mul(body, M.move(0, .475, .055), M.rx(.62), M.scale(.135, .135, .15)) });
     return head;
   };
-  const strap = (R, A, m, o) => R.draw(A.belt, { m: o.shirt ?? FM.shirt ? M.mul(m, M.scale(1.12, 1, 1.12)) : m }); // over the shirt, on shirt days
-  const limb = (R, A, from, to, pole, fwd, o) => { // as large as the rest of him, which fwd is the length of
+  const strap = ({ R, master: A }, m, o) => R.draw(A.belt, { m: o.shirt ?? FM.shirt ? M.mul(m, M.scale(1.12, 1, 1.12)) : m }); // over the shirt, on shirt days
+  const limb = ({ R, master: A }, from, to, pole, fwd, o) => { // as large as the rest of him, which fwd is the length of
     const s = V.len(fwd), k = reach(from, to, .30 * s, .325 * s, pole), inner = V.mul(k.p, -1), bone = (a, b, lean) => M.mul(M.bone(a, b, V.add(inner, V.mul(fwd, lean / s))), M.scale(s)), up = bone(from, k.elbow, .15);
     R.draw(A.arm, { m: up, tex: FM.T.skin }); R.draw(A.fore, { m: bone(k.elbow, k.hand, .1), tex: FM.T.skin });
     if (o.shirt ?? FM.shirt) R.draw(A.sleeve, { m: up, tex: FM.T.aloha });
@@ -163,10 +163,10 @@
      side bends him (+ is to his right), stand gets him out
      of the chair. The root is his hips: .565 above the foot of the chair, .93
      above the ground when he stands. */
-  FM.drawFree = (R, A, root, o = {}) => {
+  FM.drawFree = (w, root, o = {}) => {
     const body = M.mul(root, M.ry(o.twist || 0), M.rz(o.side || 0), M.rx(-(o.lean || 0))), fwd = M.dir(root, [0, 0, 1]);
-    R.draw(o.stand ? A.stand : A.legs, { m: root, tex: FM.T.skin }); strap(R, A, root, o); const head = trunk(R, A, body, o);
-    const [left, right] = [[1, o.left || [.2, .1, .36]], [-1, o.right || [-.2, .1, .36]]].map(([s, to]) => limb(R, A, M.at(body, [s * .232, .485, -.004]), o.hold ? V.mad(o.hold, M.dir(root, [1, 0, 0]), s * .05) : M.at(body, to), M.dir(body, to[1] > .62 ? [s, -.3, -.4] : [s * .75, -1, -.25]), fwd, o));
+    w.R.draw(o.stand ? w.master.stand : w.master.legs, { m: root, tex: FM.T.skin }); strap(w, root, o); const head = trunk(w, body, o);
+    const [left, right] = [[1, o.left || [.2, .1, .36]], [-1, o.right || [-.2, .1, .36]]].map(([s, to]) => limb(w, M.at(body, [s * .232, .485, -.004]), o.hold ? V.mad(o.hold, M.dir(root, [1, 0, 0]), s * .05) : M.at(body, to), M.dir(body, to[1] > .62 ? [s, -.3, -.4] : [s * .75, -1, -.25]), fwd, o));
     return { body, head, left, right };
   };
 
@@ -175,11 +175,11 @@
      load: how hard the rod is bent, crank: reel handle angle, pull: world point the line goes to,
      twist: which way his chest points, turn / nod: where he looks, raise: the rod out of
      the belt, grip: how far along it his left hand is, elbows: how far out. Returns the rod tip. */
-  FM.drawMaster = (R, A, dyn, root, o) => {
-    const T = FM.T, twist = o.twist === undefined ? (o.swing || 0) * .35 : o.twist, bend = k => M.mul(root, M.ry(twist * k), M.rx(-(o.lean || 0) * k)), body = bend(1);
-    R.draw(A.legs, { m: root, tex: T.skin }); strap(R, A, bend(.5), o); trunk(R, A, body, o); // the belt goes half the way with him
-    const rod = FM.drawRod(R, A, dyn, root, o), { butt, dir, crankM } = rod;
-    const S = x => M.at(body, [x, .485, -.004]), fwd = M.dir(root, [0, 0, 1]), arm = (from, to, pole) => limb(R, A, from, to, M.dir(root, pole), fwd, o);
+  FM.drawMaster = (w, root, o) => {
+    const twist = o.twist === undefined ? (o.swing || 0) * .35 : o.twist, bend = k => M.mul(root, M.ry(twist * k), M.rx(-(o.lean || 0) * k)), body = bend(1);
+    w.R.draw(w.master.legs, { m: root, tex: FM.T.skin }); strap(w, bend(.5), o); trunk(w, body, o); // the belt goes half the way with him
+    const rod = FM.drawRod(w, root, o), { butt, dir, crankM } = rod;
+    const S = x => M.at(body, [x, .485, -.004]), fwd = M.dir(root, [0, 0, 1]), arm = (from, to, pole) => limb(w, from, to, M.dir(root, pole), fwd, o);
     const out = o.elbows || 0;
     arm(S(.232), o.leftHand || V.mad(butt, dir, o.grip || .58), [.75 + out, out * .6 - 1, -.25]);
     arm(S(-.232), o.rightHand || M.at(crankM, [-.095, .055, 0]), [-.8 - out, out * .6 - 1, -.2]);
@@ -195,7 +195,7 @@
   };
 
   // The rod and reel by themselves, because it is not always he who is holding them.
-  FM.drawRod = (R, A, dyn, root, o) => {
+  FM.drawRod = ({ R, master: A, dyn }, root, o) => {
     // It leaves the belt socket straight, then bends towards the fish.
     const e = o.lift, s = o.swing || 0, LEN = 1.95, N = 13;
     const butt = M.at(root, [0, .07 + (o.raise || 0), .19]), dir = V.norm(M.dir(root, [Math.sin(s) * Math.cos(e), Math.sin(e), Math.cos(s) * Math.cos(e)]));
@@ -328,8 +328,8 @@
     }
     flip.poly([[0, 0, .1], [.5, 0, .16], [.78, 0, -.12], [.44, 0, -.12], [0, 0, -.12]], [0, 1, 0], skin).poly([[.5, .015, .16], [.78, .015, -.12], [.6, .015, -.02]], [0, 1, 0], skin.map(x => x * 1.5));
     const S = shell, H = head, F = flip;
-    return { draw(m, slap, tex, other = .15) {
-      R.draw(S, { m, tex }); R.draw(H, { m });
+    return { draw(m, slap, other = .15) {
+      R.draw(S, { m, tex: FM.T.honu }); R.draw(H, { m });
       R.draw(F, { m: M.mul(m, M.move(.36, .04, .26), M.rz(slap)) });
       R.draw(F, { m: M.mul(m, M.move(-.36, .04, .26), M.ry(Math.PI), M.scale(1, 1, -1), M.rz(other)) });
       for (const s of [-1, 1]) R.draw(F, { m: M.mul(m, M.move(s * .24, -.02, -.42), M.scale(s, 1, 1), M.ry(.95), M.rz(-.12 + (other === .15 ? 0 : slap * .3)), M.scale(.52)) });

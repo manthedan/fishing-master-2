@@ -89,7 +89,7 @@
   ];
 
   FM.Sound = class {
-    constructor() { this.ctx = null; this.muted = false; this.playing = null; this.plucks = {}; this.levels = {}; }
+    constructor() { this.ctx = null; this.muted = false; this.playing = this.wanted = null; this.plucks = {}; this.levels = {}; }
 
     // Browsers only allow sound after a click or key press, so this waits for one.
     start() {
@@ -104,9 +104,7 @@
       const k = this.clicks = c.createBuffer(1, c.sampleRate, c.sampleRate), q = k.getChannelData(0);
       for (let i = 0; i < 30; i++) for (let j = 0; j < 160; j++) q[Math.floor(i * c.sampleRate / 30) + j] = (Math.random() * 2 - 1) * Math.exp(-j / 26);
       this.loops = { sea: this.loop(this.noise, 'lowpass', 420), reel: this.loop(this.clicks, 'highpass', 1400), engine: this.loop(this.noise, 'lowpass', 90) };
-      const set = this.levels; this.levels = {}; for (const name in set) this.level(name, ...set[name]);
-      setInterval(() => this.tick(), 40);
-      if (this.wanted) this.music(this.wanted);
+      const set = this.levels; this.levels = {}; setInterval(() => this.tick(), 40); this.music(this.wanted, set);
     }
     // A phone call or the lock button can stop the sound. The next key or tap starts it again.
     wake() { if (this.ctx && this.ctx.state !== 'running') this.ctx.resume()?.catch?.(() => 0); }
@@ -126,9 +124,11 @@
     mute(on) { this.muted = on; if (this.ctx) this.out.gain.setTargetAtTime(on ? 0 : .8, this.ctx.currentTime, .03); }
 
     // ---------- The band ----------
-    music(name) {
-      this.wanted = name;
-      if (!this.ctx || this.playing === name) return;
+    music(name, loud = {}) { // and how loud the sea, the reel and the engine are with it
+      this.wanted = name; if (this.ctx && this.playing !== name) this.play(name);
+      for (const l in loud) this.level(l, ...[loud[l]].flat());
+    }
+    play(name) {
       this.playing = name; this.step = 0; this.next = this.ctx.currentTime + .08; this.last = {}; this.layers = 99;
       const s = SONGS[name]; this.channel();
       this.score = s && { bar: 30 / s.bpm, shift: 2 ** ((s.shift || 0) / 12), parts: s.parts.map(([inst, str, vol]) => ({ inst, vol, notes: str.split('|').join(' ').split(/\s+/) })) };

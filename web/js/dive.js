@@ -3,8 +3,8 @@
    the reef at night. palace.js has the hotel. */
 (FM => {
   'use strict';
-  const { V, M, clamp, mix, calm, blink, WAY, smooth, at, disc, oval } = FM, PI = Math.PI, H = FM.HUD.prototype, $ = id => document.getElementById(id);
-  const BLACK = [0, 0, 0], ALL = [0, 0, 1, 1], RING = [.02, .52, .48, .98], hash = n => { const s = Math.sin(n * 91.7 + 3.1) * 43758.5453; return s - Math.floor(s); };
+  const { V, M, clamp, mix, calm, blink, WAY, smooth, at, disc, oval, HARBOUR, every } = FM, PI = Math.PI, H = FM.HUD.prototype, $ = id => document.getElementById(id);
+  const BLACK = [0, 0, 0], GLOW = { kind: 2, blend: 2, aff: 0, fogC: BLACK }, ALL = [0, 0, 1, 1], RING = [.02, .52, .48, .98], hash = n => { const s = Math.sin(n * 91.7 + 3.1) * 43758.5453; return s - Math.floor(s); };
 
   // ---------- Things that films and rides share ----------
 
@@ -16,17 +16,17 @@
   // Something that shines, always turned to the camera, and the flush that adds all of them up.
   const shine = FM.shine = (w, p, s, c, cell = ALL) => { const a = V.mul(w.cam.right, s), b = V.mul(w.cam.up, s); w.dyn.quad(V.add(V.sub(p, a), b), V.add(V.add(p, a), b), V.sub(V.add(p, a), b), V.sub(V.sub(p, a), b), cell, c); };
   const pool = FM.pool = (w, [x, y, z], s, c) => w.dyn.quad([x - s, y, z - s], [x + s, y, z - s], [x + s, y, z + s], [x - s, y, z + s], ALL, c);
-  const lights = FM.lights = (w, o) => w.R.flush(w.dyn, { tex: FM.T.glow, kind: 2, blend: 2, aff: 0, fogC: BLACK, ...o });
+  const lights = FM.lights = (w, o) => w.R.flush(w.dyn, { tex: FM.T.glow, ...GLOW, ...o });
   // One of the painted signs: row 0 to 3 of the sheet, W wide, at p, turned by face.
-  const board = FM.board = (w, row, p, W, face = 0, tint = [1, 1, 1]) => { w.dyn.quad([-W / 2, W / 8, 0], [W / 2, W / 8, 0], [W / 2, -W / 8, 0], [-W / 2, -W / 8, 0], [0, row / 4, 1, (row + 1) / 4], tint); w.R.flush(w.dyn, { m: M.mul(M.move(...p), M.ry(face)), tex: FM.T.signs, kind: 2, aff: 0 }); };
+  const board = FM.board = (w, row, p, W, face = 0, tint = [1, 1, 1]) => { w.dyn.quad([-W / 2, W / 8, 0], [W / 2, W / 8, 0], [W / 2, -W / 8, 0], [-W / 2, -W / 8, 0], [0, row / 4, 1, (row + 1) / 4], tint); w.R.flush(w.dyn, { m: M.put(...p, face), tex: FM.T.signs, kind: 2, aff: 0 }); };
 
   const BIG = 1.9; // how large a turtle has to be to carry a fighting chair
   /* The turtle with the chair on his back and the Master in it. m is the middle of the
      turtle, who swims towards its +z. rod: he has it out, with a paper lantern on the line. */
   const rider = FM.rider = (w, m, { beat = 0, stroke = .5, pose = {}, rod, sway = 0, tint = [1.25, 1.12, 1] } = {}) => {
     const { R } = w, slap = Math.sin(beat) * stroke, seat = M.mul(m, M.move(0, .255 * BIG, -.12)), hips = M.mul(seat, M.move(0, .565, .08));
-    w.honu.draw(M.mul(m, M.scale(BIG)), slap, FM.T.honu, slap * .98); R.draw(w.boat.chair, { m: seat }); if (!rod) { FM.drawFree(R, w.master, hips, pose); return { hips, seat }; }
-    const a = FM.drawMaster(R, w.master, w.dyn, hips, { ...FM.fightPose(.1, .76 + sway * .45), load: .45, crank: .6, pull: M.at(hips, [-.8 - sway * .6, -1, 1.6]), ...pose }), p = V.add(a.tip, V.add([0, -.62, 0], V.mul(M.dir(hips, [1, 0, 0]), sway * .3)));
+    w.honu.draw(M.mul(m, M.scale(BIG)), slap, slap * .98); R.draw(w.boat.chair, { m: seat }); if (!rod) { FM.drawFree(w, hips, pose); return { hips, seat }; }
+    const a = FM.drawMaster(w, hips, { ...FM.fightPose(.1, .76 + sway * .45), load: .45, crank: .6, pull: M.at(hips, [-.8 - sway * .6, -1, 1.6]), ...pose }), p = V.add(a.tip, V.add([0, -.62, 0], V.mul(M.dir(hips, [1, 0, 0]), sway * .3)));
     w.line(a.tip, V.add(p, [0, .26, 0]), 0); R.draw(w.shore.lamp, { m: M.mul(M.move(...p), M.rz(-sway * .4), M.scale(1.05)), tex: FM.T.lamp, kind: 2, tint }); return { hips, seat, lamp: p };
   };
 
@@ -38,9 +38,8 @@
     dive(deep) { this.cup = this.run = null; this.deep = { ...Object.fromEntries(Object.keys(FM.PURSE).map(k => [k, 0])), ...deep }; this.deep.id ||= FM.number(); this.go(); },
     go() { this.keep(); this['part_' + this.deep.part](); },
     passed(part, gains) { Object.assign(this.deep, gains, { part }); this.keep(); }, // go() follows, when they have finished looking at it
-    hush() { this.hud.quiet(); this.snd.music(null); this.snd.sing(null); for (const l of ['sea', 'reel', 'engine']) this.snd.level(l, 0); },
     chapter(name, then) { this.enter('chapter', { title: FM.DEEP_TITLES[name], then }); },
-    enter_chapter({ title, then }) { this.hush(); this.title = title; this.then = then; this.snd.fxPlay('cut'); this.tell(title.en.join('. ')); },
+    enter_chapter({ title, then }) { this.hush(); this.title = title; this.then = then; this.fx('cut'); this.tell(title.en.join('. ')); },
     step_chapter(dt, i) { if (this.t > 2.9 || i.go && this.t > .5) this.then(); },
     draw_chapter() { this.hud.dayCard(this.title, this.t); },
 
@@ -49,11 +48,11 @@
 
     // ---------- Please insert Disc 2 ----------
     enter_insert() { this.hush(); this.asked = this.swapAt = this.heard = 0; $('swap').classList.remove('going'); this.tell('Please insert Disc 2.'); },
-    swap() { if (this.mode !== 'insert' || this.swapAt || this.paused) return; this.swapAt = this.t || .01; $('swap').classList.add('going'); this.snd.wake(); this.snd.fxPlay('lid'); },
+    swap() { if (this.mode !== 'insert' || this.swapAt || this.paused) return; this.swapAt = this.t || .01; $('swap').classList.add('going'); this.snd.wake(); this.fx('lid'); },
     step_insert(dt, i) {
-      if (!this.swapAt) { if (i.go && this.t > .4) { if (++this.asked > 2) this.swap(); else { this.snd.fxPlay('rude'); this.tell(FM.INSERT[this.asked]); } } return; }
+      if (!this.swapAt) { if (i.go && this.t > .4) { if (++this.asked > 2) this.swap(); else { this.fx('rude'); this.tell(FM.INSERT[this.asked]); } } return; }
       const q = this.t - this.swapAt, due = (n, at) => this.heard === n && q > at && ++this.heard;
-      if (due(0, 1.4)) this.snd.fxPlay('lid'); if (due(1, 1.7)) this.snd.fxPlay('spin');
+      if (due(0, 1.4)) this.fx('lid'); if (due(1, 1.7)) this.fx('spin');
       if (due(2, 1.9)) { const { deep } = this.world; for (let no = 0; no * 44 < WAY.end; no++) deep.chunk(no); } // while it says so on the screen
       if (q > 3.4) this.chapter('change', () => this.enter('film', { list: PROLOGUE, skip: 'shot', end: () => { this.passed('ride'); this.go(); } }));
     },
@@ -69,30 +68,29 @@
 
   // The pier at half past nine, seen along its edge. The turtle has stopped for a rest, which was a mistake.
   const DAY = () => FM.light(9.4), SIDE = { eye: [4.5, 2.05, 6.7], to: [-.3, 1.62, 4.25], fov: 43 }, ROW = { eye: [5.5, 2.05, 5.7], to: [-.2, 1.62, 4.2], fov: 41 }, FRONT = { eye: [4.9, 2.6, 11.6], to: [.1, 1.62, 5.6], fov: 40 };
-  const harbour = (g, w, cam, L = DAY()) => { at(w, cam, L); w.birds(5, -30, 1, 4); w.drawHarbor({ stall: M.put(-4.6, 1, -4.4, .35), palms: [[-7.4, -8.4, .3, 1.1], [6.4, -8, 2.5]], torches: L.moon ? [[-3.2, 6.3], [3.6, 6.3]] : [], strings: L.moon ? [[[-7, 4.2, 1], [7, 4.4, 1], 13]] : [], lit: !!L.moon, land: true }); };
+  const harbour = (g, w, cam, L = DAY()) => { at(w, cam, L); w.birds(5, -30, 1, 4); w.drawHarbor({ ...HARBOUR, ...L.moon && { torches: [[-3.2, 6.3], [3.6, 6.3]], strings: [[[-7, 4.2, 1], [7, 4.4, 1], 13]], lit: true } }); };
   const HOLDS = { l: [.02, -.12, 1], r: [-.02, -.12, 1] }; // both hands on a camera
-  const flash = (w, p, t, every = .8) => { const q = t % every; if (!calm && q < .1) { shine(w, p, 1.3, [.8, .8, .75]); shine(w, p, .5, [1, 1, 1]); lights(w); } };
+  const flash = (w, p, t, gap = .8) => { const q = t % gap; if (!calm && q < .1) { shine(w, p, 1.3, [.8, .8, .75]); shine(w, p, .5, [1, 1, 1]); lights(w); } };
   const bob = (w, x, y, z, face, t, o = {}) => { const b = w.who('bob', x, z, face, { ...HOLDS, lean: -.18 + Math.sin(t * 2.6) * .06, nod: .1, ...o }, y), p = M.at(b.body, [0, 1.24, .58]); w.R.draw(w.deep.camera, { m: M.mul(b.body, M.move(0, 1.24, .56)) }); return p; };
-  const turtle = (w, x, y, z, face, { nod = 0, slap = .15, other = .15 } = {}) => w.honu.draw(M.put(x, y, z, face, -nod), slap, FM.T.honu, other);
-  const shutter = every => (g, w, dt, t) => { if (Math.floor(t / every) !== Math.floor((t - dt) / every)) g.snd.fxPlay('shutter'); };
-  const SAT = { left: [.26, .2, .22], right: [-.26, .2, .22] }, post = (w, x, z, y = 1, row = 0, W = 1.5) => { w.R.draw(w.shore.torch, { m: M.put(x, y - .1, z, 0, 0, .7, .74, .7) }); board(w, row, [x, y + 1.08, z + .1], W); };
+  const turtle = (w, x, y, z, face, { nod = 0, slap = .15, other = .15 } = {}) => w.honu.draw(M.put(x, y, z, face, -nod), slap, other);
+  const SAT = FM.SAT = { left: [.26, .2, .22], right: [-.26, .2, .22] }, post = (w, x, z, y = 1, row = 0, W = 1.5) => { w.R.draw(w.shore.torch, { m: M.put(x, y - .1, z, 0, 0, .7, .74, .7) }); board(w, row, [x, y + 1.08, z + .1], W); };
   const PROLOGUE = [
-    { len: 4.6, say: FM.PROLOGUE.monday, start(g) { g.snd.level('sea', .16); g.snd.music('harbor'); }, step: shutter(.8), draw(g, w, t) { harbour(g, w, SIDE); turtle(w, 0, 1.12, 3.3, 0, { nod: -.05 }); flash(w, bob(w, .15, 1, 5.15, PI, t), t); } },
-    talk(FM.PROLOGUE.bob, { step: shutter(.55), draw(g, w, t) { const a = t * 1.1; harbour(g, w, { eye: [3.7, 1.95, 6.9], to: [-.1, 1.42, 4.2], fov: 40 }); turtle(w, 0, 1.12, 3.3, 0, { nod: -.06, slap: .1 }); flash(w, bob(w, Math.sin(a) * .55, 1, 4.95 + Math.cos(a * 1.7) * .2, PI + Math.sin(a) * .25, t, { side: Math.sin(a * 2) * .2, lean: -.45 + Math.sin(a * 1.3) * .2 }), t, .55); } }),
-    { len: 3.6, soft: true, say: FM.PROLOGUE.sits, start(g) { g.snd.music(null); g.snd.fxPlay('roll'); }, draw(g, w, t) { const x = -5.5 * (1 - smooth(t, .1, 1.5)); harbour(g, w, ROW); turtle(w, 0, 1.12, 2.8, 0); w.chairAt(x, 4.15, 0); w.free(x, 4.15, 0, SAT); if (t > 1.6) post(w, -1.1, 4.0); const p = bob(w, .1, 1, 5.35 + smooth(t, 1.1, 1.6) * .35, PI, t, { lean: .08 }); if (t < 1) flash(w, p, t); } },
-    { len: 4.8, soft: true, say: FM.PROLOGUE.back, step(g, w, dt, t) { const past = q => t >= q && t - dt < q; for (const q of [.5, .95, 1.4, 1.85]) if (past(q)) g.snd.fxPlay('clap'); if (past(2.5)) { g.snd.fxPlay('splash', 1); w.splash([.1, .1, 7.9], .6, 40); } if (past(4.1)) g.snd.fxPlay('shutter'); },
-      draw(g, w, t) { harbour(g, w, FRONT); w.drawRings(); w.chairAt(0, 4.15, 0); w.free(0, 4.15, 0, SAT); post(w, -1.1, 4.0); turtle(w, 0, 1.12, 2.8, 0); const step = [.5, .95, 1.4, 1.85].reduce((a, q) => a + smooth(t, q, q + .2), 0), fall = Math.max(0, t - 2.1); if (fall < .5) bob(w, .1, 1 - fall * fall * 9, 5.6 + step * .42 + fall * .9, PI, t, { lean: .1 + fall * 1.5 }); w.drawSpray(); if (t > 4.1) flash(w, [.1, .3, 8], t - 4.1, 9); } },
-    { len: 2.2, soft: true, draw(g, w, t) { harbour(g, w, { eye: [.35, 2.16, 6.6], to: [0, 2.12, 4.2], fov: 17 }); w.chairAt(0, 4.15, 0); w.free(0, 4.15, 0, { ...SAT, look: t > 1 && t < 1.16 ? 'shut' : 'face' }); } },
-    talk(FM.PROLOGUE.thanks, { start(g) { g.snd.level('sea', .12); }, draw(g, w, t) { harbour(g, w, ASIDE); w.chairAt(0, 4.15, 0); w.free(0, 4.15, 0, { ...SAT, turn: .7 * smooth(t, 1, 1.8), nod: .22 * smooth(t, 1, 1.8) }); turtle(w, 1.7, 1.12, 4.7, -1.1, { nod: .16 + Math.sin(t * 7) * .03 * (t < 4 ? 1 : 0) }); } }),
+    { len: 4.6, say: FM.PROLOGUE.monday, start(g) { g.snd.level('sea', .16); g.snd.music('harbor'); }, step: every(.8, 'shutter'), draw(g, w, t) { harbour(g, w, SIDE); turtle(w, 0, 1.12, 3.3, 0, { nod: -.05 }); flash(w, bob(w, .15, 1, 5.15, PI, t), t); } },
+    talk(FM.PROLOGUE.bob, { step: every(.55, 'shutter'), draw(g, w, t) { const a = t * 1.1; harbour(g, w, { eye: [3.7, 1.95, 6.9], to: [-.1, 1.42, 4.2], fov: 40 }); turtle(w, 0, 1.12, 3.3, 0, { nod: -.06, slap: .1 }); flash(w, bob(w, Math.sin(a) * .55, 1, 4.95 + Math.cos(a * 1.7) * .2, PI + Math.sin(a) * .25, t, { side: Math.sin(a * 2) * .2, lean: -.45 + Math.sin(a * 1.3) * .2 }), t, .55); } }),
+    { len: 3.6, soft: true, say: FM.PROLOGUE.sits, start(g) { g.snd.music(null); g.fx('roll'); }, draw(g, w, t) { const x = -5.5 * (1 - smooth(t, .1, 1.5)); harbour(g, w, ROW); turtle(w, 0, 1.12, 2.8, 0); w.sit(x, 4.15, 0, SAT); if (t > 1.6) post(w, -1.1, 4.0); const p = bob(w, .1, 1, 5.35 + smooth(t, 1.1, 1.6) * .35, PI, t, { lean: .08 }); if (t < 1) flash(w, p, t); } },
+    { len: 4.8, soft: true, say: FM.PROLOGUE.back, step(g, w, dt, t, past) { for (const q of [.5, .95, 1.4, 1.85]) if (past(q)) g.fx('clap'); if (past(2.5)) { g.fx('splash', 1); w.splash([.1, .1, 7.9], .6, 40); } if (past(4.1)) g.fx('shutter'); },
+      draw(g, w, t) { harbour(g, w, FRONT); w.drawRings(); w.sit(0, 4.15, 0, SAT); post(w, -1.1, 4.0); turtle(w, 0, 1.12, 2.8, 0); const step = [.5, .95, 1.4, 1.85].reduce((a, q) => a + smooth(t, q, q + .2), 0), fall = Math.max(0, t - 2.1); if (fall < .5) bob(w, .1, 1 - fall * fall * 9, 5.6 + step * .42 + fall * .9, PI, t, { lean: .1 + fall * 1.5 }); w.drawSpray(); if (t > 4.1) flash(w, [.1, .3, 8], t - 4.1, 9); } },
+    { len: 2.2, soft: true, draw(g, w, t) { harbour(g, w, { eye: [.35, 2.16, 6.6], to: [0, 2.12, 4.2], fov: 17 }); w.sit(0, 4.15, 0, { ...SAT, look: t > 1 && t < 1.16 ? 'shut' : 'face' }); } },
+    talk(FM.PROLOGUE.thanks, { start(g) { g.snd.level('sea', .12); }, draw(g, w, t) { harbour(g, w, ASIDE); w.sit(0, 4.15, 0, { ...SAT, turn: .7 * smooth(t, 1, 1.8), nod: .22 * smooth(t, 1, 1.8) }); turtle(w, 1.7, 1.12, 4.7, -1.1, { nod: .16 + Math.sin(t * 7) * .03 * (t < 4 ? 1 : 0) }); } }),
     { ...talk(FM.PROLOGUE.story), len: 10.5, start(g) { g.snd.music('later'); }, draw(g, w, t) { g.hud.emaki(t); } },
-    talk(FM.PROLOGUE.geton, { draw(g, w, t) { harbour(g, w, ASIDE); w.chairAt(0, 4.15, 0); w.free(0, 4.15, 0, { ...SAT, turn: .7, nod: .22 }); turtle(w, 1.7, 1.12, 4.7, -1.1 + smooth(t, 1.2, 2.4) * 2.7, { slap: Math.max(.15, Math.sin(t * 8) * .5) }); } }),
-    { len: 2.8, soft: true, draw(g, w, t) { harbour(g, w, ASIDE); w.chairAt(0, 4.15, 0); w.free(0, 4.15, 0, { ...SAT, turn: .7 - smooth(t, 1.2, 2) * .7, nod: .22 }); turtle(w, 1.7, 1.12, 4.7, 1.6); } },
-    talk(FM.PROLOGUE.chair, { len: 4.4, draw(g, w, t) { harbour(g, w, ASIDE); w.chairAt(0, 4.15, 0); w.free(0, 4.15, 0, SAT); turtle(w, 1.7, 1.12, 4.7, 1.6 - smooth(t, .2, 1.6) * 2.7, { nod: .1 }); } }),
-    { len: 6.4, say: FM.PROLOGUE.once, start(g) { g.snd.music('later'); g.snd.level('sea', .22); }, step(g, w, dt, t) { if (t >= 3.5 && t - dt < 3.5) { g.snd.fxPlay('splash', 1.2); w.splash([0, .1, 9.4], 1.5, 90); } },
+    talk(FM.PROLOGUE.geton, { draw(g, w, t) { harbour(g, w, ASIDE); w.sit(0, 4.15, 0, { ...SAT, turn: .7, nod: .22 }); turtle(w, 1.7, 1.12, 4.7, -1.1 + smooth(t, 1.2, 2.4) * 2.7, { slap: Math.max(.15, Math.sin(t * 8) * .5) }); } }),
+    { len: 2.8, soft: true, draw(g, w, t) { harbour(g, w, ASIDE); w.sit(0, 4.15, 0, { ...SAT, turn: .7 - smooth(t, 1.2, 2) * .7, nod: .22 }); turtle(w, 1.7, 1.12, 4.7, 1.6); } },
+    talk(FM.PROLOGUE.chair, { len: 4.4, draw(g, w, t) { harbour(g, w, ASIDE); w.sit(0, 4.15, 0, SAT); turtle(w, 1.7, 1.12, 4.7, 1.6 - smooth(t, .2, 1.6) * 2.7, { nod: .1 }); } }),
+    { len: 6.4, say: FM.PROLOGUE.once, start(g) { g.snd.music('later', { sea: .22 }); }, step(g, w, dt, t, past) { if (past(3.5)) { g.fx('splash', 1.2); w.splash([0, .1, 9.4], 1.5, 90); } },
       draw(g, w, t) { harbour(g, w, { eye: [5.6, 2.1, 13.6], to: [-.3, 1.5, 6.4], fov: 40 }, FM.NIGHT); w.drawRings(); const z = 4.6 + t * 1.05, dip = Math.max(0, t - 2.6), y = 1.24 - dip * dip * 1.7; if (y > -3.4) rider(w, M.put(0, y, z, 0, Math.min(1, dip * .75)), { beat: t * 5, stroke: .4, rod: true, sway: Math.sin(t * 2) * .4 }); w.drawSpray([.7, .8, 1]); } },
   ];
   const ASIDE = { eye: [3.9, 1.8, 7.9], to: [.72, 1.4, 4.35], fov: 33 };
-  FM.PIER = { harbour, bob, turtle, flash, shutter, post, SAT, SIDE, ROW, FRONT, ASIDE }; // he comes back to it, in caught.js
+  FM.PIER = { harbour, bob, turtle, flash, post, SIDE, ROW, FRONT, ASIDE }; // he comes back to it, in caught.js
 
   // The old story, on a hand scroll, unrolled from the right as they are.
   H.emaki = function (t) {
@@ -144,9 +142,9 @@
     R.draw(f.slab, { ...o, tex: T.facade, tint: [1.5, 1.35, 1.5] }); R.draw(f.trim, { ...o, tint: [1.5, 1.4, 1.5] }); R.draw(f.porch, { ...o, tint: [1.4, 1.4, 1.5] }); R.draw(f.glow, { ...o, kind: 2, tint: [doors, doors, doors] });
     const cell = (i, x, y, s, c) => d.quad([x - s, y + s, .4], [x + s, y + s, .4], [x + s, y - s, .4], [x - s, y - s, .4], [i % 4 / 4, (i >> 2) / 2, i % 4 / 4 + .25, (i >> 2) / 2 + .5], c);
     for (const [i, c] of NEON) cell(i, -8.6 + i * 4.3, 17, 2.5, V.mul(c, i === 2 && !bad ? .12 : 1)); const on = calm || t % 2 < 1.4 ? 1 : .15; [5, 6, 7].forEach((i, k) => cell(i, 14.4, 12.6 - k * 2.7, 1.35, V.mul(AMBER, on)));
-    R.flush(d, { ...o, tex: T.neon, kind: 2, blend: 2, aff: 0, fogC: BLACK });
+    R.flush(d, { ...o, tex: T.neon, ...GLOW });
     const g = (x, y, z, s, c) => shine(w, M.at(m, [x, y, z]), s, c); g(-4.6, 17, 1, 9, [.22, .04, .12]); g(6.5, 17, 1, 7, [.04, .2, .12]); g(0, 3, 2, 7, [.30, .17, .07]); for (const x of [-4, 4]) g(x, 5.6, 6, 1.6, [.5, .3, .1]); lights(w, { fog });
-    if (!calm) { for (const s of [-1, 1]) { const a = Math.sin(t * .5 + s) * .5 + s * .35, p = M.at(m, [s * 12, 20, -4]), e = V.add(p, [Math.sin(a) * 70, 62, -6]), r = 6; d.tri(p, V.add(e, [r, 0, 0]), V.add(e, [-r, 0, 0]), [.16, .13, .22]); } R.flush(d, { kind: 2, blend: 2, aff: 0, fog, fogC: BLACK }); }
+    if (!calm) { for (const s of [-1, 1]) { const a = Math.sin(t * .5 + s) * .5 + s * .35, p = M.at(m, [s * 12, 20, -4]), e = V.add(p, [Math.sin(a) * 70, 62, -6]), r = 6; d.tri(p, V.add(e, [r, 0, 0]), V.add(e, [-r, 0, 0]), [.16, .13, .22]); } R.flush(d, { ...GLOW, fog }); }
   };
 
   const GUEST = 4.6; // seconds that somebody swims along, with their name under them
@@ -159,25 +157,25 @@
       const r = this.ride, w = this.world; r.step(dt, i); this.shock = Math.max(0, this.shock - dt * 2.2); this.beat += dt * (2 + r.speed * .16); if (this.guest && (this.guest.t += dt) > GUEST) this.guest = null;
       if (Math.random() < dt * 4) w.spray(WAY.at(r.s + 1.8, r.x + .2, r.y - .6), [(Math.random() - .5) * .6, .9, -r.speed * .7], .07 + Math.random() * .07, 2, 1.5, -.8);
       if (r.zone === 1 && r.s > 376) this.snd.layer(4);
-      const { snd } = this, how = (name, hold, cool) => { this.say(name, hold, cool); this.chat(name, true); };
+      const how = (name, hold, cool) => { this.say(name, hold, cool); this.chat(name, true); };
       r.read({
-        pop: ({ n, b }) => { snd.fxPlay('bubble', Math.min(n, 11)); for (let k = 0; k < 5; k++) w.spray(WAY.at(b.s, b.x + (hash(k) - .5) * .5, b.y + (hash(k + 9) - .5) * .5), [(hash(k + 3) - .5) * 2.4, 1 + hash(k + 5) * 1.6, -r.speed * .75], .12, 2, .5, -1); },
-        row: () => { if (!this.rows++) this.say('row', 1.1); this.rowAt = this.t; snd.fxPlay('coin'); },
-        zap: () => { how('zap', 1.1, true); snd.fxPlay('zap'); this.shock = 1; },
-        bonk: () => { how('bonk', 1); snd.fxPlay('slap'); },
-        gate: e => snd.fxPlay('gate', e.n),
-        gates: e => { if (e.all) { this.say('gates', 2.2); snd.fxPlay('bell'); } },
-        toll: () => snd.fxPlay('coin'),
-        lent: () => { how('lent', 2.2, true); snd.fxPlay('bubble', 8); },
-        sight: ({ kind }) => { this.guest = { kind, t: 0 }; this.tell(FM.MEET[kind].join('. ')); if (kind === 'kohola') snd.fxPlay('whale'); if (kind === 'vend') snd.fxPlay('can'); },
-        zone: ({ zone }) => { snd.layer([3, 2, 5, 6][zone]); if (zone || r.t < 1) this.chat('zone' + zone, true); },
-        arrive: () => { this.say('arrive', 2.4); snd.fxPlay('desk'); this.passed('hotel', { p1: r.pearls, bottles: r.bottles, lent: r.lent, gates: r.gates }); },
+        pop: ({ n, b }) => { this.fx('bubble', Math.min(n, 11)); for (let k = 0; k < 5; k++) w.spray(WAY.at(b.s, b.x + (hash(k) - .5) * .5, b.y + (hash(k + 9) - .5) * .5), [(hash(k + 3) - .5) * 2.4, 1 + hash(k + 5) * 1.6, -r.speed * .75], .12, 2, .5, -1); },
+        row: () => { if (!this.rows++) this.say('row', 1.1); this.rowAt = this.t; this.fx('coin'); },
+        zap: () => { how('zap', 1.1, true); this.fx('zap'); this.shock = 1; },
+        bonk: () => { how('bonk', 1); this.fx('slap'); },
+        gate: e => this.fx('gate', e.n),
+        gates: e => { if (e.all) { this.say('gates', 2.2); this.fx('bell'); } },
+        toll: () => this.fx('coin'),
+        lent: () => { how('lent', 2.2, true); this.fx('bubble', 8); },
+        sight: ({ kind }) => { this.guest = { kind, t: 0 }; this.tell(FM.MEET[kind].join('. ')); if (kind === 'kohola') this.fx('whale'); if (kind === 'vend') this.fx('can'); },
+        zone: ({ zone }) => { this.snd.layer([3, 2, 5, 6][zone]); if (zone || r.t < 1) this.chat('zone' + zone, true); },
+        arrive: () => { this.say('arrive', 2.4); this.fx('desk'); this.passed('hotel', { p1: r.pearls, bottles: r.bottles, lent: r.lent, gates: r.gates }); },
       });
       if (r.done && (this.wait += dt) > 2.6) this.go();
     },
     draw_ride(dt) {
       const w = this.world, { R, deep: D, t } = w, T = FM.T, r = this.ride, s = r.s + this.wait * 7, d = w.dyn, L = tone(s), g = this.guest, near = (q, far = 60) => q > s - 5 && q < s + far, jolt = calm ? 0 : this.shock * .12;
-      const p = WAY.at(s, r.x, r.y - .85 + Math.sin(this.beat) * .05), m = M.mul(M.move(...p), M.ry(PI - slope(s) - r.vx * .03), M.rx(-(fall(s) + r.vy * .05)), M.rz(r.vx * .045 + Math.sin(t * 60) * jolt));
+      const p = WAY.at(s, r.x, r.y - .85 + Math.sin(this.beat) * .05), m = M.mul(M.put(...p, PI - slope(s) - r.vx * .03, -(fall(s) + r.vy * .05)), M.rz(r.vx * .045 + Math.sin(t * 60) * jolt));
       const cam = { eye: WAY.at(s - 5.6, r.x * .74 + (Math.random() - .5) * jolt, r.y * .78 + 1.75 - fall(s) * 1.4), to: WAY.at(s + 7, r.x * .6, r.y * .6 + .35), fov: 56 + (r.speed - 10) * .9, up: [calm ? 0 : r.vx * .012, 1, 0] };
       under(w, cam, L, [...(this.lampAt || p), 13], this.shock > .2 ? [.6, 1.6, 2.4] : [1.5, 1.05, .6]);
       const zap = this.shock > .1 && !calm, him = rider(w, m, { beat: this.beat, stroke: .28 + r.speed * .03, rod: true, sway: clamp(r.vx * .12, -1, 1) + Math.sin(t * 1.7) * .12, pose: { turn: -r.vx * .05, lean: .03 + (r.speed - 10) * .012, side: -r.vx * .012, look: zap ? 'shut' : 'face' }, tint: zap ? [.6, 1.3, 1.6] : undefined });
@@ -185,11 +183,11 @@
       const shallow = 1 - smooth(-WAY.y(s), 6, 13), deck = L.fog[1] * .85; D.bed(s, { ahead: deck, light: .85 * shallow, t });
 
       // Along the way.
-      for (const q of FM.GATES) if (near(q, 74)) R.draw(D.gate, { m: M.mul(M.move(...WAY.at(q)), M.ry(-slope(q))) });
+      for (const q of FM.GATES) if (near(q, 74)) R.draw(D.gate, { m: M.put(...WAY.at(q), -slope(q)) });
       if (near(366)) board(w, 2, WAY.at(366, -4.4, 1.9), 3.6, .35);
       if (near(FM.TOLL, 80)) this.toll(s, near);
       for (const q of FM.LAMPS) if (near(q, 96)) for (const e of [-1, 1]) R.draw(D.angler.mesh, { m: M.mul(this.lampPost(q, e), M.ry(-e * .5)), tint: [1.5, 1.4, 1.5] });
-      const V797 = WAY.at(797, 5.1, -WAY.gap(797) + 1.05); if (near(797, 90)) w.drawFish('vend', M.mul(M.move(...V797), M.ry(-.5), M.scale(1.95)));
+      const V797 = WAY.at(797, 5.1, -WAY.gap(797) + 1.05); if (near(797, 90)) w.drawFish('vend', M.put(...V797, -.5, 0, 1.95));
       if (s > 660) FM.hotelFront(w, M.move(0, WAY.y(WAY.end) - WAY.gap(WAY.end) + .1, -(WAY.end + 6)));
       for (const q of SCHOOLS) school(w, q, s, [1.5, 1.5, 1.5]); R.flush(d, { tex: T.reef });
       if (g) this.meet(g, w, D, s, r, him);
@@ -217,8 +215,8 @@
       const { R } = w, T = FM.T, { t } = w, k = smooth(g.t, 0, .9) * (1 - smooth(g.t, GUEST - .9, GUEST)), i = Math.max(0, FM.SIGHTS.findIndex(q => q[1] === g.kind)), e = i % 2 ? 1 : -1, bright = [1.7, 1.6, 1.5];
       if (D.swim[g.kind]) { const n = g.kind === 'uu' || g.kind === 'manini' ? 3 : 1; for (let q = 0; q < n; q++) { const L = 1.45 - q * .35, x = r.x + e * (mix(8, 2.1, k) + q * .9), p = WAY.at(s + 2.6 + q * 1.1 + Math.sin(t * .9 + q) * .4, x, r.y * .7 + 1.1 - q * .7 + Math.sin(t * 1.3 + q * 2) * .15); R.draw(D.swim[g.kind], { m: w.fishAt(p, [-e * .75, .05, -.8], L), tex: T.reef, bend: [.09, 5, t * 8 + q, 0], tint: bright }); } }
       if (g.kind === 'hee') { const lift = (1 - k) * (g.t > 2 ? 3.4 : -1); R.draw(D.octopus, { m: M.mul(him.seat, M.move(.1, .84 + Math.max(0, lift), -.36), M.ry(PI), M.rz(Math.sin(t * 2) * .08), M.scale(.62)), tint: bright }); } // on the back of the chair, which is as near as he will get
-      if (g.kind === 'manta') for (let q = 0; q < 3; q++) { const a = t * .8 + q * 2.1, R0 = mix(9, 3.7, k), p = WAY.at(s + 7 + Math.sin(a) * R0 * .8, r.x * .5 + Math.cos(a) * R0, 1.7 + q * .9); manta(w, M.mul(M.move(...p), M.ry(Math.atan2(-Math.sin(a), -Math.cos(a) * .8)), M.rz(.35), M.scale(1.7)), t * 2.6 + q * 2, bright); }
-      if (g.kind === 'kohola') { const q = g.t / GUEST, p = WAY.at(s + mix(40, 17, q), mix(27, 11, q), 3.4 + Math.sin(q * 3) * 1.2); D.whale(M.mul(M.move(...p), M.ry(-1.05), M.rx(Math.sin(t * .7) * .05), M.scale(14)), t * 1.6, { fog: [10, 96], tint: [1.5, 1.6, 1.7] }); }
+      if (g.kind === 'manta') for (let q = 0; q < 3; q++) { const a = t * .8 + q * 2.1, R0 = mix(9, 3.7, k), p = WAY.at(s + 7 + Math.sin(a) * R0 * .8, r.x * .5 + Math.cos(a) * R0, 1.7 + q * .9); manta(w, M.mul(M.put(...p, Math.atan2(-Math.sin(a), -Math.cos(a) * .8)), M.rz(.35), M.scale(1.7)), t * 2.6 + q * 2, bright); }
+      if (g.kind === 'kohola') { const q = g.t / GUEST, p = WAY.at(s + mix(40, 17, q), mix(27, 11, q), 3.4 + Math.sin(q * 3) * 1.2); D.whale(M.put(...p, -1.05, Math.sin(t * .7) * .05, 14), t * 1.6, { fog: [10, 96], tint: [1.5, 1.6, 1.7] }); }
     },
     moon(w, k, s) { // the surface from underneath, with the moon in it, and what comes down through it
       const { R, cam: { eye }, dyn: d, t } = w, S = 6, X = Math.round(eye[0] / S) * S, Z = Math.round(eye[2] / S) * S;
@@ -226,16 +224,16 @@
       R.flush(d, { tex: FM.T.sea, kind: 2, aff: 0, tint: [1.4, 1.5, 1.4] });
       const c = [eye[0] + 5, -.08, eye[2] - 27]; for (const [q, a] of [[13, [.20, .26, .30]], [5, [.8, .82, .7]], [3, [1, 1, .85]]]) pool(w, c, q + Math.sin(t * 2) * .3, V.mul(a, k)); lights(w);
       for (let n = 0; n < 8; n++) { const S = Math.ceil((s - 1) / 6.5 + n) * 6.5, h = hash(S), x = WAY.x(S) + (h - .5) * 20, q = .5 + hash(S + 1) * 1.6, z = -S, y = WAY.y(S) - WAY.gap(S), a = V.mul([.07, .16, .20], k * (.7 + .3 * Math.sin(t * .8 + S))); d.quad([x, 0, z], [x + q, 0, z], [x + q * 1.9 - 2.4, y, z + 1], [x - 2.4, y, z + 1], [0, 0, 1, 1], a, BLACK); }
-      R.flush(d, { kind: 2, blend: 2, aff: 0, fogC: BLACK });
+      R.flush(d, GLOW);
     },
     jelly(w, D, p, t, c, k = 1) { // breathes in and goes up a little, breathes out and comes down
       const b = Math.sin(t * 1.9), wide = 1 + b * .13, tall = 1 - b * .16, d = w.dyn, n = 9;
       for (let i = 0; i < n; i++) { const a = i / n * 6.283; let q = V.add(p, [Math.cos(a) * .5 * wide, -.06, Math.sin(a) * .5 * wide]); for (let j = 1; j < 6; j++) { const e = V.add(p, [Math.cos(a) * (.5 - j * .05) * wide + Math.sin(t * 1.5 + j * .8 + i) * .05 * j, -.06 - j * (.24 + i % 3 * .05), Math.sin(a) * (.5 - j * .05) * wide]); d.line(q, e, V.mul(c, .62 * k * (1 - (j - 1) / 6)), V.mul(c, .62 * k * (1 - j / 6))); q = e; } }
-      w.R.flush(d, { lines: true, kind: 2, blend: 2, aff: 0, fogC: BLACK }); w.R.draw(D.jelly, { m: M.mul(M.move(...p), M.scale(wide, tall, wide)), kind: 2, blend: 2, tint: V.mul(c, k), fogC: BLACK }); shine(w, p, 1.15, V.mul(c, .24 * k)); lights(w);
+      w.R.flush(d, { lines: true, ...GLOW }); w.R.draw(D.jelly, { m: M.put(...p, 0, 0, wide, tall, wide), kind: 2, blend: 2, tint: V.mul(c, k), fogC: BLACK }); shine(w, p, 1.15, V.mul(c, .24 * k)); lights(w);
     },
     specks(w, s, speed) { // dust, or something that is alive
       const { cam: { eye }, dyn: d } = w, B = 30, dash = speed > 12.5 && !calm; for (let i = 0; i < 64; i++) { const q = ((hash(i) * B - s) % B + B) % B, p = [eye[0] + (hash(i + 70) - .5) * 22, eye[1] + (hash(i + 140) - .5) * 13 + Math.sin(w.t * .7 + i) * .3, eye[2] - 1 - q], k = clamp(q / 4) * .5; if (dash) d.line(p, V.add(p, [0, 0, -.5]), V.mul([.4, .7, .8], k), BLACK); else shine(w, p, .035, V.mul([.7, 1, 1], k)); }
-      if (dash) w.R.flush(d, { lines: true, kind: 2, blend: 2, aff: 0, fogC: BLACK }); else lights(w);
+      if (dash) w.R.flush(d, { lines: true, ...GLOW }); else lights(w);
     },
   });
 

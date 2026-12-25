@@ -6,6 +6,9 @@
   const { M, clamp, mix, calm } = FM, D2R = Math.PI / 180;
   const NO_HANDS = { x: 0, y: 0, reel: false, kiai: false, tap: false, bow: false, less: false, more: false, hit: {}, at: null, go: false };
 
+  // Something that is heard again and again in a shot: the step of one.
+  FM.every = (gap, sound) => (g, w, dt, t) => { if (Math.floor(t / gap) !== Math.floor((t - dt) / gap)) g.fx(sound); };
+
   // ---------- The understudy ----------
 
   /* Plays short scenes with the real rules and models while the real game waits:
@@ -49,7 +52,7 @@
       w.drawFish('marlin', w.fishAt(p, [-1, Math.cos(a) * 1.5, .4], 4.6, -.3), { arch: -.4, speed: 9 }); if (q > 0 && q < 1 && Math.random() < .6) w.spray(p, [Math.random() - .5, 1, Math.random() - .5], .3, 1, .9); w.drawSpray([1, .95, .85]);
     } },
     ...['run', 'bow', 'slap', 'taiso'].map(cutTo),
-    { len: .56, draw(g, w) { at(w, { eye: [2.2, 2.7, -.6], to: [2.6, 2.7, 4], fov: 46, sun: [-.3, .6, -.8] }, FM.light(16.8)); w.drawHarbor({ stall: g.stallAt, palms: g.palms }); } },
+    { len: .56, draw(g, w) { at(w, { eye: [2.2, 2.7, -.6], to: [2.6, 2.7, 4], fov: 46, sun: [-.3, .6, -.8] }, FM.light(16.8)); w.drawHarbor(FM.CORNER); } },
     { len: .7, draw(g, w) { g.closeUp('fierce', 11); } },
     { len: 4.2, draw(g, w, t, k) { const b = M.move(0, .1 + Math.sin(t) * .02, 0); at(w, { eye: [.5 - k * .3, 1.92, -2.7], to: [0, 1.72, 4], fov: 40 }, FM.light(17.75)); w.drawBoat(b, { cabin: false }); w.drawMaster(b, { ...FM.fightPose(.1, -.9), load: 0, pull: [9, 0, 30] }); w.birds(-6, 26, 1, 5); } },
     { len: .8, soft: true, plain: true, draw(g) { g.hud.fill('#000'); } },
@@ -61,10 +64,10 @@
     enter_film({ list, end, skip = 'all' }) { this.reel = { list, end, skip, n: -1, age: 0 }; this.hud.quiet(); this.nextShot(); },
     nextShot() {
       const r = this.reel, s = r.list[++r.n]; this.t = 0; r.shot = s; if (!s) return r.end();
-      this.world.drops.length = this.world.rings.length = 0; if (!s.soft) this.snd.fxPlay('cut'); if (s.say || s.talk) this.tell(s.talk || s.say[1]); s.start?.(this, this.world);
+      this.world.drops.length = this.world.rings.length = 0; if (!s.soft) this.fx('cut'); if (s.say || s.talk) this.tell(s.talk || s.say[1]); s.start?.(this, this.world);
     },
     step_film(dt, i) {
-      const r = this.reel, s = r.shot; r.age += dt; s.step?.(this, this.world, dt, this.t);
+      const r = this.reel, s = r.shot; r.age += dt; s.step?.(this, this.world, dt, this.t, q => this.t >= q && this.t - dt < q);
       if (i.go && r.age > .4) return r.skip === 'all' ? r.end() : this.nextShot();
       if (this.t > s.len * (calm && s.len < 1 ? 2 : 1)) this.nextShot();
     },
@@ -73,17 +76,17 @@
     },
 
     // ---------- Start-up ----------
-    enter_boot() { this.snd.fxPlay('boot'); this.rung = false; this.tell('Sea Computer Entertainment'); },
+    enter_boot() { this.fx('boot'); this.rung = false; this.tell('Sea Computer Entertainment'); },
     step_boot(dt, i) {
-      if (!this.rung && this.t > 1.8) { this.rung = true; this.snd.fxPlay('chime'); }
+      if (!this.rung && this.t > 1.8) { this.rung = true; this.fx('chime'); }
       if (this.t > 3.7 || i.go && this.t > .5) this.card.film ? this.enter('title') : this.opening();
     },
     draw_boot() { this.hud.boot(this.t); },
-    opening() { this.snd.music('title'); this.snd.level('sea', .24); this.enter('film', { list: OPENING, end: () => { if (!this.card.film) { this.card.film = 1; this.store(); } this.enter('title'); } }); },
+    opening() { this.snd.music('title', { sea: .24 }); this.enter('film', { list: OPENING, end: () => { if (!this.card.film) { this.card.film = 1; this.store(); } this.enter('title'); } }); },
 
     // ---------- Title ----------
     enter_title() {
-      this.cup = this.run = this.deep = null; this.kept = ''; FM.lookAgain(this.card); this.dress(); this.idle = 0; this.cur = 0; this.leapT = this.sure = 0; this.rows = this.choices(); this.hud.quiet(); this.snd.music('title'); this.snd.level('sea', .2); this.snd.level('engine', 0); this.snd.level('reel', 0);
+      this.cup = this.run = this.deep = null; this.kept = ''; FM.lookAgain(this.card); this.dress(); this.idle = 0; this.cur = 0; this.leapT = this.sure = 0; this.rows = this.choices(); this.hud.quiet(); this.snd.music('title', { sea: .2, engine: 0, reel: 0 });
       this.tell(`Fishing Master II. Up and down to choose, reel to pick. ${this.rows.map(r => r[0]).join('. ')}`);
     },
     choices() {
@@ -102,7 +105,7 @@
     },
     step_title(dt, i) {
       this.idle = i.go || i.x || i.y ? 0 : this.idle + dt; if (this.idle > WAIT) return this.opening();
-      const was = this.cur, [y, gap] = this.spread(), k = this.t > .35 ? this.pick(i, this.rows.map(r => r[0]), { x: 158, y: y - 4, w: 162, gap }) : -1; if (this.sure && this.cur !== was) { this.sure = 0; this.rows = this.choices(); } if (k >= 0) { this.snd.fxPlay('start'); this.rows[k][1](); }
+      const was = this.cur, [y, gap] = this.spread(), k = this.t > .35 ? this.pick(i, this.rows.map(r => r[0]), { x: 158, y: y - 4, w: 162, gap }) : -1; if (this.sure && this.cur !== was) { this.sure = 0; this.rows = this.choices(); } if (k >= 0) { this.fx('start'); this.rows[k][1](); }
     },
     spread() { const n = this.rows.length; return n < 6 ? [133, 17] : [127, Math.floor(98 / n)]; }, // the more he has started, the closer they stand
     draw_title() {
@@ -113,13 +116,13 @@
     },
 
     // ---------- The card before each day ----------
-    enter_card() { this.keep(); this.hud.quiet(); this.snd.music(null); for (const l of ['sea', 'reel', 'engine']) this.snd.level(l, 0); this.snd.fxPlay('cut'); this.title = this.cup ? this.cup.tries ? FM.TITLE_AGAIN : FM.TITLES[this.cup.day] : FM.TITLE_OFF; this.tell(this.title.en.join('. ')); },
+    enter_card() { this.keep(); this.hush(); this.fx('cut'); this.title = this.cup ? this.cup.tries ? FM.TITLE_AGAIN : FM.TITLES[this.cup.day] : FM.TITLE_OFF; this.tell(this.title.en.join('. ')); },
     step_card(dt, i) { if (this.t > 2.9 || i.go && this.t > .5) this.enter(this.cup ? 'taiso' : 'troll'); },
     draw_card() { this.hud.dayCard(this.title, this.t); },
 
     // ---------- The bout card ----------
-    enter_vs(o) { this.bout = o; this.card.seen[o.kind] = 1; this.struck = false; this.hud.quiet(); this.snd.music(null); this.snd.level('engine', .1, .5); const [a, b, c] = FM.PROFILE[o.kind]; this.tell(`The Master versus ${FM.SPECIES[o.kind].name}. Blood type: ${a}. Likes: ${b}. Dislikes: ${c}`); },
-    step_vs(dt, i) { if (!this.struck && this.t > .28) { this.struck = true; this.snd.fxPlay('hit'); } if (this.t > 3.7 || i.go && this.t > .7) this.enter('fight', this.bout); },
+    enter_vs(o) { this.bout = o; this.card.seen[o.kind] = 1; this.struck = false; this.hud.quiet(); this.snd.music(null, { engine: [.1, .5] }); const [a, b, c] = FM.PROFILE[o.kind]; this.tell(`The Master versus ${FM.SPECIES[o.kind].name}. Blood type: ${a}. Likes: ${b}. Dislikes: ${c}`); },
+    step_vs(dt, i) { if (!this.struck && this.t > .28) { this.struck = true; this.fx('hit'); } if (this.t > 3.7 || i.go && this.t > .7) this.enter('fight', this.bout); },
     corners(t) { // the red one, the blue one and the speed lines. Gives how far off the screen the two of them still are
       const w = this.world, R = this.R, d = w.dyn, off = calm ? 0 : (1 - clamp(t / .22)) * 4, cam = { eye: [0, 0, 6], to: [0, 0, 0], fov: 30 };
       w.cam = { ...cam, f: [0, 0, -1], right: [1, 0, 0], up: [0, 1, 0] };
@@ -131,7 +134,7 @@
     },
     draw_vs() {
       const w = this.world, { kind, lb } = this.bout, sp = FM.SPECIES[kind], t = this.t, off = this.corners(t);
-      FM.drawFree(this.R, w.master, M.put(-1.12 - off, -1.0, 0, .3, 0, 2.5), { left: [-.16, .27, .2], right: [.16, .31, .22], nod: .04, lean: Math.sin(t * 2) * .01 });
+      FM.drawFree(w, M.put(-1.12 - off, -1.0, 0, .3, 0, 2.5), { left: [-.16, .27, .2], right: [.16, .31, .22], nod: .04, lean: Math.sin(t * 2) * .01 });
       const len = kind === 'vend' ? 1.62 : kind === 'mola' ? 1.5 : 2.2; w.drawCatch(sp.model, [1.2 + off, kind === 'vend' ? 0 : .5, 0], kind === 'vend' ? [-.35, 0, 1] : [-1, .12, .42], len, { speed: 6, swim: .7 });
       this.hud.versus(kind, lb, t);
     },

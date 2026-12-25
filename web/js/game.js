@@ -25,6 +25,8 @@
     // The renderer and every model in it. Done again if the graphics are lost and come back.
     build() { const t = this.world?.t || 0; this.R = new FM.Renderer($('gl')); this.R.snap = calm ? 0 : 1; this.world = new FM.World(this.R); this.world.t = t; this.R.ready(); this.dark = false; }
     enter(mode, o = {}) { this.mode = mode; this.t = 0; this.done = false; this.wipe = calm || CUT.includes(mode) ? 0 : 1; $('swap').hidden = mode !== 'insert'; (this['enter_' + mode] || (() => {})).call(this, o); }
+    fx(name, size) { this.snd.fxPlay(name, size); }
+    hush() { this.hud.quiet(); this.snd.sing(null); this.snd.music(null, { sea: 0, reel: 0, engine: 0 }); }
     get day() { return this.cup ? this.cup.today : FM.DAY_OFF; }
     size(w, h) { this.R.size(w, h); this.hud.size(w, h); }
 
@@ -57,12 +59,12 @@
     pick(i, rows, { x, y, w, gap, twice = false }) {
       const n = rows.length, was = this.cur, k = i.at && i.at[0] > x && i.at[0] < x + w ? Math.floor((i.at[1] - y) / gap) : -1, on = k >= 0 && k < n;
       this.cur = on ? k : (this.cur + i.hit.down - i.hit.up + n) % n;
-      if (this.cur !== was) { this.snd.fxPlay('ui'); this.tell(rows[this.cur]); }
+      if (this.cur !== was) { this.fx('ui'); this.tell(rows[this.cur]); }
       return i.tap || on && (!twice || k === was) ? this.cur : -1;
     }
 
     // ---------- The cover ----------
-    enter_cover() { this.size(370, 415); this.leapT = .33; this.hud.quiet(); this.snd.music(null); this.snd.sing(null); for (const l of ['sea', 'reel', 'engine']) this.snd.level(l, 0); }
+    enter_cover() { this.size(370, 415); this.leapT = .33; this.hush(); }
     step_cover(dt) {
       const w = this.world, was = this.leapT;
       this.leapT = (was + dt / 8) % 1;
@@ -121,14 +123,14 @@
     enter_troll() {
       if (!this.troll) { this.troll = new FM.Troll(Math.random, this.day.waters); if (this.clock === 7) this.say('aloha', 2.4); }
       this.troll.events.length = 0; this.trail = []; this.camHead = this.troll.head; this.talk = 5; this.pod = null; this.keep();
-      this.snd.music(this.troll.big ? 'strike' : 'aloha'); this.snd.level('sea', .22); this.snd.level('reel', 0);
-      if (this.run.coffee === 1) { this.run.coffee = 2; this.say('coffee', 2.8); this.snd.fxPlay('can'); }
+      this.snd.music(this.troll.big ? 'strike' : 'aloha', { sea: .22, reel: 0 });
+      if (this.run.coffee === 1) { this.run.coffee = 2; this.say('coffee', 2.8); this.fx('can'); }
     }
     step_troll(dt, i) {
       const tr = this.troll, w = this.world, { day, run } = this; tr.step(dt, i);
       const c = this.clock = Math.min(this.clock + dt / FM.HOUR, tr.big ? 17.5 : 24), till = run.till ?? c, past = h => till < h && c >= h; run.till = c; // a fish takes a while, and what happened meanwhile still counts
       if (Math.floor(c) > Math.floor(till)) this.keep(); // on the hour, in case the page goes without a word
-      if (!tr.big && c > 16.6) { tr.callBoss(day.boss); this.say(day.boss, 2.8); this.chat(day.boss, true); this.snd.music('strike'); this.snd.fxPlay('clap'); }
+      if (!tr.big && c > 16.6) { tr.callBoss(day.boss); this.say(day.boss, 2.8); this.chat(day.boss, true); this.snd.music('strike'); this.fx('clap'); }
       if (!tr.big && !run.found && c > day.find && !tr.schools.some(s => s.kind === 'vend')) { // it waits for him, all day if it has to
         tr.spawn(0, 'vend'); if (!run.told) { run.told = true; this.say('vend', 2.6, true); this.chat('vend', true); }
       }
@@ -174,15 +176,15 @@
     }
 
     // ---------- Under water, watching the lure ----------
-    enter_strike(e) { this.strike = new FM.Strike(e.kind); this.lb = FM.rollWeight(e.kind, Math.random, this.cup?.has('lure')); this.wait = 0; this.snd.music('strike'); this.snd.level('engine', .25, .8); this.say('raised', 1.3, true); this.chat('strike', true); }
+    enter_strike(e) { this.strike = new FM.Strike(e.kind); this.lb = FM.rollWeight(e.kind, Math.random, this.cup?.has('lure')); this.wait = 0; this.snd.music('strike', { engine: [.25, .8] }); this.say('raised', 1.3, true); this.chat('strike', true); }
     step_strike(dt, i) {
       const s = this.strike, w = this.world; s.step(dt, i);
       if (Math.random() < dt * 26) w.spray([(Math.random() - .5) * .3, .1, .35], [0, .7 + Math.random() * .6, 1.6 + Math.random()], .12 + Math.random() * .16, 1, 1.4, -.5);
-      const missed = e => { this.say(e.type, 1.3, true); this.snd.fxPlay('rude'); };
+      const missed = e => { this.say(e.type, 1.3, true); this.fx('rude'); };
       s.read({
-        bite: () => { this.say('bite', .8); this.snd.fxPlay('hit'); }, early: missed, late: missed,
-        hooked: e => { this.say(e.perfect ? 'perfect' : 'hooked', 1.8); this.snd.fxPlay('splash', 1); this.snd.fxPlay('start'); this.done = true; },
-        gone: () => { this.say('gone', 2, true); this.chat('gone', true); this.snd.fxPlay('lost'); this.done = true; },
+        bite: () => { this.say('bite', .8); this.fx('hit'); }, early: missed, late: missed,
+        hooked: e => { this.say(e.perfect ? 'perfect' : 'hooked', 1.8); this.fx('splash', 1); this.fx('start'); this.done = true; },
+        gone: () => { this.say('gone', 2, true); this.chat('gone', true); this.fx('lost'); this.done = true; },
       });
       if (this.done && (this.wait += dt) > (s.done === 'hooked' ? .85 : 2)) {
         const { boss } = FM.SPECIES[s.kind];
@@ -213,12 +215,12 @@
     enter_fight(o) {
       if (o.kind) { this.fight = new FM.Fight(o.kind, o.lb, Math.random, o.perfect, this.gear()); this.fishHead = [0, 0, 1]; }
       this.bow = 0; this.bowTo = 0; this.crank = 0; this.quiet = 0; this.cut = null;
-      const { sp } = this.fight; this.snd.music(sp.boss ? 'yokozuna' : sp.shy ? 'pau' : 'fight'); this.snd.level('engine', .16, .6); this.snd.level('sea', .26); // softly, for the one who has not noticed
+      const { sp } = this.fight; this.snd.music(sp.boss ? 'yokozuna' : sp.shy ? 'pau' : 'fight', { engine: [.16, .6], sea: .26 }); // softly, for the one who has not noticed
     }
     step_fight(dt, i) {
       if (this.cut) return this.stepCut(dt);
       const f = this.fight, w = this.world, drag = clamp(f.drag + i.more - i.less, 1, 5); f.step(dt, i);
-      if (drag !== f.drag) { f.drag = drag; this.snd.fxPlay('ui'); this.tell(`Drag ${drag} of 5`); }
+      if (drag !== f.drag) { f.drag = drag; this.fx('ui'); this.tell(`Drag ${drag} of 5`); }
       if (i.reel) this.crank += dt * 12;
       this.snd.level('reel', f.phase.name !== 'jump' && Math.abs(f.out) > .4 ? (f.out > 0 ? .5 : .2) : 0, clamp(Math.abs(f.out) * .2 + .4, .5, 3));
       this.quiet -= dt; this.bow = ease(this.bow, this.bowTo, 9, dt);
@@ -226,15 +228,15 @@
       const talk = (n, now) => { if (now || this.quiet < 0) { this.quiet = 5; this.chat(n, true); } }, away = f.phase.dir < 0 ? 'right' : 'left', drags = e => { talk(e.type); this.tell(`He pulls ${f.phase.dir < 0 ? 'left' : 'right'}. Lean ${away}${e.type === 'run' ? ', and do not reel' : ''}.`); };
       f.read({
         run: drags, surge: drags, rest: () => { talk(f.sp.shy ? 'mola' : f.sp.calm ? 'machine' : 'rest'); this.tell(f.sp.shy ? 'He has not noticed. Reel a little, then rest.' : f.sp.calm ? 'It is not fighting. Reel.' : 'He is resting. Reel!'); },
-        henka: () => { this.say('henka', 1.3, true); talk('henka', true); this.snd.fxPlay('clap'); this.tell(`He sidestepped. Lean ${away}.`); },
+        henka: () => { this.say('henka', 1.3, true); talk('henka', true); this.fx('clap'); this.tell(`He sidestepped. Lean ${away}.`); },
         dive: () => { this.say('dive', 1.2, true); talk('dive'); },
         jump: () => { this.say('warn', .9, true); talk('warn', true); },
-        leap: () => { this.wipe = 0; this.snd.fxPlay('splash', 1.3); w.splash(this.stage(0).back, 1.2, 80); },
+        leap: () => { this.wipe = 0; this.fx('splash', 1.3); w.splash(this.stage(0).back, 1.2, 80); },
         bow: ({ deg }) => {
           const back = deg === 45 && (f.sp.boss || Math.random() < .3), n = 'bow' + deg; this.nod = back;
-          this.say(n, 1.3, deg === 15); talk(back ? 'returned' : f.points === 1500 ? 'enough' : n, true); this.snd.fxPlay(deg ? 'bow' : 'rude'); this.bowTo = deg / 45;
+          this.say(n, 1.3, deg === 15); talk(back ? 'returned' : f.points === 1500 ? 'enough' : n, true); this.fx(deg ? 'bow' : 'rude'); this.bowTo = deg / 45;
         },
-        kiai: () => { this.say('kiai', 1.1); this.chat('kiai', true); this.snd.fxPlay('kiai'); this.cut = { who: 'him', t: 0 }; },
+        kiai: () => { this.say('kiai', 1.1); this.chat('kiai', true); this.fx('kiai'); this.cut = { who: 'him', t: 0 }; },
         seesBoat: () => { this.say('seesBoat', 1.3); talk('seesBoat', true); },
         over: e => { this.snd.level('reel', 0); if (e.how === 'alongside') this.enter('count'); else this.enter('lost', e); },
       });
@@ -261,7 +263,7 @@
         const b = this.bow, mouth = age > 0 ? V.mad(at.p, at.head, len * .33) : at.foot;
         const m = w.drawMaster(boat, { lift: mix(.62, .02, b), swing: .5, twist: mix(-.2, 0, b), turn: mix(.2, 0, b), nod: b * .45, lean: .06 - b * .82, load: .5 - b * .35, crank: this.crank, pull: mouth });
         w.line(m.tip, mouth, .2 + b); w.drawSpray(V.lerp([1, 1, 1], L.hor, .35));
-        if (p.leapt && s > .97 && !p.landed) { p.landed = true; w.splash(at.back, 1.4, 90); this.snd.fxPlay('splash', 1.4); this.bowTo = 0; if (this.nod) this.say('returned', 1.7); }
+        if (p.leapt && s > .97 && !p.landed) { p.landed = true; w.splash(at.back, 1.4, 90); this.fx('splash', 1.4); this.bowTo = 0; if (this.nod) this.say('returned', 1.7); }
         if (!p.judged) this.hud.bowing(age - APEX);
       } else {
         this.nod = false; this.bowTo = 0;
@@ -280,18 +282,18 @@
     }
 
     // ---------- The three-count ----------
-    enter_count() { this.count = new FM.Count(this.fight.kind, this.fight.kicks); this.wait = 0; this.told = false; this.chat('count', true); this.snd.music(null); this.snd.level('engine', .12, .5); this.hud.call = null; }
+    enter_count() { this.count = new FM.Count(this.fight.kind, this.fight.kicks); this.wait = 0; this.told = false; this.chat('count', true); this.snd.music(null, { engine: [.12, .5] }); this.hud.call = null; }
     step_count(dt, i) {
       const c = this.count, w = this.world; c.step(dt, i);
       if (Math.random() < dt * 5) w.splash([-.6 + Math.random(), .1, 5.2], .3, 5);
       c.read({
-        knock: () => this.snd.fxPlay('clap'), slap: () => { this.snd.fxPlay('slap'); w.splash([2.4, .1, 5.8], .35, 14); },
-        count: ({ n }) => { this.say('count' + n, .6); this.snd.fxPlay('good', n); if (n === 3) { this.done = true; this.snd.fxPlay('bell'); this.land(); } },
-        kick: e => { this.say('kick' + e.at, 1.6); this.chat('kick', true); this.snd.fxPlay('kick'); w.splash([-.7, .1, 4.9], .7, 44); this.done = true; },
+        knock: () => this.fx('clap'), slap: () => { this.fx('slap'); w.splash([2.4, .1, 5.8], .35, 14); },
+        count: ({ n }) => { this.say('count' + n, .6); this.fx('good', n); if (n === 3) { this.done = true; this.fx('bell'); this.land(); } },
+        kick: e => { this.say('kick' + e.at, 1.6); this.chat('kick', true); this.fx('kick'); w.splash([-.7, .1, 4.9], .7, 44); this.done = true; },
       });
       if (!this.done) return;
       this.wait += dt;
-      if (c.done === 'win' && this.wait > .8 && !this.told) { this.told = true; this.say('win', 1.4); this.snd.fxPlay('bell'); }
+      if (c.done === 'win' && this.wait > .8 && !this.told) { this.told = true; this.say('win', 1.4); this.fx('bell'); }
       if (this.wait > (c.done === 'win' ? 2.3 : 1.5)) { if (c.done === 'win') this.enter('photo'); else { this.fight.kickOut(c.beat); this.enter('fight'); } }
     }
     // The third beat lands him, and the memory card has him at once. The photograph can wait.
@@ -309,14 +311,14 @@
       w.drawCatch(f.sp.model, p, f.kind === 'vend' ? [.35, 0, 1] : head, len, { roll: 1.05 + flop + kick * 5, swim: .8 + kick, speed: 10 });
       const mouth = this.mouth(p, head, len), m = w.drawMaster(boat, { lift: .8, swing: -.15, lean: -.3, nod: .3, load: .45, crank: 0, pull: mouth }); w.line(m.tip, mouth, .1);
       const beat = c.when(clamp(c.next, 0, 2)) - c.t, up = c.done ? (this.wait < .12 ? -.35 : .25) : clamp(1 - beat / (c.iv * .8)) * 1.35 * (beat > .05 ? 1 : 0) - .2;
-      w.honu.draw(M.put(1.45, seaH(1.45, 5.7, t) + .12, 5.7, .12, -.18), up, FM.T.honu);
+      w.honu.draw(M.put(1.45, seaH(1.45, 5.7, t) + .12, 5.7, .12, -.18), up);
       w.drawSpray(V.lerp([1, 1, 1], L.hor, .3)); if (!c.done) this.hud.count(c, t); this.hud.captions(dt, 84);
     }
 
     // ---------- The commemorative photograph ----------
     enter_photo() {
       const { kind, sp, lb, score } = this.shot; this.tell(`${sp.name}, ${lb} pounds, ${score.total} points. ${FM.CAUGHT[kind]}`);
-      this.wipe = 0; this.snd.fxPlay('shutter'); this.snd.music('aloha'); this.snd.level('engine', 0); this.hud.quiet();
+      this.wipe = 0; this.fx('shutter'); this.snd.music('aloha', { engine: 0 }); this.hud.quiet();
     }
     step_photo(dt, i) { if (Math.random() < dt * 9) this.world.spray([(Math.random() - .3) * 4, 3.4, .9 + Math.random()], [.3, -.5, 0], .07, 3, 4, .12); if (i.go && this.t > 1.8) this.afterFish(); }
     afterFish() { this.fight.sp.boss ? this.enter('pau') : (this.clock += FM.PER_FISH, this.enter('troll')); }
@@ -337,7 +339,7 @@
     }
 
     // ---------- The one that got away ----------
-    enter_lost(e) { this.run.lost++; this.run.over = !!this.fight.sp.boss; this.settle(); this.say(e.how, 2.6, true); this.chat(e.how, true); this.snd.music(null); this.snd.fxPlay('snap'); this.snd.fxPlay('lost'); this.lies = FM.LOST(this.fight.lb); }
+    enter_lost(e) { this.run.lost++; this.run.over = !!this.fight.sp.boss; this.settle(); this.say(e.how, 2.6, true); this.chat(e.how, true); this.snd.music(null); this.fx('snap'); this.fx('lost'); this.lies = FM.LOST(this.fight.lb); }
     step_lost(dt, i) { if (this.t > 1.8 && i.go || this.t > 6) this.afterFish(); }
     draw_lost(dt) {
       const w = this.world, L = FM.light(this.clock), boat = w.pose(0, 0, 0), y = boat[13], s = (this.t * .45) % 1, len = FM.fishLength(this.fight.kind, this.fight.lb);
@@ -351,10 +353,10 @@
     // ---------- Pau hana ----------
     enter_pau() {
       const { run: r, cup } = this; r.over = true; this.settle();
-      this.next = cup ? 'TO GO ASHORE' : 'WHEN READY'; this.snd.music('pau'); this.snd.level('engine', 0); this.snd.level('sea', .3); this.stamped = false; this.hud.note = null; this.say('pau', SUNSET);
+      this.next = cup ? 'TO GO ASHORE' : 'WHEN READY'; this.snd.music('pau', { engine: 0, sea: .3 }); this.stamped = false; this.hud.note = null; this.say('pau', SUNSET);
       this.tell(`The day is done. ${r.points} points. ${FM.rankFor(r.points).en}. Press ${FM.KEY.reel} ${this.next}.`.toLowerCase());
     }
-    step_pau(dt, i) { const t = this.t - SUNSET; if (!this.stamped && t > 1.72) { this.stamped = true; this.snd.fxPlay('stamp'); } if (i.go && t > 2.4) { this.snd.fxPlay('start'); this.enter(this.cup ? 'harbor' : 'title'); } }
+    step_pau(dt, i) { const t = this.t - SUNSET; if (!this.stamped && t > 1.72) { this.stamped = true; this.fx('stamp'); } if (i.go && t > 2.4) { this.fx('start'); this.enter(this.cup ? 'harbor' : 'title'); } }
     draw_pau(dt) {
       const w = this.world, L = FM.light(17.9), boat = w.pose(0, 0, .5); w.flow = [0, 0];
       w.begin({ eye: [3.5, 2.6, -19], to: [-1.4, 3.6, 0], fov: 46 }, L); w.sea(); w.drawBoat(boat); w.drawMaster(boat, { lift: .8, load: 0, lei: true, pull: [0, 3, 9] }); w.birds(-6, 14, 1, 5);
@@ -369,7 +371,7 @@
       document.body.classList.add('playing'); $('tv').prepend(s); $('start').blur();
       const b = s.getBoundingClientRect();
       if (!calm && s.animate) s.animate([{ transformOrigin: '0 0', transform: `translate(${a.left - b.left}px,${a.top - b.top}px) scale(${a.width / b.width},${a.height / b.height})` }, { transformOrigin: '0 0', transform: 'none' }], { duration: 700, easing: 'cubic-bezier(.2,.8,.2,1)' });
-      this.snd.start(); this.snd.fxPlay('start'); this.size(320, 240);
+      this.snd.start(); this.fx('start'); this.size(320, 240);
       const { saved } = this; this.saved = null; saved ? this.resume(saved) : this.enter('boot');
       window.scrollTo(0, 0); s.focus({ preventScroll: true });
     }

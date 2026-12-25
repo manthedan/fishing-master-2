@@ -13,6 +13,7 @@
     [16.5, [.12, .23, .60], [.44, .54, .82], [.99, .82, .58], [1.0, .76, .46], [.54, .52, .60], [1, .94, .96]],
     [17.6, [.17, .14, .44], [.74, .37, .47], [1, .62, .30], [1.1, .56, .28], [.48, .40, .52], [1.1, .78, .86]],
     [18.6, [.08, .07, .27], [.44, .21, .43], [.94, .44, .31], [.7, .34, .26], [.40, .35, .50], [.8, .62, .82]]];
+  FM.HARBOUR = { stall: M.put(-4.6, 1, -4.4, .35), palms: [[-7.4, -8.4, .3, 1.1], [6.4, -8, 2.5]], land: true }; // the pier from the sea, with the island behind it
   FM.light = clock => {
     const c = clamp(clock, 7, 18.6);
     let k = 1; while (k < HOURS.length - 1 && HOURS[k][0] < c) k++;
@@ -142,14 +143,15 @@
     }
     who(name, x, z, face, pose = {}, y = 1) { return FM.drawFolk(this.R, this.folk[name], M.put(x, y + (pose.hop || 0), z, face), pose); }
     // The Master without his rod. face 0 looks to +z; y is the ground he sits over, or stands on.
-    free(x, z, face, pose = {}, y = 1) { return FM.drawFree(this.R, this.master, M.put(x, y + (pose.stand ? .93 : .565) + (pose.hop || 0), z, face), pose); }
+    free(x, z, face, pose = {}, y = 1) { return FM.drawFree(this, M.put(x, y + (pose.stand ? .93 : .565) + (pose.hop || 0), z, face), pose); }
     chairAt(x, z, face, y = 1) { this.R.draw(this.boat.chair, { m: M.mul(M.put(x, y, z, face), M.move(0, 0, -.08)) }); }
+    sit(x, z, face, pose, y) { this.chairAt(x, z, face, y); return this.free(x, z, face, pose, y); }
     rain(k) { // straight down, in bright sun
       const d = this.dyn, { eye, f, right: r } = this.cam;
       for (let i = 0; i < 70 * k; i++) { const q = (i * .618 + this.t * (1.5 + i % 5 * .12)) % 1, far = 3 + i * 7 % 23, p = V.add(V.mad(eye, f, far), V.mul(r, ((i * 37 % 100) / 50 - 1) * far * .8)); p[1] = eye[1] + far * (.75 - q * 1.6); d.line(p, V.add(p, [.04, -.09 * far * .5, 0]), [.80, .90, 1], [.55, .68, .85]); }
       this.R.flush(d, { lines: true, kind: 2 });
     }
-    drawMaster(boat, pose) { return FM.drawMaster(this.R, this.master, this.dyn, M.mul(boat, M.move(...FM.HIPS)), pose); }
+    drawMaster(boat, pose) { return FM.drawMaster(this, M.mul(boat, M.move(...FM.HIPS)), pose); }
 
     // A foam trail: points run from the stern backwards, {x, z, w (half-width), k (brightness)}.
     wake(pts) {

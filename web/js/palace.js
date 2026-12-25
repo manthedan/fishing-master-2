@@ -2,7 +2,7 @@
    guest book, three business cards and one song. caught.js has the hour before dinner. */
 (FM => {
   'use strict';
-  const { V, M, clamp, mix, ease, calm, blink, WAY, smooth, under, shine, pool, lights, rider, flat, at, talkShot: talk, frame, disc, oval, within } = FM, PI = Math.PI, H = FM.HUD.prototype;
+  const { V, M, clamp, mix, ease, calm, blink, WAY, smooth, under, shine, pool, lights, rider, flat, at, talkShot: talk, frame, disc, oval, within, SAT, HARBOUR } = FM, PI = Math.PI, H = FM.HUD.prototype;
 
   // ---------- The rooms ----------
 
@@ -32,7 +32,7 @@
     for (let i = 0; i < 6; i++) R.draw(w.shore.lamp, { m: M.put(-4.5 + i * 1.8, 3.95 + Math.sin(t + i) * .02, -1.2, 0, 0, .95), tex: FM.T.lamp, kind: 2, tint: V.mul([1, .92, .84], (tint?.[0] ?? 1) * .5 + .5) });
   };
   const manager = (w, o = {}, x = 0, z = -4.55, face = 0, y = 0) => FM.drawFolk(w.R, w.deep.otohime, M.put(x, y, z, face), { l: [-.03, -.72, .62], r: [.03, -.72, .62], ...o }); // hands folded
-  const master = (w, x, z, face, pose, y = 0) => { w.chairAt(x, z, face, y); return w.free(x, z, face, pose, y); }, SAT = { left: [.26, .2, .22], right: [-.26, .2, .22] };
+  const master = (w, x, z, face, pose, y = 0) => w.sit(x, z, face, pose, y);
 
   Object.assign(FM, { lobby, manager, staff });
 
@@ -40,10 +40,10 @@
 
   const DESK = { eye: [.55, 1.62, -1.0], to: [0, 1.38, -4.55], fov: 31 }, lines = FM.HOTEL, speak = (words, cam = DESK, o = {}) => talk(words, { draw(g, w, t) { lobby(w, cam); manager(w, { nod: .12 * Math.exp(-(((t - .5) / .3) ** 2)) * 2, lean: -.5 * Math.exp(-(((t - .5) / .3) ** 2)) }); }, ...o }), GATE = ['lau', 'kihikihi', 'humu', 'uhu', 'kala', 'mask', 'manini', 'kika', 'hinalea', 'uu'];
   const WELCOME = [
-    { len: 5.4, say: lines.front, start(g) { g.snd.music('lobby'); }, draw(g, w, t) { const m = M.mul(M.move(...spot(-.4, 1.1, 21 - t * 1.9)), M.ry(PI + .05)); FM.outside(w, { eye: [-3.3, 1.7 + t * .16, 29 - t * .7], to: [.9, 8.3 - t * .12, 0], fov: 54 }, { lamp: [...(g.lampAt || spot(0, 2, 20)), 12] }); g.lampAt = rider(w, m, { beat: t * 5, rod: true, sway: Math.sin(t * 1.6) * .3 }).lamp; shine(w, g.lampAt, 1.5, [.4, .26, .12]); lights(w); } },
+    { len: 5.4, say: lines.front, start(g) { g.snd.music('lobby'); }, draw(g, w, t) { const m = M.put(...spot(-.4, 1.1, 21 - t * 1.9), PI + .05); FM.outside(w, { eye: [-3.3, 1.7 + t * .16, 29 - t * .7], to: [.9, 8.3 - t * .12, 0], fov: 54 }, { lamp: [...(g.lampAt || spot(0, 2, 20)), 12] }); g.lampAt = rider(w, m, { beat: t * 5, rod: true, sway: Math.sin(t * 1.6) * .3 }).lamp; shine(w, g.lampAt, 1.5, [.4, .26, .12]); lights(w); } },
     { len: 4, soft: true, say: lines.party, draw(g, w, t) { FM.outside(w, { eye: [-1 + t * .25, 1.6, 8.6], to: [.1, 1.32, 1], fov: 44 }); [-2.55, -1.72, 1.72, 2.55].forEach((x, i) => { const p = spot(x, 1.72, 2.2); w.dyn.quad(V.add(p, [-.37, 1.48, 0]), V.add(p, [.37, 1.48, 0]), V.add(p, [.37, -1.48, 0]), V.add(p, [-.37, -1.48, 0]), [i / 4, 0, (i + 1) / 4, 1], [1.05, 1.05, 1.05]); }); w.R.flush(w.dyn, { tex: FM.T.party, kind: 2, aff: 0 }); } },
-    { len: 4.6, say: lines.staff, start(g) { g.snd.fxPlay('desk'); }, draw(g, w, t) { lobby(w, { eye: [.35, 1.72, -2.4], to: [0, 1.05, 4.5], fov: 50 }); GATE.forEach((k, i) => { const s = i % 2 ? 1 : -1, z = 5.2 - (i >> 1) * 1.35; staff(w, k, s * 1.75, z, -s * PI / 2, .95 * smooth(t, .3 + (i >> 1) * .22, .9 + (i >> 1) * .22), 1.15, true); }); rider(w, M.put(0, .42 + Math.sin(t * 2) * .03, 7.2 - t * .95, PI), { beat: t * 4, stroke: .3, pose: SAT }); } },
-    { len: 3.6, soft: true, say: lines.slippers, draw(g, w, t) { lobby(w, { eye: [1.5, .72, 3.5], to: [.12, .08, 1.3], fov: 44 }); const { R, deep: D } = w; master(w, -.62, .9, .25, SAT); R.draw(D.slippers, { m: M.put(-.35, .01, 1.95, .25, 0, 1.25) }); for (const [x, z, a] of [[.38, 1.86, -.2], [.92, 1.62, .35]]) R.draw(D.slippers, { m: M.put(x, .01, z, a, 0, 1.25) }); w.honu.draw(M.put(.72, .13, .95, .12, .12 + Math.sin(t * 2) * .02), .1, FM.T.honu); } },
+    { len: 4.6, say: lines.staff, start(g) { g.fx('desk'); }, draw(g, w, t) { lobby(w, { eye: [.35, 1.72, -2.4], to: [0, 1.05, 4.5], fov: 50 }); GATE.forEach((k, i) => { const s = i % 2 ? 1 : -1, z = 5.2 - (i >> 1) * 1.35; staff(w, k, s * 1.75, z, -s * PI / 2, .95 * smooth(t, .3 + (i >> 1) * .22, .9 + (i >> 1) * .22), 1.15, true); }); rider(w, M.put(0, .42 + Math.sin(t * 2) * .03, 7.2 - t * .95, PI), { beat: t * 4, stroke: .3, pose: SAT }); } },
+    { len: 3.6, soft: true, say: lines.slippers, draw(g, w, t) { lobby(w, { eye: [1.5, .72, 3.5], to: [.12, .08, 1.3], fov: 44 }); const { R, deep: D } = w; master(w, -.62, .9, .25, SAT); R.draw(D.slippers, { m: M.put(-.35, .01, 1.95, .25, 0, 1.25) }); for (const [x, z, a] of [[.38, 1.86, -.2], [.92, 1.62, .35]]) R.draw(D.slippers, { m: M.put(x, .01, z, a, 0, 1.25) }); w.honu.draw(M.put(.72, .13, .95, .12, .12 + Math.sin(t * 2) * .02), .1); } },
     speak(lines.hello),
     { len: 3.4, soft: true, say: lines.silence, draw(g, w, t) { lobby(w, { eye: [.75, 1.32, 5.1], to: [.12, 1.12, 1.6], fov: 33 }); master(w, -.62, 1.6, 0, { ...SAT, turn: .85 * smooth(t, .7, 1.3), nod: .06 }); const m = staff(w, 'humu', .92, 1.75, -.35 - .5 * smooth(t, 1.7, 2.1), .04, 1.15, true); w.R.draw(w.shore.crate, { m: M.put(1.75, 0, 1.4, 0, 0, .62) }); } },
     speak(lines.dinner, { eye: [.2, 1.55, -2.2], to: [0, 1.43, -4.55], fov: 27 }),
@@ -61,19 +61,19 @@
 
     // ---------- The guest book ----------
     enter_guests() { const f = this.card.fish; this.snd.music('lobby'); this.entries = Object.keys(FM.REVIEWS).filter(k => f[k]); this.page = 0; this.leaf(); },
-    leaf() { this.t = 0; this.snd.fxPlay('cut'); this.tell('Guest book. ' + (this.entries.length ? this.entries.slice(this.page * 4, this.page * 4 + 4).map(k => `${FM.SPECIES[k].name}: ${FM.REVIEWS[k][0]}`).join(' ') : FM.NO_REVIEWS.join(' '))); },
+    leaf() { this.t = 0; this.fx('cut'); this.tell('Guest book. ' + (this.entries.length ? this.entries.slice(this.page * 4, this.page * 4 + 4).map(k => `${FM.SPECIES[k].name}: ${FM.REVIEWS[k][0]}`).join(' ') : FM.NO_REVIEWS.join(' '))); },
     step_guests(dt, i) { if (this.t > 14 || i.go && this.t > .6) { if (++this.page * 4 < this.entries.length) this.leaf(); else { this.passed('cards'); this.go(); } } },
     draw_guests() { this.hud.guestBook(this.entries.slice(this.page * 4, this.page * 4 + 4), this.page + 1, Math.max(1, Math.ceil(this.entries.length / 4)), this.t); },
 
     // ---------- Business cards ----------
     enter_meishi() { const who = ['komusubi', 'ozeki', 'yokozuna'][this.deep.round]; this.duel = new FM.Cards(who); this.wait = 0; this.word = null; this.hud.quiet(); this.say('card', 1.6); this.tell(`Business cards with ${FM.SPECIES[who].name}. Hold the reel to lower your card. Let go when it is just below his.`); },
     step_meishi(dt, i) {
-      const c = this.duel, { snd } = this; if (this.t > 1.5) c.step(dt, i); if (this.word) this.word.t += dt;
+      const c = this.duel; if (this.t > 1.5) c.step(dt, i); if (this.word) this.word.t += dt;
       c.read({
         turn: () => this.tell('Your turn. Hold, and let go just below his card.'),
-        good: ({ k, just }) => { snd.fxPlay('bow'); snd.fxPlay('good', Math.min(3, k)); if (just) this.say('just', .8); this.tell(just ? 'Exactly lower.' : 'Lower. Good.'); },
-        fault: ({ why }) => { snd.fxPlay('rude'); this.word = { str: FM.MANNERS[why], t: 0 }; this.tell(FM.MANNERS[why]); },
-        over: ({ how }) => { const d = this.deep, ok = how === 'deep', last = d.round === 2; this.say(ok ? 'traded' : 'rude2', 2, !ok); snd.fxPlay(ok ? 'bell' : 'lost'); this.word = { str: FM.MANNERS[how], t: 0 }; this.passed(last ? 'song' : 'cards', { round: d.round + 1, cards: d.cards + (ok ? 1 : 0), p2: d.p2 + c.pearls }); },
+        good: ({ k, just }) => { this.fx('bow'); this.fx('good', Math.min(3, k)); if (just) this.say('just', .8); this.tell(just ? 'Exactly lower.' : 'Lower. Good.'); },
+        fault: ({ why }) => { this.fx('rude'); this.word = { str: FM.MANNERS[why], t: 0 }; this.tell(FM.MANNERS[why]); },
+        over: ({ how }) => { const d = this.deep, ok = how === 'deep', last = d.round === 2; this.say(ok ? 'traded' : 'rude2', 2, !ok); this.fx(ok ? 'bell' : 'lost'); this.word = { str: FM.MANNERS[how], t: 0 }; this.passed(last ? 'song' : 'cards', { round: d.round + 1, cards: d.cards + (ok ? 1 : 0), p2: d.p2 + c.pearls }); },
       });
       if (c.done && ((this.wait += dt) > 7 || this.wait > 2.6 && i.go)) { if (this.deep.part === 'cards') this.enter('meishi'); else this.go(); }
     },
@@ -136,15 +136,15 @@
       const real = snd.where(); if (real > 0 && Math.abs(real - k.t) < 1) dt = Math.max(0, dt + clamp((real - k.t) * .12, -dt * .5, dt * .5)); // the picture follows the band
       k.step(dt, i); this.fist = ease(this.fist, k.wave / 4, 8, dt); const m = k.mora; snd.sing(m?.note, m?.say, k.on && !!m, k.wave);
       for (let q; (q = SONG.morae[this.led]) && q.at < k.t + .12; this.led++) snd.guide(q.note, q.at - k.t, q.len, q.long && SONG.beat * .7); while (CUES[this.cued]?.[0] < k.t) this.tell(CUES[this.cued++][1]);
-      k.read({ sour: () => snd.fxPlay('rude'), shake: e => snd.fxPlay('good', Math.min(3, e.n)), over: () => { snd.sing(null); snd.fxPlay('roll'); this.scored = { n: k.score, t: 0 }; this.passed('tsuri', { song: k.score, p3: Math.round(k.score * .4) }); } });
+      k.read({ sour: () => this.fx('rude'), shake: e => this.fx('good', Math.min(3, e.n)), over: () => { snd.sing(null); this.fx('roll'); this.scored = { n: k.score, t: 0 }; this.passed('tsuri', { song: k.score, p3: Math.round(k.score * .4) }); } });
     },
-    applause(dt, i) { const s = this.scored, was = s.t; s.t += dt; if (was < 1.7 && s.t >= 1.7) { this.snd.music(null); this.snd.fxPlay('bell'); this.tell(`${s.n} points. ${FM.verdict(s.n)}`); } if (s.t > 9 || s.t > 2.6 && i.go) this.go(); },
+    applause(dt, i) { const s = this.scored, was = s.t; s.t += dt; if (was < 1.7 && s.t >= 1.7) { this.snd.music(null); this.fx('bell'); this.tell(`${s.n} points. ${FM.verdict(s.n)}`); } if (s.t > 9 || s.t > 2.6 && i.go) this.go(); },
     draw_song() {
       const w = this.world, { R, deep: D, t } = w, k = this.sing, T = k.t, line = SONG.lines.findIndex(l => T < l.to + .5), n = this.scored || line < 0 ? 5 : T < SONG.lines[0].from - .6 ? 0 : 1 + line, since = n && n < 5 ? T - (n > 1 ? SONG.lines[n - 2].to + .5 : SONG.lines[0].from - .6) : n ? T - SONG.lines[3].to : T, cam = SHOTS[n];
       if (!cam) this.video(w, since); else {
         hall(w, cam(since), { L: DIM, tint: SHADE }); const on = k.on && k.mora, beat = Math.sin(T / SONG.beat * PI), x = STAGE[0], z = STAGE[1], shake = calm ? 0 : Math.sin(t * 34) * .02 * this.fist, end = n === 5 ? smooth(since, .4, 1.4) : 0;
         master(w, x, z, 0, { right: [-.07, .60 - end * .3, .24], left: V.lerp([.26, .2, .3], [.30, .44 + shake, .36], this.fist), lean: (on ? .06 : 0) - end * .75, side: Math.sin(T / SONG.beat * PI / 2) * .05, nod: on ? -.12 : .06, turn: .06, look: on || end ? 'shut' : 'face' }, .32);
-        const hips = M.move(x, .32 + .565, z), at = M.at(M.mul(hips, M.rx(-((on ? .06 : 0) - end * .75))), [-.045, .56 - end * .3, .26]); R.draw(D.mic, { m: M.mul(M.move(...at), M.rx(-.62)) }); R.draw(D.machine, { m: M.put(2.5, .32, -3.1, -.3) }); R.draw(D.ball, { m: M.put(0, 3.75, 1.2, t * .5) });
+        const hips = M.move(x, .32 + .565, z), at = M.at(M.mul(hips, M.rx(-((on ? .06 : 0) - end * .75))), [-.045, .56 - end * .3, .26]); R.draw(D.mic, { m: M.put(...at, 0, -.62) }); R.draw(D.machine, { m: M.put(2.5, .32, -3.1, -.3) }); R.draw(D.ball, { m: M.put(0, 3.75, 1.2, t * .5) });
         if (n === 4 || n === 5) for (const s of [-1, 1]) for (let i = 0; i < 2; i++) guest(w, s * (1.5 + i * 1.25), 3.4 + i * 1.3, PI, 2.1, 1.0, { swim: .2 }); // the three gentlemen, and one who came for the food
         // Mirror ball, spotlight, and small lights in the audience.
         for (let i = 0; i < 26; i++) { const a = i * 2.4 + t * .32, r = 1.2 + (i * 7 % 11) * .46, c = [[.5, .16, .34], [.14, .34, .5], [.46, .38, .12]][i % 3]; pool(w, [Math.cos(a) * r, .03, 1.6 + Math.sin(a) * r * 1.2], .34, c); shine(w, [Math.cos(a) * 5.2, 1.7 + (i * 5 % 7) * .34, clamp(1 + Math.sin(a) * 5, -3.9, 9)], .26, V.mul(c, .8)); }
@@ -153,7 +153,7 @@
       if (this.scored) this.hud.score(this.scored); else this.hud.karaoke(k, t, line);
     },
     video(w, t) { // every karaoke film has somebody walking in the rain. Here it is only the machine
-      const L = FM.light(18.4), dim = { ...L, sunC: V.mul(L.sunC, .35), amb: V.mul(L.amb, .5) }; at(w, { eye: [2.9 - t * .12, 1.75, 5.2], to: [.25, 1.78, .2], fov: 36 }, FM.NIGHT || dim); w.drawHarbor({ palms: [[-7.4, -8.4, .3, 1.1]], strings: [], land: true, lit: false, vend: M.move(-.1, 1, 0) }); pool(w, [-.1, 1.02, .9], 1.7, [.20, .24, .28]); shine(w, [-.1, 1.9, .5], 1.9, [.10, .13, .17]); lights(w); w.rain(1);
+      const L = FM.light(18.4), dim = { ...L, sunC: V.mul(L.sunC, .35), amb: V.mul(L.amb, .5) }; at(w, { eye: [2.9 - t * .12, 1.75, 5.2], to: [.25, 1.78, .2], fov: 36 }, FM.NIGHT || dim); w.drawHarbor({ palms: [HARBOUR.palms[0]], land: true, vend: M.move(-.1, 1, 0) }); pool(w, [-.1, 1.02, .9], 1.7, [.20, .24, .28]); shine(w, [-.1, 1.9, .5], 1.9, [.10, .13, .17]); lights(w); w.rain(1);
     },
   });
   FM.verdict = n => FM.VERDICTS.find(([min]) => n >= min)[1];
