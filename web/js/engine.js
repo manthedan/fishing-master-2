@@ -160,16 +160,17 @@ void main(){
   let begun = early && compile(early);
 
   const STRIDE = 11; // position 3, normal 3, uv 2, colour 3
+  const LAID = [[3, 0], [3, 12], [2, 24], [3, 32]], SEND = ['', '', 'uniform2fv', 'uniform3fv', 'uniform4fv'], ID = M.id(), ONE = [1, 1, 1], NIL = [0, 0, 0, 0], UP = [0, 1, 0];
 
+  /* The graphics card is told a thing once. `sent` is what it knows, and `bound` the mesh
+     it has at hand: most of what one piece of a frame needs, the piece before it needed too. */
   FM.Renderer = class {
     constructor(canvas) {
       const gl = this.gl = open(canvas);
       if (!gl) throw Object.assign(new Error('WebGL is not available'), { name: 'NoWebGL' });
       this.canvas = canvas; this.prog = begun || compile(gl); begun = null; // after the graphics have failed they are made again
-      gl.useProgram(this.prog);
-      for (let i = 0; i < 4; i++) gl.enableVertexAttribArray(i);
-      gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL);
-      this.dynBuf = gl.createBuffer();
+      gl.useProgram(this.prog); gl.depthFunc(gl.LEQUAL);
+      this.sent = {}; this.layouts = gl.getExtension('OES_vertex_array_object'); this.loose = { vbo: gl.createBuffer(), ibo: null };
       const w = document.createElement('canvas'); w.width = w.height = 1;
       const c = w.getContext('2d'); c.fillStyle = '#fff'; c.fillRect(0, 0, 1, 1);
       this.white = this.texture(w);
@@ -185,7 +186,7 @@ void main(){
     size(w, h) { if (this.canvas.width !== w || this.canvas.height !== h) { this.canvas.width = w; this.canvas.height = h; } }
 
     texture(canvas, { mip = false } = {}) {
-      const gl = this.gl, t = gl.createTexture();
+      const gl = this.gl, t = this.sent.tex = gl.createTexture();
       gl.bindTexture(gl.TEXTURE_2D, t);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, canvas);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
@@ -194,82 +195,70 @@ void main(){
       return t;
     }
 
+    // The numbers in the shaders.
+    num(k, x) { if (this.sent[k] !== x) this.gl.uniform1f(this.u[k], this.sent[k] = x); }
+    vec(k, v) {
+      const was = this.sent[k] ||= [], n = v.length; let same = true;
+      for (let i = 0; i < n; i++) if (was[i] !== v[i]) { was[i] = v[i]; same = false; }
+      if (!same) this.gl[SEND[n]](this.u[k], v);
+    }
+
     // env: {eye,to,up,fov,near,far,sun,sunC,amb,fog:[near,far],fogC,time,flow,lamp:[x,y,z,reach],lampC}
     begin(env) {
-      const gl = this.gl, u = this.u, w = this.canvas.width, h = this.canvas.height;
+      const gl = this.gl, w = this.canvas.width, h = this.canvas.height;
       this.env = env;
       this.vp = M.mul(M.persp(env.fov, w / h, env.near || .1, env.far || 900), M.look(env.eye, env.to, env.up));
       gl.viewport(0, 0, w, h);
-      gl.depthMask(true); gl.disable(gl.BLEND);
+      this.mode(0, true);
       gl.clearColor(...env.fogC, 1);
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-      gl.uniformMatrix4fv(u.uVP, false, this.vp);
-      gl.uniform2f(u.uRes, w, h);
-      gl.uniform3fv(u.uEye, env.eye);
-      gl.uniform3fv(u.uSun, V.norm(env.sun));
-      gl.uniform3fv(u.uSunC, env.sunC);
-      gl.uniform3fv(u.uAmb, env.amb);
-      gl.uniform2fv(u.uFog, env.fog);
-      gl.uniform3fv(u.uFogC, env.fogC);
-      gl.uniform1f(u.uTime, env.time);
-      gl.uniform2fv(u.uFlow, env.flow || [0, 0]);
-      this.lamp(env.lamp, env.lampC);
-      gl.uniform1f(u.uSnap, this.snap);
-      gl.activeTexture(gl.TEXTURE0);
+      gl.uniformMatrix4fv(this.u.uVP, false, this.vp);
+      this.vec('uRes', [w, h]); this.vec('uEye', env.eye); this.vec('uFlow', env.flow || [0, 0]); this.num('uTime', env.time); this.num('uSnap', this.snap);
+      this.light(env.sun, env.sunC, env.amb); this.lamp(env.lamp, env.lampC);
     }
 
     // Change the light part way through a frame, for lamps under a dark sky.
-    light(sun, sunC, amb) { const gl = this.gl, u = this.u; gl.uniform3fv(u.uSun, V.norm(sun)); gl.uniform3fv(u.uSunC, sunC); gl.uniform3fv(u.uAmb, amb); }
+    light(sun, sunC, amb) { this.vec('uSun', V.norm(sun)); this.vec('uSunC', sunC); this.vec('uAmb', amb); }
 
-    lamp(at = [0, 0, 0, 1], c = [0, 0, 0]) { this.gl.uniform4fv(this.u.uLamp, at); this.gl.uniform3fv(this.u.uLampC, c); }
+    lamp(at = [0, 0, 0, 1], c = [0, 0, 0]) { this.vec('uLamp', at); this.vec('uLampC', c); }
 
-    // kind: 0 lit, 1 sea, 2 unlit, 3 light through the waves. blend: 0 none, 1 alpha, 2 additive.
+    // blend: 0 none, 1 alpha, 2 additive. Only what is solid and has depth leaves its depth behind.
+    mode(blend, depth) {
+      const gl = this.gl, k = blend * 2 + depth; if (this.sent.mode === k) return;
+      this.sent.mode = k; gl.depthMask(!blend && depth);
+      if (blend) { gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, blend === 2 ? gl.ONE : gl.ONE_MINUS_SRC_ALPHA); } else gl.disable(gl.BLEND);
+      if (depth) gl.enable(gl.DEPTH_TEST); else gl.disable(gl.DEPTH_TEST);
+    }
+
+    // kind: 0 lit, 1 sea, 2 unlit, 3 light through the waves.
     state(o) {
-      const gl = this.gl, u = this.u, blend = o.blend || 0;
-      gl.bindTexture(gl.TEXTURE_2D, o.tex || this.white);
-      gl.uniformMatrix4fv(u.uM, false, o.m || M.id());
-      gl.uniform3fv(u.uTint, o.tint || [1, 1, 1]);
-      gl.uniform4fv(u.uBend, o.bend || [0, 0, 0, 0]);
-      gl.uniform1f(u.uKind, o.kind || 0);
-      gl.uniform1f(u.uAff, o.aff === undefined ? 1 : o.aff);
-      gl.uniform1f(u.uAlpha, o.alpha === undefined ? 1 : o.alpha);
-      gl.uniform1f(u.uCut, blend ? .02 : .5);
-      if (o.fog) gl.uniform2fv(u.uFog, o.fog);
-      if (o.fogC) gl.uniform3fv(u.uFogC, o.fogC);
-      if (blend) { gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, blend === 2 ? gl.ONE : gl.ONE_MINUS_SRC_ALPHA); }
-      else gl.disable(gl.BLEND);
-      if (o.depth === false) gl.disable(gl.DEPTH_TEST); else gl.enable(gl.DEPTH_TEST);
-      gl.depthMask(!blend && o.depth !== false);
-    }
-    after(o) { if (o.fog) this.gl.uniform2fv(this.u.uFog, this.env.fog); if (o.fogC) this.gl.uniform3fv(this.u.uFogC, this.env.fogC); }
-
-    bind(buf) {
-      const gl = this.gl;
-      gl.bindBuffer(gl.ARRAY_BUFFER, buf);
-      gl.vertexAttribPointer(0, 3, gl.FLOAT, false, STRIDE * 4, 0);
-      gl.vertexAttribPointer(1, 3, gl.FLOAT, false, STRIDE * 4, 12);
-      gl.vertexAttribPointer(2, 2, gl.FLOAT, false, STRIDE * 4, 24);
-      gl.vertexAttribPointer(3, 3, gl.FLOAT, false, STRIDE * 4, 32);
+      const { gl, env, sent } = this, blend = o.blend || 0, tex = o.tex || this.white;
+      if (sent.tex !== tex) gl.bindTexture(gl.TEXTURE_2D, sent.tex = tex);
+      gl.uniformMatrix4fv(this.u.uM, false, o.m || ID);
+      this.vec('uTint', o.tint || ONE); this.vec('uBend', o.bend || NIL); this.vec('uFog', o.fog || env.fog); this.vec('uFogC', o.fogC || env.fogC);
+      this.num('uKind', o.kind || 0); this.num('uAff', o.aff ?? 1); this.num('uAlpha', o.alpha ?? 1); this.num('uCut', blend ? .02 : .5);
+      this.mode(blend, o.depth !== false);
     }
 
-    draw(mesh, o = {}) {
-      const gl = this.gl;
-      this.state(o); this.bind(mesh.vbo);
-      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, mesh.ibo);
-      gl.drawElements(gl.TRIANGLES, mesh.n, gl.UNSIGNED_SHORT, 0);
-      this.after(o);
+    // The buffers of a mesh, and what lies where in them. Nearly every graphics card can remember that for each mesh.
+    bind(mesh) {
+      if (this.bound === mesh) return;
+      const { gl, layouts } = this, known = mesh.layout; this.bound = mesh;
+      if (layouts) { layouts.bindVertexArrayOES(mesh.layout ||= layouts.createVertexArrayOES()); if (known) return; }
+      gl.bindBuffer(gl.ARRAY_BUFFER, mesh.vbo); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, mesh.ibo);
+      LAID.forEach(([n, at], i) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, STRIDE * 4, at); });
     }
+
+    draw(mesh, o = {}) { const gl = this.gl; this.state(o); this.bind(mesh); gl.drawElements(gl.TRIANGLES, mesh.n, gl.UNSIGNED_SHORT, 0); }
 
     // Geometry rebuilt every frame: the rod, the line, spray, birds, the wake.
     flush(dyn, o = {}) {
-      const n = dyn.v.length / STRIDE;
-      if (!n) return;
+      if (!dyn.n) return;
       const gl = this.gl;
-      this.state(o); this.bind(this.dynBuf);
-      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(dyn.v), gl.STREAM_DRAW);
-      gl.drawArrays(o.lines ? gl.LINES : gl.TRIANGLES, 0, n);
-      this.after(o);
-      dyn.v.length = 0;
+      this.state(o); this.bind(this.loose);
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.loose.vbo); gl.bufferData(gl.ARRAY_BUFFER, dyn.v.subarray(0, dyn.n), gl.STREAM_DRAW);
+      gl.drawArrays(o.lines ? gl.LINES : gl.TRIANGLES, 0, dyn.n / STRIDE);
+      dyn.n = 0;
     }
 
     // World point to pixel position, or null when it is behind the camera.
@@ -283,8 +272,11 @@ void main(){
   };
 
   FM.Dyn = class {
-    constructor() { this.v = []; }
-    vert(p, uv, c, n = [0, 1, 0]) { this.v.push(p[0], p[1], p[2], n[0], n[1], n[2], uv[0], uv[1], c[0], c[1], c[2]); }
+    constructor() { this.v = new Float32Array(STRIDE * 2048); this.n = 0; }
+    vert(p, uv, c, n = UP) {
+      const i = this.n; this.n += STRIDE; if (this.n > this.v.length) { const v = this.v; this.v = new Float32Array(v.length * 2); this.v.set(v); }
+      const v = this.v; v[i] = p[0]; v[i + 1] = p[1]; v[i + 2] = p[2]; v[i + 3] = n[0]; v[i + 4] = n[1]; v[i + 5] = n[2]; v[i + 6] = uv[0]; v[i + 7] = uv[1]; v[i + 8] = c[0]; v[i + 9] = c[1]; v[i + 10] = c[2];
+    }
     tri(a, b, c, col, n) { this.vert(a, [0, 0], col, n); this.vert(b, [1, 0], col, n); this.vert(c, [.5, 1], col, n); }
     quad(a, b, c, d, r, ca, cb = ca, n) {
       this.vert(a, [r[0], r[1]], ca, n); this.vert(b, [r[2], r[1]], ca, n); this.vert(c, [r[2], r[3]], cb, n);
@@ -371,10 +363,9 @@ void main(){
     }
 
     done(R) {
-      const gl = R.gl, vbo = gl.createBuffer(), ibo = gl.createBuffer();
-      gl.bindBuffer(gl.ARRAY_BUFFER, vbo); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(this.v), gl.STATIC_DRAW);
-      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibo); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(this.i), gl.STATIC_DRAW);
-      return { vbo, ibo, n: this.i.length };
+      const gl = R.gl, mesh = { vbo: gl.createBuffer(), ibo: gl.createBuffer(), n: this.i.length }; R.bind(mesh);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(this.v), gl.STATIC_DRAW); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(this.i), gl.STATIC_DRAW);
+      return mesh;
     }
   };
 })(globalThis.FM ??= {});

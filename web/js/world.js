@@ -27,6 +27,11 @@
   FM.NIGHT = { top: [.015, .025, .10], mid: [.04, .07, .22], hor: [.11, .15, .36], sunC: [.26, .32, .5], amb: [.30, .32, .50], sea: [.30, .40, .72], sun: V.norm([.3, .8, .5]), moon: V.norm([-.42, .40, -1]), cloud: [.17, .20, .36], land: [.22, .28, .46] };
   const LAMPS = [V.norm([.2, .55, -.85]), [.62, .44, .26], [.62, .50, .50]]; // what the lanterns do to a face
 
+  // The sky is a dome round the camera, 20 panes by 7. What never changes about it: how high each corner is and which way it lies, and whose corners they are.
+  const DOME = [], PANES = [], FLAT = [0, 0];
+  for (const e of [-6, 0, 5, 12, 22, 40, 64, 90]) for (let i = 0; i <= 20; i++) { const az = i / 20 * 6.2832, up = Math.cos(e * D2R); DOME.push([e, Math.sin(az) * up, Math.sin(e * D2R), Math.cos(az) * up]); }
+  for (let j = 0; j < 7; j++) for (let i = 0; i < 20; i++) { const k = j * 21 + i; PANES.push(k, k + 1, k + 22, k, k + 22, k + 21); }
+
   FM.World = class {
     constructor(R) {
       this.R = R; this.t = 0; this.dyn = new FM.Dyn(); this.drops = []; this.rings = []; this.flow = [0, 0];
@@ -49,18 +54,13 @@
       const R = this.R, f = V.norm(V.sub(cam.to, cam.eye)), right = V.norm(V.cross(f, [0, 1, 0]));
       this.cam = { ...cam, f, right, up: V.cross(right, f) }; this.L = L;
       R.begin({ eye: cam.eye, to: cam.to, up: cam.up, fov: cam.fov * D2R, near: .12, far: 1000, sun: cam.sun || L.sun, sunC: L.sunC, amb: L.amb, fog, fogC: L.hor, time: this.t, flow: this.flow });
-      const d = this.dyn, eye = cam.eye, out = [9e4, 9e5], E = [-6, 0, 5, 12, 22, 40, 64, 90], N = 20, sun = L.sun;
+      const d = this.dyn, eye = cam.eye, out = [9e4, 9e5], sun = L.sun;
       const at = (az, el, r = 500) => [eye[0] + Math.sin(az) * Math.cos(el) * r, eye[1] + Math.sin(el) * r, eye[2] - Math.cos(az) * Math.cos(el) * r];
-      const shade = (az, e) => {
-        const c = e <= 0 ? L.hor : e < 22 ? V.lerp(L.hor, L.mid, (e / 22) ** .7) : V.lerp(L.mid, L.top, clamp((e - 22) / 44));
-        const dot = Math.sin(az) * Math.cos(e * D2R) * sun[0] + Math.sin(e * D2R) * sun[1] - Math.cos(az) * Math.cos(e * D2R) * sun[2];
-        return V.mad(c, L.sunC, Math.max(0, dot) ** 7 * .38 * clamp(1.15 - sun[1]));
-      };
-      for (let j = 0; j < E.length - 1; j++) for (let i = 0; i < N; i++) {
-        const a = i / N * 6.2832, b = (i + 1) / N * 6.2832, e = E[j], g = E[j + 1];
-        const p = [[a, e], [b, e], [b, g], [a, g]], P = p.map(q => at(q[0], q[1] * D2R)), C = p.map(q => shade(q[0], q[1]));
-        for (const k of [0, 1, 2, 0, 2, 3]) d.vert(P[k], [0, 0], C[k]);
-      }
+      const dome = DOME.map(([e, x, y, z]) => {
+        const c = e <= 0 ? L.hor : e < 22 ? V.lerp(L.hor, L.mid, (e / 22) ** .7) : V.lerp(L.mid, L.top, clamp((e - 22) / 44)), glow = Math.max(0, x * sun[0] + y * sun[1] - z * sun[2]) ** 7 * .38 * clamp(1.15 - sun[1]);
+        return [[eye[0] + x * 500, eye[1] + y * 500, eye[2] - z * 500], V.mad(c, L.sunC, glow)];
+      });
+      for (const k of PANES) d.vert(dome[k][0], FLAT, dome[k][1]);
       const sky = { kind: 2, depth: false, aff: 0, fog: out };
       R.flush(d, sky);
       const disc = L.moon || sun;
