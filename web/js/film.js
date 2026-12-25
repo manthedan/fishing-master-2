@@ -51,7 +51,7 @@
     ...['run', 'bow', 'slap', 'taiso'].map(cutTo),
     { len: .56, draw(g, w) { at(w, { eye: [2.2, 2.7, -.6], to: [2.6, 2.7, 4], fov: 46, sun: [-.3, .6, -.8] }, FM.light(16.8)); w.drawHarbor({ stall: g.stallAt, palms: g.palms }); } },
     { len: .7, draw(g, w) { g.closeUp('fierce', 11); } },
-    { len: 4.2, draw(g, w, t, k) { const b = M.move(0, .1 + Math.sin(t) * .02, 0); at(w, { eye: [.5 - k * .3, 1.92, -2.7], to: [0, 1.72, 4], fov: 40 }, FM.light(17.75)); w.drawBoat(b, { cabin: false }); w.drawMaster(b, { lift: .75, swing: .5, load: 0, lean: .02, pull: [9, 0, 30] }); w.birds(-6, 26, 1, 5); } },
+    { len: 4.2, draw(g, w, t, k) { const b = M.move(0, .1 + Math.sin(t) * .02, 0); at(w, { eye: [.5 - k * .3, 1.92, -2.7], to: [0, 1.72, 4], fov: 40 }, FM.light(17.75)); w.drawBoat(b, { cabin: false }); w.drawMaster(b, { ...FM.fightPose(.1, -.9), load: 0, pull: [9, 0, 30] }); w.birds(-6, 26, 1, 5); } },
     { len: .8, soft: true, plain: true, draw(g) { g.hud.fill('#000'); } },
   ];
   [0, 1, 2, 3, , , , , , , 4].forEach((n, i) => { OPENING[i].say = FM.OPENING[n]; });
@@ -108,7 +108,7 @@
     draw_title() {
       const w = this.world, t = w.t, b = M.move(0, .1 + Math.sin(t * .8) * .03, 0); at(w, { eye: [-.95, 1.98, -2.35], to: [-1.02, 1.86, 6], fov: 45 }, FM.light(17.35), .6);
       const q = this.t % 7 / 1.7; if (q < 1) { const a = q * Math.PI, p = [-21 - q * 9, -1.5 + Math.sin(a) * 7, 46]; w.drawFish('marlin', w.fishAt(p, [-1, Math.cos(a) * 1.4, .1], 7), { arch: -.4 }); if (q > .04) this.splashed = false; } else if (q < 1.1 && !this.splashed) { this.splashed = true; w.splash([-30, 0, 46], 3, 40); }
-      w.birds(4, 40, 2, 6); w.drawRings(); w.drawBoat(b, { cabin: false }); w.drawMaster(b, { lift: .8, swing: .55, load: .05, lean: .02 + Math.sin(t * 1.1) * .008, pull: [14, 0, 30] }); w.drawSpray([1, .8, .7]);
+      w.birds(4, 40, 2, 6); w.drawRings(); w.drawBoat(b, { cabin: false }); w.drawMaster(b, { ...FM.fightPose(.15 + Math.sin(t * 1.1) * .04, -1), elbows: .35, load: .05, pull: [14, 0, 30] }); w.drawSpray([1, .8, .7]);
       this.hud.logo(203, 52, .46); this.hud.menu(this.rows.map(r => r[0]), this.cur, 174, ...this.spread(), 156); this.hud.text('(C) 1998 SEA COMPUTER ENTERTAINMENT', 160, 229, { align: 'center' });
     },
 

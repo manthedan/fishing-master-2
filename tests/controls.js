@@ -88,6 +88,11 @@ const tests = {
       const him = FM.drawFree(R, A, M.scale(s), { left, right }); R.draw = draw; check(`his arms are not as large as he is, at ${s}`, sizes.length === 4 && sizes.every(q => Math.abs(q - s) < .001), sizes.join());
       check(`his hands are not where he puts them, at ${s}`, [[him.left, left], [him.right, right]].every(([is, to]) => V.len(V.sub(is, V.mul(to, s))) < .01), JSON.stringify([him.left, him.right]));
     }
+    for (const rod of [-1, -.5, 0, .5, 1]) for (const swing of [-1, 0, 1]) for (const crank of [0, 1.6, 3.1, 4.7]) { // in a fight: one hand on the rod, one on the reel, whatever he does with them
+      const hands = [], pose = FM.fightPose(rod, swing); R.draw = (mesh, o) => { if (mesh === A.fore) hands.push(M.at(o.m, [0, .325, 0])); return draw.call(R, mesh, o); };
+      const { butt, dir, crankM } = w.drawMaster(M.move(0, 0, 0), { ...pose, load: .5, crank, pull: [0, 0, 40] }); R.draw = draw;
+      const off = [V.mad(butt, dir, pose.grip), M.at(crankM, [-.095, .055, 0])].map((to, i) => V.len(V.sub(hands[i], to))); check(`he cannot reach the rod or the reel, rod ${rod}, lean ${swing}, reel ${crank}`, off.every(q => q < .01), off.map(q => q.toFixed(3)).join());
+    }
   },
   async 'cues in words'() {
     const g = await game(), G = begin(g), said = new Set(); const look = () => said.add(g.parts.cue.textContent); look(); G.enter('strike', { kind: 'marlin' }); g.step(2); look();

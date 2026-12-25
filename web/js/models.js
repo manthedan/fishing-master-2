@@ -70,7 +70,7 @@
   const sleeveMesh = R => new FM.Mesh().loft([[-.07, .035], [-.052, .075], [-.01, .098], [.05, .102], [.12, .1], [.17, .106]].map(([y, rx]) => ({ y, rx })), 10, { uv: [0, .45, 1, 1] }).done(R);
 
   const armMesh = R => new FM.Mesh().loft([
-    { y: -.062, rx: .012 }, { y: -.048, rx: .052 }, { y: -.01, rx: .078 }, { y: .04, rx: .083 }, { y: .10, rx: .070, zf: .070, zb: .070 },
+    { y: -.062, rx: .001 }, { y: -.048, rx: .052 }, { y: -.01, rx: .078 }, { y: .04, rx: .083 }, { y: .10, rx: .070, zf: .070, zb: .070 },
     { y: .16, rx: .060, zf: .078, zb: .064 }, { y: .22, rx: .053, zf: .064, zb: .058 }, { y: .27, rx: .045, zf: .046, zb: .048 }, { y: .31, rx: .041 }], 10,
     { uv: [0, 0, 2, 2] }).done(R);
 
@@ -108,9 +108,9 @@
 
   function beltMesh(R) {
     const m = new FM.Mesh(), k = [.1, .1, .12];
-    m.loft([{ y: -.005, rx: .168, zf: .125, zb: .122, sq: .86 }, { y: .085, rx: .164, zf: .122, zb: .114, sq: .86 }], 14, { col: k });
+    m.loft([{ y: -.005, rx: .176, zf: .132, zb: .130, sq: .86 }, { y: .085, rx: .172, zf: .129, zb: .124, sq: .86 }], 14, { col: k });
     m.box(0, .035, .142, .21, .15, .045, { col: [.13, .13, .15] }).box(0, .05, .172, .075, .075, .03, { col: [.55, .57, .6] });
-    m.box(0, .04, -.125, .09, .06, .02, { col: [.85, .7, .25] });
+    m.box(0, .04, -.134, .09, .06, .02, { col: [.85, .7, .25] });
     return m.done(R);
   }
 
@@ -156,6 +156,7 @@
     if (o.lei) R.draw(A.lei, { m: M.mul(body, M.move(0, .475, .055), M.rx(.62), M.scale(.135, .135, .15)) });
     return head;
   };
+  const strap = (R, A, m, o) => R.draw(A.belt, { m: o.shirt ?? FM.shirt ? M.mul(m, M.scale(1.12, 1, 1.12)) : m }); // over the shirt, on shirt days
   const limb = (R, A, from, to, pole, fwd, o) => { // as large as the rest of him, which fwd is the length of
     const s = V.len(fwd), k = reach(from, to, .30 * s, .325 * s, pole), inner = V.mul(k.p, -1), bone = (a, b, lean) => M.mul(M.bone(a, b, V.add(inner, V.mul(fwd, lean / s))), M.scale(s)), up = bone(from, k.elbow, .15);
     R.draw(A.arm, { m: up, tex: FM.T.skin }); R.draw(A.fore, { m: bone(k.elbow, k.hand, .1), tex: FM.T.skin });
@@ -170,7 +171,7 @@
      above the ground when he stands. */
   FM.drawFree = (R, A, root, o = {}) => {
     const body = M.mul(root, M.ry(o.twist || 0), M.rz(o.side || 0), M.rx(-(o.lean || 0))), fwd = M.dir(root, [0, 0, 1]);
-    R.draw(o.stand ? A.stand : A.legs, { m: root, tex: FM.T.skin }); R.draw(A.belt, { m: root }); const head = trunk(R, A, body, o);
+    R.draw(o.stand ? A.stand : A.legs, { m: root, tex: FM.T.skin }); strap(R, A, root, o); const head = trunk(R, A, body, o);
     const [left, right] = [[1, o.left || [.2, .1, .36]], [-1, o.right || [-.2, .1, .36]]].map(([s, to]) => limb(R, A, M.at(body, [s * .232, .485, -.004]), o.hold ? V.mad(o.hold, M.dir(root, [1, 0, 0]), s * .05) : M.at(body, to), M.dir(body, to[1] > .62 ? [s, -.3, -.4] : [s * .75, -1, -.25]), fwd, o));
     return { body, head, left, right };
   };
@@ -178,22 +179,32 @@
   /* Draws him, the rod and the reel. root places his hips; the rest is the pose:
      lift: rod angle above level, swing: rod left or right, lean: back (+) or bowing (-),
      load: how hard the rod is bent, crank: reel handle angle, pull: world point the line goes to,
-     twist: which way his chest points, turn / nod: where he looks. Returns the rod tip. */
+     twist: which way his chest points, turn / nod: where he looks, raise: the rod out of
+     the belt, grip: how far along it his left hand is, elbows: how far out. Returns the rod tip. */
   FM.drawMaster = (R, A, dyn, root, o) => {
-    const T = FM.T, body = M.mul(root, M.ry(o.twist === undefined ? (o.swing || 0) * .35 : o.twist), M.rx(-(o.lean || 0)));
-    R.draw(A.legs, { m: root, tex: T.skin }); R.draw(A.belt, { m: root }); trunk(R, A, body, o);
+    const T = FM.T, twist = o.twist === undefined ? (o.swing || 0) * .35 : o.twist, bend = k => M.mul(root, M.ry(twist * k), M.rx(-(o.lean || 0) * k)), body = bend(1);
+    R.draw(A.legs, { m: root, tex: T.skin }); strap(R, A, bend(.5), o); trunk(R, A, body, o); // the belt goes half the way with him
     const rod = FM.drawRod(R, A, dyn, root, o), { butt, dir, crankM } = rod;
     const S = x => M.at(body, [x, .485, -.004]), fwd = M.dir(root, [0, 0, 1]), arm = (from, to, pole) => limb(R, A, from, to, M.dir(root, pole), fwd, o);
-    arm(S(.232), o.leftHand || V.mad(butt, dir, .58), [.75, -1, -.25]);
-    arm(S(-.232), o.rightHand || M.at(crankM, [-.095, .055, 0]), [-.8, -1, -.2]);
+    const out = o.elbows || 0;
+    arm(S(.232), o.leftHand || V.mad(butt, dir, o.grip || .58), [.75 + out, out * .6 - 1, -.25]);
+    arm(S(-.232), o.rightHand || M.at(crankM, [-.095, .055, 0]), [-.8 - out, out * .6 - 1, -.2]);
     return rod;
+  };
+
+  /* The fight is seen from behind him, and a back like his hides anything he holds low and straight
+     ahead: for a while he had no arms. So the elbows go out, and to lower the rod he lifts it from
+     the belt and bows over it, as one should to a marlin. rod and swing are the player's, -1 to 1. */
+  FM.fightPose = (rod, swing) => {
+    const down = (1 - rod) / 2;
+    return { lift: mix(1.2, .24, down), raise: .23 * down, swing: -swing * .55, twist: -swing * .3, lean: .1 - .4 * down, grip: .5, elbows: 1.2 };
   };
 
   // The rod and reel by themselves, because it is not always he who is holding them.
   FM.drawRod = (R, A, dyn, root, o) => {
     // It leaves the belt socket straight, then bends towards the fish.
     const e = o.lift, s = o.swing || 0, LEN = 1.95, N = 13;
-    const butt = M.at(root, [0, .07, .19]), dir = V.norm(M.dir(root, [Math.sin(s) * Math.cos(e), Math.sin(e), Math.cos(s) * Math.cos(e)]));
+    const butt = M.at(root, [0, .07 + (o.raise || 0), .19]), dir = V.norm(M.dir(root, [Math.sin(s) * Math.cos(e), Math.sin(e), Math.cos(s) * Math.cos(e)]));
     const pts = [butt];
     let p = butt;
     for (let i = 1; i <= N; i++) {

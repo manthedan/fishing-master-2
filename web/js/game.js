@@ -276,7 +276,7 @@
         this.fishHead = V.norm(V.lerp(this.fishHead, want, clamp(dt * 3)));
         w.begin(cam, L); w.sea(); w.drift(boat, 1.3);
         w.drawRings(); w.drawCatch(f.sp.model, at.p, this.fishHead, len, { speed: 6 + f.pullNow * 9 }); w.drawBoat(boat, { cabin: false });
-        const mouth = this.mouth(at.p, this.fishHead, len), m = w.drawMaster(boat, { lift: mix(.2, 1.12, (f.rod + 1) / 2), swing: -f.swing * .55, lean: .02 + f.rod * .2, turn: -at.a * .6, nod: .05 - f.rod * .1, load: f.load * .85, crank: this.crank, pull: mouth });
+        const mouth = this.mouth(at.p, this.fishHead, len), m = w.drawMaster(boat, { ...FM.fightPose(f.rod, f.swing), turn: -at.a * .6, nod: .05 - f.rod * .1, load: f.load * .85, crank: this.crank, pull: mouth });
         w.line(m.tip, mouth, clamp(.7 - f.load)); w.drawSpray(V.lerp([1, 1, 1], L.hor, .35));
         const novice = this.run.catches.length + this.run.lost < 2;
         this.hud.fight(f, t, f.sp.shy ? FM.KEY.soft : novice ? { run: 'LET HIM RUN. DO NOT REEL', dive: 'LET HIM RUN. DO NOT REEL', rest: FM.KEY.hold, surge: 'LEAN AWAY FROM HIM', jump: FM.KEY.bow }[p.name] : '');
@@ -349,7 +349,7 @@
       const w = this.world, L = FM.light(this.clock), boat = w.pose(0, 0, 0), y = boat[13], s = (this.t * .45) % 1, len = FM.fishLength(this.fight.kind, this.fight.lb);
       w.begin({ eye: [.78, 2.62 + y, -1.85], to: [-.3, 1.35 + y, 5], fov: 54 }, L); w.sea(); w.drift(boat, .4); w.drawRings();
       if (this.t < 2.2) { const a = s * Math.PI; w.drawCatch(this.fight.sp.model, [2 + s * 7, Math.sin(a) * 2.6 - .5, 26 + s * 9], [.6, Math.cos(a) * .9, .7], len); }
-      w.drawBoat(boat, { cabin: false }); w.drawMaster(boat, { lift: .5, lean: -.12, nod: .2, load: 0, crank: this.crank, pull: [0, 0, 4] }); w.drawSpray();
+      w.drawBoat(boat, { cabin: false }); w.drawMaster(boat, { ...FM.fightPose(-.4, 0), nod: .2, load: 0, crank: this.crank, pull: [0, 0, 4] }); w.drawSpray();
       if (this.t > 1.3) { this.hud.text(this.lies[0], 160, 162, { align: 'center' }); if (this.t > 2.3) this.hud.text(this.lies[1], 160, 176, { align: 'center', s: 1, col: '#ffd84a' }); }
       this.hud.captions(dt, 96);
     }

@@ -26,7 +26,7 @@
   const rider = FM.rider = (w, m, { beat = 0, stroke = .5, pose = {}, rod, sway = 0, tint = [1.25, 1.12, 1] } = {}) => {
     const { R } = w, slap = Math.sin(beat) * stroke, seat = M.mul(m, M.move(0, .255 * BIG, -.12)), hips = M.mul(seat, M.move(0, .565, .08));
     w.honu.draw(M.mul(m, M.scale(BIG)), slap, FM.T.honu, slap * .98); R.draw(w.boat.chair, { m: seat }); if (!rod) { FM.drawFree(R, w.master, hips, pose); return { hips, seat }; }
-    const a = FM.drawMaster(R, w.master, w.dyn, hips, { lift: .78, swing: -.42 - sway * .25, twist: 0, lean: .03, load: .45, crank: .6, pull: M.at(hips, [-.8 - sway * .6, -1, 1.6]), ...pose }), p = V.add(a.tip, V.add([0, -.62, 0], V.mul(M.dir(hips, [1, 0, 0]), sway * .3)));
+    const a = FM.drawMaster(R, w.master, w.dyn, hips, { ...FM.fightPose(.1, .76 + sway * .45), load: .45, crank: .6, pull: M.at(hips, [-.8 - sway * .6, -1, 1.6]), ...pose }), p = V.add(a.tip, V.add([0, -.62, 0], V.mul(M.dir(hips, [1, 0, 0]), sway * .3)));
     w.line(a.tip, V.add(p, [0, .26, 0]), 0); R.draw(w.shore.lamp, { m: M.mul(M.move(...p), M.rz(-sway * .4), M.scale(1.05)), tex: FM.T.lamp, kind: 2, tint }); return { hips, seat, lamp: p };
   };
 
