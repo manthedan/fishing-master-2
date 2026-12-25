@@ -293,6 +293,24 @@ dialog { width: min(100% - 32px, 760px); max-height: calc(100% - 32px); padding:
 
 <script src="js/engine.js"></script>
 <script src="js/art.js"></script>
+<script>
+// The aloha shirt under the case: hibiscus over seigaiha, the overlapping waves
+// of Japanese cloth. The first aloha shirts were sewn from kimono fabric.
+(() => {
+  const css = getComputedStyle(document.documentElement), S = 420, c = FM.canvas(S, S), g = c.getContext('2d');
+  g.fillStyle = css.getPropertyValue('--cloth'); g.fillRect(0, 0, S, S);
+  const print = css.getPropertyValue('--print'); g.strokeStyle = print; g.lineWidth = 2.5;
+  for (let j = 0; j < 14; j++) for (let i = -1; i < 8; i++) for (const r of [28, 19, 10]) { g.beginPath(); g.arc(i * 60 + (j % 2) * 30 + 30, j * 30 + 30, r, Math.PI, 0); g.stroke(); }
+  const flower = (x, y, r, a) => { for (const ox of [-S, 0, S]) for (const oy of [-S, 0, S]) {
+    g.save(); g.translate(x + ox, y + oy); g.rotate(a);
+    for (const [q, col] of [[1.1, css.getPropertyValue('--cloth')], [1, print]]) for (let k = 0; k < 5; k++) { g.save(); g.rotate(k * 1.2566); g.fillStyle = col; g.beginPath(); g.ellipse(-r * .2, -r * .56, r * .36 * q, r * .5 * q, -.3, 0, 7); g.ellipse(r * .2, -r * .56, r * .36 * q, r * .5 * q, .3, 0, 7); g.fill(); g.restore(); }
+    g.strokeStyle = css.getPropertyValue('--cloth'); g.lineWidth = r * .07; for (let k = 0; k < 5; k++) { g.save(); g.rotate(k * 1.2566); g.beginPath(); g.moveTo(0, -r * .16); g.lineTo(0, -r * .7); g.stroke(); g.restore(); }
+    g.lineWidth = r * .1; g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(r * .3, -r * .2, r * .62, -r * .16); g.stroke(); g.restore();
+  } };
+  flower(100, 120, 78, .3); flower(310, 300, 92, 1.1); flower(330, 60, 44, 2);
+  document.body.style.backgroundImage = `url(${c.toDataURL()})`; document.body.style.backgroundSize = '420px';
+})();
+</script>
 <script src="js/models.js"></script>
 <script src="js/people.js"></script>
 <script src="js/world.js"></script>
@@ -317,22 +335,6 @@ dialog { width: min(100% - 32px, 760px); max-height: calc(100% - 32px); padding:
 <script src="js/gyotaku.js"></script>
 <script src="js/case.js"></script>
 <script>
-// The aloha shirt under the case: hibiscus over seigaiha, the overlapping waves
-// of Japanese cloth. The first aloha shirts were sewn from kimono fabric.
-(() => {
-  const css = getComputedStyle(document.documentElement), S = 420, c = FM.canvas(S, S), g = c.getContext('2d');
-  g.fillStyle = css.getPropertyValue('--cloth'); g.fillRect(0, 0, S, S);
-  const print = css.getPropertyValue('--print'); g.strokeStyle = print; g.lineWidth = 2.5;
-  for (let j = 0; j < 14; j++) for (let i = -1; i < 8; i++) for (const r of [28, 19, 10]) { g.beginPath(); g.arc(i * 60 + (j % 2) * 30 + 30, j * 30 + 30, r, Math.PI, 0); g.stroke(); }
-  const flower = (x, y, r, a) => { for (const ox of [-S, 0, S]) for (const oy of [-S, 0, S]) {
-    g.save(); g.translate(x + ox, y + oy); g.rotate(a);
-    for (const [q, col] of [[1.1, css.getPropertyValue('--cloth')], [1, print]]) for (let k = 0; k < 5; k++) { g.save(); g.rotate(k * 1.2566); g.fillStyle = col; g.beginPath(); g.ellipse(-r * .2, -r * .56, r * .36 * q, r * .5 * q, -.3, 0, 7); g.ellipse(r * .2, -r * .56, r * .36 * q, r * .5 * q, .3, 0, 7); g.fill(); g.restore(); }
-    g.strokeStyle = css.getPropertyValue('--cloth'); g.lineWidth = r * .07; for (let k = 0; k < 5; k++) { g.save(); g.rotate(k * 1.2566); g.beginPath(); g.moveTo(0, -r * .16); g.lineTo(0, -r * .7); g.stroke(); g.restore(); }
-    g.lineWidth = r * .1; g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(r * .3, -r * .2, r * .62, -r * .16); g.stroke(); g.restore();
-  } };
-  flower(100, 120, 78, .3); flower(310, 300, 92, 1.1); flower(330, 60, 44, 2);
-  document.body.style.backgroundImage = `url(${c.toDataURL()})`; document.body.style.backgroundSize = '420px';
-})();
 // Picks up an unfinished day if the page was reloaded by a new version.
 window.claude?.hot?.ready ? window.claude.hot.ready(FM.boot) : FM.boot(window.claude?.hot?.data ?? {});
 </script>

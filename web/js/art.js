@@ -13,28 +13,29 @@
   };
 
   const bell = (x, w) => Math.exp(-(x * x) / (w * w));
+  const near = (dx, dy, r) => dx * dx + dy * dy < r * r;
   // Kept in the computer's own memory. The graphics card is slow to start, and slow at a thousand little dots.
   const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d', { willReadFrequently: true }); return c; };
 
   // Paint a canvas one pixel at a time. fn(u, v, x, y) returns [r, g, b, a] from 0 to 1.
   function paint(w, h, fn) {
-    const c = canvas(w, h), g = c.getContext('2d'), d = g.createImageData(w, h);
-    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-      const p = fn((x + .5) / w, (y + .5) / h, x, y), k = (y * w + x) * 4;
-      d.data[k] = clamp(p[0]) * 255; d.data[k + 1] = clamp(p[1]) * 255; d.data[k + 2] = clamp(p[2]) * 255;
-      d.data[k + 3] = p[3] === undefined ? 255 : clamp(p[3]) * 255;
+    const c = canvas(w, h), g = c.getContext('2d'), image = g.createImageData(w, h), d = image.data; // which rounds, and stops at 0 and 255, by itself
+    for (let y = 0, k = 0; y < h; y++) for (let x = 0; x < w; x++, k += 4) {
+      const p = fn((x + .5) / w, (y + .5) / h, x, y);
+      d[k] = p[0] * 255; d[k + 1] = p[1] * 255; d[k + 2] = p[2] * 255; d[k + 3] = p.length > 3 ? p[3] * 255 : 255;
     }
-    g.putImageData(d, 0, 0);
+    g.putImageData(image, 0, 0);
     return c;
   }
 
-  // Smooth noise that tiles every `n` cells.
+  // Smooth noise that tiles every `n` cells, a power of two. Called for every dot, so it makes nothing.
+  const part = u => { u += 1 - Math.trunc(u); return u - Math.floor(u); };
   function noise(n, seed) {
-    const r = FM.rng(seed), g = Array.from({ length: n * n }, r), s = t => t * t * (3 - 2 * t);
+    const g = Float64Array.from({ length: n * n }, FM.rng(seed));
     return (u, v) => {
-      const x = (u % 1 + 1) % 1 * n, y = (v % 1 + 1) % 1 * n, i = Math.floor(x), j = Math.floor(y);
-      const at = (a, b) => g[(b % n) * n + a % n], fx = s(x - i), fy = s(y - j);
-      return mix(mix(at(i, j), at(i + 1, j), fx), mix(at(i, j + 1), at(i + 1, j + 1), fx), fy);
+      const x = part(u) * n, y = part(v) * n, i = Math.floor(x), j = Math.floor(y), p = x - i, q = y - j, fx = p * p * (3 - 2 * p);
+      const a = j * n, b = (j + 1) % n * n, k = (i + 1) % n;
+      return mix(mix(g[a + i], g[a + k], fx), mix(g[b + i], g[b + k], fx), q * q * (3 - 2 * q));
     };
   }
 
@@ -69,8 +70,8 @@
           for (const c of [.24, .275, .31]) if (a > .55) s -= .16 * bell(Y - c - (a - .55) * .08, .008);
         }
         s -= .22 * bell(Y - .5 - a * .012, .009) * (a > .08 ? 1 : 0);
-        if (Math.hypot((a - .56) * .16, Y - .372) < .012) return [.55, .3, .22];
-        if (Math.hypot(f * .16, Y - .115) < .008) return [.45, .24, .17];
+        if (near((a - .56) * .16, Y - .372, .012)) return [.55, .3, .22];
+        if (near(f * .16, Y - .115, .008)) return [.45, .24, .17];
       }
       const b = Math.abs(u < .5 ? u : u - 1) / .25;
       if (b < 1) {
@@ -289,8 +290,8 @@
       const back = [.05, .12, .42], glow = [.16, .52, .95], belly = [.88, .93, .97];
       let c = d > .62 ? back.map((x, i) => mix(glow[i], x, clamp((d - .62) * 6))) : belly.map((x, i) => mix(x, glow[i], clamp((d - .36) * 4)));
       c = c.map((x, i) => mix(x, [.35, .72, 1][i], bar * .6));
-      if (Math.hypot((d - .56) * .5, v - .115) < .02) return [.02, .02, .05];
-      if (Math.hypot((d - .56) * .5, v - .115) < .032) return [.95, .9, .55];
+      if (near((d - .56) * .5, v - .115, .02)) return [.02, .02, .05];
+      if (near((d - .56) * .5, v - .115, .032)) return [.95, .9, .55];
       if (v > .09 && Math.abs(v - .2 - .03 * Math.sin(d * 3)) < .006 && d < .75) c = c.map(x => x * .55);
       return c.map(x => x * (.93 + .14 * n(u, v)));
     },
@@ -298,28 +299,28 @@
       const d = Math.abs(u - .5) * 2, k = clamp((d - .35) * 2.2);
       let c = [mix(.98, .1, k), mix(.86, .66, k), mix(.2, .45, k)];
       if (n(u * 3, v * 3) > .68 && d > .25) c = [.12, .45, .85];
-      if (Math.hypot((d - .5) * .5, v - .08) < .026) return [.03, .03, .03];
+      if (near((d - .5) * .5, v - .08, .026)) return [.03, .03, .03];
       return c;
     },
     ahi(u, v, n) {
       const d = Math.abs(u - .5) * 2;
       let c = d > .62 ? [.07, .11, .3] : d > .52 ? [.95, .78, .16] : [.8, .84, .88].map(x => x * (Math.sin(v * 90) > .5 && v > .3 ? .88 : 1));
-      if (Math.hypot((d - .55) * .5, v - .1) < .03) return [.02, .02, .03];
+      if (near((d - .55) * .5, v - .1, .03)) return [.02, .02, .03];
       return c.map(x => x * (.94 + .12 * n(u, v)));
     },
     ono(u, v, n) {
       const d = Math.abs(u - .5) * 2, bar = Math.sin(v * 95 + d * 2) > .1 && d > .3;
       let c = d > .66 ? [.1, .22, .42] : [.68, .8, .88];
       if (bar) c = [.12, .34, .62];
-      if (Math.hypot((d - .55) * .5, v - .13) < .02) return [.02, .02, .03];
+      if (near((d - .55) * .5, v - .13, .02)) return [.02, .02, .03];
       return c.map(x => x * (.94 + .12 * n(u, v)));
     },
     ulua(u, v, n) {
       const d = Math.abs(u - .5) * 2;
       let c = d > .6 ? [.24, .27, .33].map(x => x * mix(1.25, .7, (d - .6) * 2.5)) : [.74, .78, .82].map(x => x * mix(1.12, .8, d));
       if (n(u * 5, v * 5) > .74 && d > .3) c = [.1, .11, .14];
-      if (Math.hypot((d - .62) * .5, v - .105) < .034) return [.02, .02, .03];
-      if (Math.hypot((d - .62) * .5, v - .105) < .046) return [.9, .82, .5];
+      if (near((d - .62) * .5, v - .105, .034)) return [.02, .02, .03];
+      if (near((d - .62) * .5, v - .105, .046)) return [.9, .82, .5];
       if (v > .19 && v < .2 && d < .8) c = c.map(x => x * .55);
       return c.map(x => x * (.92 + .16 * n(u, v)));
     },
@@ -331,20 +332,21 @@
     },
     dolphin(u, v) {
       const d = Math.abs(u - .5) * 2;
-      if (Math.hypot((d - .55) * .5, v - .14) < .018) return [.02, .02, .03];
+      if (near((d - .55) * .5, v - .14, .018)) return [.02, .02, .03];
       return d > .66 ? [.25, .29, .36] : d > .36 ? [.5, .56, .63] : [.9, .9, .92];
     },
   };
 
   FM.paint = paint; FM.noise = noise; FM.canvas = canvas; // for the ink prints
+  const scales = k => { const n = noise(16, 70 + k.length); return paint(64, 128, (u, v) => FISH[k](u, v, n)); };
+  // What is on the cover is painted here and now, while the other files are still on their way.
+  const cover = { skin: skinTex(), torso: torsoTex(), face: faceTex(), sea: seaTex(), cloud: cloudTex(), spray: sprayTex(), foam: foamTex(), deck: deckTex(), marlin: scales('marlin') };
   FM.makeArt = R => {
     // The ones with words on them are painted when they are wanted, and again when the lettering has come.
     const words = { transom: () => R.texture(transomTex()), flag: () => R.texture(flagTex()), vend: () => R.texture(vendTex()), noren: () => R.texture(norenTex()), ice: () => R.texture(iceTex()), lamp: () => R.texture(lampTex()), ...FM.boardArt(R) };
     FM.T = FM.lazy({}, {
-      skin: () => R.texture(skinTex()), torso: () => R.texture(torsoTex()), face: () => R.texture(faceTex()), shut: () => R.texture(faceTex('shut')), fierce: () => R.texture(faceTex('fierce')),
-      sea: () => R.texture(seaTex(), { mip: true }), cloud: () => R.texture(cloudTex()), spray: () => R.texture(sprayTex()), foam: () => R.texture(foamTex()),
-      deck: () => R.texture(deckTex()), honu: () => R.texture(honuTex()), aloha: () => R.texture(alohaTex()),
-      ...Object.fromEntries(Object.keys(FISH).map(k => [k, () => { const n = noise(16, 70 + k.length); return R.texture(paint(64, 128, (u, v) => FISH[k](u, v, n))); }])),
+      ...Object.fromEntries(Object.keys(cover).map(k => [k, () => R.texture(cover[k], { mip: k === 'sea' })])), ...Object.fromEntries(Object.keys(FISH).filter(k => !cover[k]).map(k => [k, () => R.texture(scales(k))])),
+      shut: () => R.texture(faceTex('shut')), fierce: () => R.texture(faceTex('fierce')), honu: () => R.texture(honuTex()), aloha: () => R.texture(alohaTex()),
     });
     FM.lazy(FM.T, { ...FM.reefArt(R), ...FM.hotelArt(R) }, false); // not before he goes below
     (FM.letter = () => FM.lazy(FM.T, words, false))();

@@ -154,7 +154,7 @@ void main(){
     const p = gl.createProgram();
     for (const [type, src] of [[gl.VERTEX_SHADER, VERT], [gl.FRAGMENT_SHADER, FRAG]]) { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); gl.attachShader(p, s); }
     ['aP', 'aN', 'aU', 'aC'].forEach((n, i) => gl.bindAttribLocation(p, i, n));
-    gl.linkProgram(p); return p;
+    gl.linkProgram(p); gl.flush(); return p;
   };
   const open = canvas => canvas.getContext('webgl', { alpha: false, antialias: false, depth: true, preserveDrawingBuffer: true }), early = open(document.getElementById('gl'));
   let begun = early && compile(early);
