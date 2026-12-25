@@ -22,12 +22,17 @@
     return { top, mid, hor, sunC, amb, sea, sun: V.norm([-.32, Math.sin(phi), -Math.cos(phi)]) };
   };
 
+  // Two skies the clock does not reach: before the sun is up, and after the lanterns are lit.
+  FM.DAWN = { top: [.09, .14, .42], mid: [.50, .40, .62], hor: [1, .68, .44], sunC: [1.05, .68, .40], amb: [.44, .42, .56], sea: [.92, .78, .92], sun: V.norm([-.16, .07, -1]) };
+  FM.NIGHT = { top: [.015, .025, .10], mid: [.04, .07, .22], hor: [.11, .15, .36], sunC: [.26, .32, .5], amb: [.30, .32, .50], sea: [.30, .40, .72], sun: V.norm([.3, .8, .5]), moon: V.norm([-.42, .40, -1]), cloud: [.17, .20, .36], land: [.22, .28, .46] };
+  const LAMPS = [V.norm([.2, .55, -.85]), [.62, .44, .26], [.62, .50, .50]]; // what the lanterns do to a face
+
   FM.World = class {
     constructor(R) {
       this.R = R; this.t = 0; this.dyn = new FM.Dyn(); this.drops = []; this.rings = []; this.flow = [0, 0];
       FM.makeArt(R);
       this.master = FM.makeMaster(R); this.fish = FM.makeFish(R); this.lure = FM.makeLure(R); this.honu = FM.makeHonu(R);
-      this.boat = FM.makeBoat(R); this.island = FM.makeIsland(R);
+      this.boat = FM.makeBoat(R); this.island = FM.makeIsland(R); this.folk = FM.makeFolk(R); this.shore = FM.makeShore(R);
       const near = new FM.Mesh(), far = new FM.Mesh(), N = 52, S = 2.6, G = [];
       for (let j = 0; j <= N; j++) { G.push([]); for (let i = 0; i <= N; i++) G[j].push([(i - N / 2) * S, 0, (j - N / 2) * S]); }
       near.grid(G, { ref: () => [0, -99, 0] }); this.near = near.done(R); this.cell = S;
@@ -35,6 +40,7 @@
       far.grid(F, { ref: () => [0, -99, 0] }); this.far = far.done(R);
       const r = FM.rng(8);
       this.clouds = Array.from({ length: 17 }, (_, i) => ({ a: i / 17 * 360 + r() * 14, e: 4 + r() * 17, w: 70 + r() * 95, k: r() < .5 ? 0 : 1 }));
+      this.stars = Array.from({ length: 110 }, () => ({ a: r() * 6.283, e: .06 + r() ** 1.4 * 1.35, s: .7 + r() * 1.1, k: .45 + r() * .55, f: r() * 6 }));
     }
 
     // Open the frame: set the camera and light, then paint the sky and the horizon.
@@ -56,22 +62,27 @@
       }
       const sky = { kind: 2, depth: false, aff: 0, fog: out };
       R.flush(d, sky);
-      if (sun[1] < .62) { // the sun itself, once it is low enough to look at
-        const c = V.mad(eye, sun, 480), rr = V.norm(V.cross(sun, [0, 1, 0])), uu = V.cross(rr, sun);
-        for (const [q, col] of [[46, V.mul(L.sunC, .3)], [22, [1, .93, .72]]]) {
+      const disc = L.moon || sun;
+      if (L.moon) {
+        for (const s of this.stars) { const k = s.k * (FM.calm ? 1 : .75 + .25 * Math.sin(this.t * 2.3 + s.f)), p = at(s.a, s.e, 490), rr = [Math.cos(s.a) * s.s, 0, Math.sin(s.a) * s.s]; d.quad(V.add(p, [0, s.s, 0]), V.add(p, rr), V.add(p, [0, -s.s, 0]), V.sub(p, rr), [0, 0, 1, 1], [k, k, k * 1.05]); }
+        R.flush(d, sky);
+      }
+      if (disc[1] < .62) { // the sun itself, once it is low enough to look at, or the moon
+        const c = V.mad(eye, disc, 480), rr = V.norm(V.cross(disc, [0, 1, 0])), uu = V.cross(rr, disc);
+        for (const [q, col] of L.moon ? [[60, [.16, .18, .24]], [23, [1, .97, .84]]] : [[46, V.mul(L.sunC, .3)], [22, [1, .93, .72]]]) {
           for (let i = 0; i < 16; i++) { const a = i / 16 * 6.2832, b = (i + 1) / 16 * 6.2832, w = x => V.add(c, V.add(V.mul(rr, Math.cos(x) * q), V.mul(uu, Math.sin(x) * q))); d.vert(c, [0, 0], col); d.vert(w(a), [0, 0], q > 30 ? [0, 0, 0] : col); d.vert(w(b), [0, 0], q > 30 ? [0, 0, 0] : col); }
           R.flush(d, { ...sky, blend: q > 30 ? 2 : 0 });
         }
       }
       if (cam.rainbow) this.rainbow(at, cam.rainbow, sky);
-      const tint = V.lerp([1, 1, 1], L.hor, .45);
+      const tint = L.cloud || V.lerp([1, 1, 1], L.hor, .45);
       for (const c of this.clouds) {
         const az = (c.a + this.t * .12) * D2R, el = c.e * D2R, p = at(az, el, 470), rr = [Math.cos(az), 0, Math.sin(az)], w = c.w * .5, h = c.w * .26, u = [0, 1, 0];
         const q = (x, y) => V.add(p, V.add(V.mul(rr, x * w), V.mul(u, y * h)));
         d.quad(q(-1, 1), q(1, 1), q(1, -1), q(-1, -1), [c.k * .5, 0, c.k * .5 + .5, 1], tint);
       }
       R.flush(d, { ...sky, tex: FM.T.cloud, blend: 1 });
-      R.draw(this.island, { m: M.move(eye[0], 0, eye[2]), kind: 2, fog: [380, 1700], tint: V.lerp([1, 1, 1], L.hor, .35), depth: false, aff: 0 });
+      R.draw(this.island, { m: M.move(eye[0], 0, eye[2]), kind: 2, fog: [380, 1700], tint: L.land || V.lerp([1, 1, 1], L.hor, .35), depth: false, aff: 0 });
     }
 
     rainbow(at, k, sky) { // red outside, violet inside, over the island after a shower
@@ -99,6 +110,43 @@
       R.draw(b.hull, { m }); R.draw(b.deck, { m, tex: T.deck }); R.draw(b.stern, { m, tex: T.transom });
       if (cabin) { R.draw(b.top, { m }); FM.drawFlag(R, this.dyn, m, this.t); }
       if (chair) R.draw(b.chair, { m: M.mul(m, M.move(...FM.CHAIR)) });
+    }
+    // ---------- The harbour ----------
+    /* stall and vend: matrices, or nothing. strings: rows of lanterns, [from, to, how many].
+       lit: the lanterns are the light. Leaves the light changed, so draw the sky and sea first. */
+    drawHarbor({ stall, vend, palms = [], strings = [], torches = [], lit = false, land = false, shirt = true } = {}) {
+      const R = this.R, s = this.shore, T = FM.T, d = this.dyn; if (lit) R.light(...LAMPS);
+      if (land) R.draw(s.land); R.draw(s.pier, { tex: T.deck }); R.draw(s.rim);
+      palms.forEach(([x, z, a, k = 1], i) => R.draw(s.palm, { m: M.mul(M.move(x, .9, z), M.ry(a), M.rz(Math.sin(this.t * .9 + i) * .02), M.scale(k)) }));
+      if (stall) {
+        for (const q of ['stall', 'goods', 'awning']) R.draw(s[q], { m: stall });
+        if (shirt) R.draw(s.shirt, { m: M.mul(stall, M.move(.78, 1.86, -.5), M.rz(Math.sin(this.t * 1.1) * .03)), tex: T.aloha, kind: 2 });
+        const sway = Math.sin(this.t * 1.6) * .05;
+        d.quad([-1.2, 2.5, 1.0], [1.2, 2.5, 1.0], [1.2, 2.08, 1.02 + sway], [-1.2, 2.08, 1.02 - sway], [0, 0, 1, 1], [1, .97, .92]); R.flush(d, { m: stall, tex: T.noren, kind: 2, aff: 0 });
+        d.quad([-1.95, 2.7, .95], [-1.42, 2.7, .95], [-1.42, 1.55, .97 + sway], [-1.95, 1.55, .97 - sway], [0, 0, 1, 1], [1, .97, .92]); R.flush(d, { m: stall, tex: T.ice, kind: 2, aff: 0 });
+        d.quad([-1.97, 2.8, .95], [-1.93, 2.8, .95], [-1.93, 0, .95], [-1.97, 0, .95], [0, 0, 1, 1], [.5, .36, .22]); R.flush(d, { m: stall });
+      }
+      if (vend) this.drawFish('vend', M.mul(vend, M.move(0, .915, 0), M.scale(1.83)));
+      for (const [a, b, n] of strings) {
+        const on = q => { const p = V.lerp(a, b, q); p[1] -= V.len(V.sub(a, b)) * .22 * q * (1 - q); return p; };
+        for (let i = 0; i < n; i++) d.line(on(i / n), on((i + 1) / n), [.2, .16, .16]); R.flush(d, { lines: true, kind: 2 });
+        for (let i = 0; i < n; i++) { const p = on((i + .5) / n); R.draw(s.lamp, { m: M.mul(M.move(p[0], p[1] - .3, p[2]), M.rz(Math.sin(this.t * 1.4 + i * 1.3) * .08), M.ry(i), M.scale(.8)), tex: T.lamp, kind: 2, tint: lit ? [1.15, 1.08, 1] : [.92, .9, .9] }); }
+      }
+      for (const [x, z, y = 1] of torches) { R.draw(s.torch, { m: M.move(x, y, z) }); this.flame([x, y + 2.12, z], .42); }
+      this.R.flush(d, { tex: T.spray, kind: 2, blend: 2, aff: 0 });
+    }
+    flame(p, s) { // one puff of fire, always turned to the camera
+      const { right: r, up: u } = this.cam, k = FM.calm ? 1 : .86 + .14 * Math.sin(this.t * 13 + p[0] * 5), a = V.mul(r, s * .8), b = V.mul(u, s * 1.25 * k);
+      for (const [q, c] of [[1.7, [.30, .12, .03]], [1, [1, .55, .14]], [.55, [1, .92, .5]]]) this.dyn.quad(V.add(V.mad(p, a, -q), V.mul(b, q)), V.add(V.mad(p, a, q), V.mul(b, q)), V.sub(V.mad(p, a, q), V.mul(b, q)), V.sub(V.mad(p, a, -q), V.mul(b, q)), [.02, .02, .48, .48], c);
+    }
+    who(name, x, z, face, pose = {}, y = 1) { return FM.drawFolk(this.R, this.folk[name], M.mul(M.move(x, y + (pose.hop || 0), z), M.ry(face)), pose); }
+    // The Master without his rod. face 0 looks to +z; y is the ground he sits over, or stands on.
+    free(x, z, face, pose = {}, y = 1) { return FM.drawFree(this.R, this.master, M.mul(M.move(x, y + (pose.stand ? .93 : .565) + (pose.hop || 0), z), M.ry(face)), pose); }
+    chairAt(x, z, face, y = 1) { this.R.draw(this.boat.chair, { m: M.mul(M.move(x, y, z), M.ry(face), M.move(0, 0, -.08)) }); }
+    rain(k) { // straight down, in bright sun
+      const d = this.dyn, { eye, f, right: r } = this.cam;
+      for (let i = 0; i < 70 * k; i++) { const q = (i * .618 + this.t * (1.5 + i % 5 * .12)) % 1, far = 3 + i * 7 % 23, p = V.add(V.mad(eye, f, far), V.mul(r, ((i * 37 % 100) / 50 - 1) * far * .8)); p[1] = eye[1] + far * (.75 - q * 1.6); d.line(p, V.add(p, [.04, -.09 * far * .5, 0]), [.80, .90, 1], [.55, .68, .85]); }
+      this.R.flush(d, { lines: true, kind: 2 });
     }
     drawMaster(boat, pose) { return FM.drawMaster(this.R, this.master, this.dyn, M.mul(boat, M.move(...FM.HIPS)), pose); }
 
@@ -162,7 +210,16 @@
       if (model === 'mola') { swim *= .4; speed *= .35; } // nor, really, does he
       this.R.draw(this.fish[model], { m, tex: FM.T[model], bend: [.09 * swim, 5, this.t * speed, arch], tint });
     }
-    drawLei(fishM, model) { const r = { marlin: .112, mahi: .115, ahi: .15, ono: .07 }[model] || .1; this.R.draw(this.master.lei, { m: M.mul(fishM, M.move(0, 0, .2), M.rx(Math.PI / 2), M.scale(r * .8, r * .9, r * 1.08)) }); }
+    // Any catch at p, facing `head`, L long. The machine stays upright, whatever happens to it.
+    drawCatch(model, p, head, L, { roll = 0, ...o } = {}) {
+      const t = this.t, m = model === 'vend' ? M.mul(M.move(p[0], p[1] + L * .2, p[2]), M.ry(Math.atan2(head[0], head[2])), M.rz(roll * .4 + Math.sin(t * 1.7) * .07), M.rx(Math.sin(t * 1.3) * .05), M.scale(L)) : this.fishAt(p, head, L, roll);
+      this.drawFish(model, m, o); return m;
+    }
+    drawLei(fishM, model) {
+      if (model === 'vend') return this.R.draw(this.master.lei, { m: M.mul(fishM, M.move(0, .36, 0), M.rx(.12), M.scale(.33, .3, .27)) });
+      const r = { marlin: .112, mahi: .115, ahi: .15, ono: .07, ulua: .185, mola: .32 }[model] || .1;
+      this.R.draw(this.master.lei, { m: M.mul(fishM, M.move(0, 0, .2), M.rx(Math.PI / 2), M.scale(r * .8, r * .9, r * 1.08)) });
+    }
 
     line(a, b, slack) {
       const N = 16, d = this.dyn, c = [.95, .97, 1], sag = Math.min(V.len(V.sub(b, a)) * .16, 5) * clamp(slack);

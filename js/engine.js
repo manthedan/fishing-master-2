@@ -199,6 +199,9 @@ void main(){
       gl.activeTexture(gl.TEXTURE0);
     }
 
+    // Change the light part way through a frame, for lamps under a dark sky.
+    light(sun, sunC, amb) { const gl = this.gl, u = this.u; gl.uniform3fv(u.uSun, V.norm(sun)); gl.uniform3fv(u.uSunC, sunC); gl.uniform3fv(u.uAmb, amb); }
+
     // kind: 0 lit, 1 sea, 2 unlit. blend: 0 none, 1 alpha, 2 additive.
     state(o) {
       const gl = this.gl, u = this.u, blend = o.blend || 0;

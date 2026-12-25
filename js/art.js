@@ -83,7 +83,8 @@
   }
 
   // The head wraps the same way. Heights come from the head model (chin 0, crown .235 m).
-  function faceTex() {
+  // look: 'shut' for a blink, 'fierce' when the eyebrows have moved.
+  function faceTex(look) {
     const n = noise(32, 9);
     const c = paint(256, 128, (u, v) => {
       const y = (1 - v) * .235, a = Math.abs(u - .5);
@@ -101,11 +102,14 @@
     const both = f => { for (const s of [-1, 1]) { g.save(); g.translate(128, 0); g.scale(s, 1); f(); g.restore(); } };
     const line = (w, col, ...pts) => { g.strokeStyle = col; g.lineWidth = w; g.lineCap = 'round'; g.lineJoin = 'round'; g.beginPath(); pts.forEach((p, i) => i ? g.lineTo(...p) : g.moveTo(...p)); g.stroke(); };
     both(() => {
-      line(5.5, ink, [8, 53], [17, 48], [28, 50.5]);                              // brows, drawn down with resolve
-      g.fillStyle = '#f3ece2'; g.beginPath(); g.ellipse(17, 60.5, 7, 3, .05, 0, 7); g.fill();
-      g.fillStyle = '#120b0a'; g.beginPath(); g.arc(16, 60, 3.1, 0, 7); g.fill();
-      g.fillStyle = '#fff'; g.fillRect(16, 58, 2, 1);
-      line(2.4, ink, [9.5, 60], [16, 56.8], [25, 59.5]);
+      if (look === 'fierce') line(6.5, ink, [6.5, 56], [16, 49.5], [29, 46]); else line(5.5, ink, [8, 53], [17, 48], [28, 50.5]); // brows, drawn down with resolve
+      if (look === 'shut') line(2.6, ink, [9.5, 60], [17, 62.5], [25, 60]);
+      else {
+        g.fillStyle = '#f3ece2'; g.beginPath(); g.ellipse(17, 60.5, 7, 3, .05, 0, 7); g.fill();
+        g.fillStyle = '#120b0a'; g.beginPath(); g.arc(16, 60, 3.1, 0, 7); g.fill();
+        g.fillStyle = '#fff'; g.fillRect(16, 58, look ? 3 : 2, look ? 2 : 1);
+        line(2.4, ink, [9.5, 60], [16, 56.8], [25, 59.5]);
+      }
       line(1.4, '#8a4c33', [11, 65], [18, 66.5], [24, 64]);
       line(1.6, '#7a412c', [11, 85], [15, 91], [16, 97]);                         // smile lines he has never used
       g.fillStyle = '#5a2c20'; g.beginPath(); g.ellipse(4.5, 84.5, 2.6, 1.5, 0, 0, 7); g.fill();
@@ -334,7 +338,7 @@
   FM.paint = paint; FM.noise = noise; FM.canvas = canvas; // for the ink prints
   FM.makeArt = R => {
     const T = FM.T = {
-      skin: R.texture(skinTex()), torso: R.texture(torsoTex()), face: R.texture(faceTex()),
+      skin: R.texture(skinTex()), torso: R.texture(torsoTex()), face: R.texture(faceTex()), shut: R.texture(faceTex('shut')), fierce: R.texture(faceTex('fierce')),
       sea: R.texture(seaTex(), { mip: true }), cloud: R.texture(cloudTex()), spray: R.texture(sprayTex()), foam: R.texture(foamTex()),
       deck: R.texture(deckTex()), transom: R.texture(transomTex()), flag: R.texture(flagTex()), honu: R.texture(honuTex()),
       aloha: R.texture(alohaTex()), vend: R.texture(vendTex()), noren: R.texture(norenTex()), ice: R.texture(iceTex()), lamp: R.texture(lampTex()),

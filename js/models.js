@@ -144,7 +144,7 @@
   const trunk = (R, A, body, o) => {
     const T = FM.T; R.draw(A.torso, { m: body, tex: T.torso }); if (o.shirt ?? FM.shirt) R.draw(A.shirt, { m: body, tex: T.aloha });
     const head = M.mul(body, M.move(0, .572, .010), M.ry(o.turn || 0), M.rx(o.nod || 0), M.scale(1.06));
-    R.draw(A.head, { m: head, tex: T.face }); R.draw(A.hair, { m: head }); R.draw(A.ears, { m: head, tex: T.skin });
+    R.draw(A.head, { m: head, tex: T[o.look || 'face'] }); R.draw(A.hair, { m: head }); R.draw(A.ears, { m: head, tex: T.skin });
     if (o.lei) R.draw(A.lei, { m: M.mul(body, M.move(0, .475, .055), M.rx(.62), M.scale(.135, .135, .15)) });
     return head;
   };

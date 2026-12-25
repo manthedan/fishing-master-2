@@ -12,21 +12,25 @@
     A: '7C1211127C', B: '7F49494936', C: '3E41414122', D: '7F4141413E', E: '7F49494941', F: '7F09090901', G: '3E41415173', H: '7F0808087F', I: '00417F4100', J: '2040413F01',
     K: '7F08142241', L: '7F40404040', M: '7F021C027F', N: '7F0408107F', O: '3E4141413E', P: '7F09090906', Q: '3E4151215E', R: '7F09192946', S: '2649494932', T: '03017F0103',
     U: '3F4040403F', V: '1F2040201F', W: '3F4038403F', X: '6314081463', Y: '0304780403', Z: '6159494D43',
+    $: '242A7F2A12', '→': '08082A1C08', '←': '081C2A0808', '↑': '04027F0204', '↓': '10207F2010', 'Ā': '7915151579', 'Ē': '7D55555545', 'Ī': '00457D4500', 'Ō': '3945454539', 'Ū': '3D4141413D',
   };
 
   // What the prompts call each control: a key on a keyboard, a pad on a touch screen.
   FM.KEY = matchMedia('(pointer: coarse)').matches
-    ? { reel: 'REEL', hold: 'HOLD REEL', bow: 'GET READY TO BOW', kiai: 'SPIRIT!', resume: 'TAP RESUME TO GO ON' }
-    : { reel: 'SPACE', hold: 'HOLD SPACE TO REEL', bow: 'GET READY. UP TO BOW', kiai: 'F KEY!', resume: 'PRESS P TO GO ON' };
+    ? { reel: 'REEL', hold: 'HOLD REEL', bow: 'GET READY TO BOW', kiai: 'SPIRIT!', resume: 'TAP RESUME TO GO ON', soft: 'TAP REEL, REST, TAP REEL' }
+    : { reel: 'SPACE', hold: 'HOLD SPACE TO REEL', bow: 'GET READY. UP TO BOW', kiai: 'F KEY!', resume: 'PRESS P TO GO ON', soft: 'TAP SPACE, REST, TAP SPACE' };
 
   // Someone who asked for less motion gets no wipes, no flashes and nothing blinking.
   FM.calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const blink = (t, rate) => FM.calm || (t * rate | 0) % 2;
+  const blink = FM.blink = (t, rate) => FM.calm || (t * rate | 0) % 2;
+
+  // How big each catch shows on the finder, and its colour on Auntie's better one.
+  const FINDER = { mahi: [2, '#ffe14a'], ono: [2, '#7fd0ff'], ahi: [3, '#ff8a5a'], ulua: [3, '#c9d3e0'], mola: [4, '#ff9ad5'], marlin: [4, '#6f9bff'], vend: [3, '#fff'] };
 
   FM.HUD = class {
     constructor(canvas) {
       this.canvas = canvas; this.g = canvas.getContext('2d'); this.cache = new Map();
-      this.call = null; this.note = null; this.flash = 0;
+      this.call = null; this.note = null; this.reply = null;
     }
     size(w, h) { this.canvas.width = w; this.canvas.height = h; }
     clear() { this.g.clearRect(0, 0, this.canvas.width, this.canvas.height); }
@@ -72,7 +76,8 @@
 
     say(name, hold = 1.5, cool = false) { const c = FM.CALLS[name]; if (c) this.call = { jp: c[0], en: c[1], t: 0, hold, cool }; }
     comment(name) { const l = FM.ANALYSIS[name]; if (l) this.remark(l[Math.random() * l.length | 0]); }
-    remark(str) { this.note = { str, t: 0 }; }
+    remark(line) { const [a, b] = Array.isArray(line) ? line : [null, line]; this.note = { str: a || b, live: !!a, t: 0 }; this.reply = a && b; } // the announcer first, then the analyst
+    quiet() { this.call = this.note = this.reply = null; }
 
     // Captions and commentary, last of all.
     captions(dt, y = 92, x = 160) {
@@ -89,10 +94,10 @@
         n.t += dt;
         const g = this.g, typed = n.str.slice(0, Math.floor(n.t * 42));
         g.fillStyle = 'rgba(8,14,40,.78)'; g.fillRect(0, 224, 320, 16);
-        g.fillStyle = '#d8331c'; g.fillRect(0, 224, 26, 16);
-        g.fillStyle = '#fff'; g.font = `10px ${FM.JPFONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('解説', 13, 232.5);
+        g.fillStyle = n.live ? '#1f62c4' : '#d8331c'; g.fillRect(0, 224, 26, 16);
+        g.fillStyle = '#fff'; g.font = `10px ${FM.JPFONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(n.live ? '実況' : '解説', 13, 232.5);
         this.text(typed, 30, 229, { edge: null });
-        if (n.t > n.str.length / 42 + 3.4) this.note = null;
+        if (n.t > n.str.length / 42 + (n.live ? 1.5 : 3.4)) { this.note = this.reply ? { str: this.reply, t: 0 } : null; this.reply = null; }
       }
     }
 
@@ -104,7 +109,7 @@
     }
 
     // ---------- Trolling ----------
-    troll(tr, clock, points, t) {
+    troll(tr, clock, points, t, color) {
       const g = this.g, h = Math.floor(clock), m = Math.floor((clock - h) * 60 / 5) * 5;
       this.text(`${(h + 11) % 12 + 1}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`, 8, 8, { s: 2 });
       this.text(`${points.toLocaleString('en-US')} PTS`, 8, 27, { col: '#ffd84a' });
@@ -118,20 +123,22 @@
       g.fillStyle = '#fff'; g.fillRect(X - 1, Y - 3, 3, 6);
       for (const f of tr.schools) {
         const dx = f.x - tr.x, dz = f.z - tr.z, rx = dx * c + dz * s, up = dx * s - dz * c;
-        const d = Math.hypot(rx, up), k = Math.min(d / 170, .93) / (d || 1) * S, r = { mahi: 2, ono: 2, ahi: 3, marlin: 4, yokozuna: 6 }[f.kind];
-        if ((t * 3 | 0) % 4 === 3 && r < 6) continue;
-        g.fillStyle = r > 5 ? '#ff5a3c' : '#d9ff5a'; g.beginPath(); g.arc(X + rx * k, Y - up * k, r, 0, 7); g.fill();
+        const d = Math.hypot(rx, up), k = Math.min(d / 170, .93) / (d || 1) * S, sp = FM.SPECIES[f.kind], r = sp.boss ? 6 : FINDER[f.kind][0], x = X + rx * k, y = Y - up * k;
+        if (f.kind === 'vend') { this.text('?', x - 2, y - 3, { col: '#fff' }); continue; }
+        if (!FM.calm && (t * 3 | 0) % 4 === 3 && r < 6) continue;
+        g.fillStyle = r > 5 ? '#ff5a3c' : color ? FINDER[f.kind][1] : '#d9ff5a'; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
       }
-      this.text('FISH FINDER', X, 72, { align: 'center', col: '#a8f5dc' });
+      const near = color && tr.schools.map(f => [Math.hypot(f.x - tr.x, f.z - tr.z), f.kind]).sort((a, b) => a[0] - b[0])[0];
+      this.text(near ? near[1] === 'vend' ? 'UNKNOWN' : FM.SPECIES[near[1]].name.replace(/^AʻU, |, THE SUNFISH/, '') : 'FISH FINDER', X, 72, { align: 'center', col: near && !FM.SPECIES[near[1]].boss ? FINDER[near[1]][1] : '#a8f5dc' });
     }
 
     // ---------- The fight: two life bars, like any title match ----------
     fight(f, t, hint) {
-      const g = this.g, line = 1 - f.wear, red = f.load > 1;
+      const g = this.g, line = 1 - f.wear, { sp } = f, red = f.load > 1 && !sp.shy, hot = f.kind === 'vend';
       this.bar(10, 18, 112, 9, line, line > .4 ? ['#ffe98a', '#f2a01e'] : ['#ff9a7a', '#d8331c'], true);
-      this.bar(198, 18, 112, 9, f.stam / 100, ['#9be6ff', '#1f62c4']);
-      this.text('THE MASTER', 10, 6); this.text(f.kind === 'yokozuna' ? 'THE YOKOZUNA' : f.sp.name.replace('AʻU, ', ''), 310, 6, { align: 'right' });
-      this.text('LINE', 10, 32, { col: '#ffd84a' }); this.text('STAMINA', 310, 32, { align: 'right', col: '#9be6ff' });
+      this.bar(198, 18, 112, 9, hot ? 1 : f.stam / 100, hot ? ['#ffd0a0', '#d8331c'] : ['#9be6ff', '#1f62c4']);
+      this.text('THE MASTER', 10, 6); this.text(sp.title || sp.name.replace(/^AʻU, |^MOLA, /, ''), 310, 6, { align: 'right' });
+      this.text(sp.shy ? 'HIS CALM' : 'LINE', 10, 32, { col: sp.shy && f.wear > .55 && blink(t, 8) ? '#ff6a4a' : '#ffd84a' }); this.text(hot ? 'COFFEE: HOT' : 'STAMINA', 310, 32, { align: 'right', col: hot ? '#ffb08a' : '#9be6ff' });
       this.text(`${Math.round(f.line)}`, 160, 6, { s: 3, align: 'center', col: f.line < 25 ? '#ffd84a' : '#fff' }); this.text('METERS', 160, 31, { align: 'center' });
       // Tension.
       const X = 70, Y = 202, W = 180;
@@ -195,13 +202,13 @@
       this.text(c.sp.name, 160, 43, { align: 'center' });
       this.big(`${n(c.lb)} LB`, 238, 140, 30, { max: 140 });
       this.text(`${c.metres.toFixed(2)} METERS`, 238, 159, { align: 'center' });
-      const rows = [['FISH', c.score.fish], ['GOOD MANNERS', c.score.bows], ['CLEAN THREE-COUNT', c.score.clean], ['PERFECT TIMING', c.score.just], ['KONA RECORD!', c.score.record]].filter(r => r[1]);
+      const rows = [['FISH', c.score.fish], ['GOOD MANNERS', c.score.bows], ['CLEAN THREE-COUNT', c.score.clean], ['PERFECT TIMING', c.score.just], ['LOOSE CHANGE', c.score.change], ['KONA RECORD!', c.score.record]].filter(r => r[1]);
       rows.forEach(([k, v], i) => { if (t > 1.2 + i * .25) { this.text(k, 172, 170 + i * 9, { col: k === 'KONA RECORD!' ? '#ff9a7a' : '#fff' }); this.text(v.toLocaleString('en-US'), 303, 170 + i * 9, { align: 'right', col: '#ffd84a' }); } });
-      this.text("'98  8  1", 20, 203, { col: '#ff8a2a', edge: '#6a1c08' });
+      this.text(c.date, 20, 203, { col: '#ff8a2a', edge: '#6a1c08' });
       g.fillStyle = 'rgba(8,14,40,.78)'; g.fillRect(9, 215, 302, 16); this.text(FM.CAUGHT[c.kind], 160, 220, { align: 'center', col: '#ffef9a', edge: null });
     }
 
-    results(run, best, t) {
+    results(run, best, t, next) {
       const g = this.g, r = FM.rankFor(run.points);
       g.fillStyle = 'rgba(10,16,48,.45)'; g.fillRect(14, 14, 292, 206); g.strokeStyle = '#ffd84a'; g.lineWidth = 1; g.strokeRect(16.5, 16.5, 287, 201);
       this.text('THE DAY\'S CATCH', 160, 23, { align: 'center', s: 2 });
@@ -220,7 +227,7 @@
         g.font = `${w[0].length > 5 ? 11 : 12}px ${FM.JPFONT}`; w.forEach((q, i) => g.fillText(q, 0, (i - (w.length - 1) / 2) * 14)); g.restore();
         this.text(r.say, 248, 208, { align: 'center', col: '#ffb3a0' });
       }
-      if (t > 2.4 && blink(t, 2)) this.text(`PRESS ${FM.KEY.reel} FOR ANOTHER DAY`, 104, 200, { align: 'center' });
+      if (t > 2.4 && blink(t, 2)) this.text(`PRESS ${FM.KEY.reel} ${next}`, 104, 200, { align: 'center' });
     }
   };
 })(globalThis.FM ??= {});
