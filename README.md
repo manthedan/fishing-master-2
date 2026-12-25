@@ -55,3 +55,7 @@ browser; the last one opens the page in a real Chromium if it finds one.
     node tests/play.js      # plays three whole cups with every frame drawn (minutes)
     node tests/plug.js      # plays on while the page reloads and the graphics fail (minutes)
     node tests/browser.mjs  # draws, plays and fits the window in Chromium
+    node tests/same.mjs OLD # draws every part of an older version and of this one, and compares them (half a minute)
+    node tests/bench.mjs OLD # how long a player waits, in an older version and in this one (minutes)
+
+OLD is a commit, or a folder with a copy of the site in it.
