@@ -15,6 +15,10 @@ const tests = {
     check('letting go of A let go of the left arrow too', G.troll.head < was - .2, G.troll.head - was);
     g.key('ArrowLeft', false); const now = G.troll.head; g.step(30); check('still turning with nothing held', G.troll.head === now);
   },
+  async 'the pause card has the screen to itself'() {
+    const g = await game(), G = begin(g); G.enter('fight', { kind: 'marlin', lb: 400 }); g.step(5); G.say('warn', 5); g.step(5); g.tap('KeyP'); g.step(40);
+    check('something is written across the pause card', ![...g.faults.keys()].some(k => k.includes('休憩中')), [...g.faults.keys()].join('; '));
+  },
   async 'touch pads'() {
     const g = await game(), G = begin(g), reel = g.pad('reel'), more = g.pad('more');
     G.enter('fight', { kind: 'marlin', lb: 400 }); g.step(5);
