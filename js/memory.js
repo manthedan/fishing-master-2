@@ -14,8 +14,12 @@
     };
   };
 
+  // Disc 2: the part he is in, which starts again from its beginning, and what he brought with him.
+  const readDeep = saved => { const d = box(saved); return d === saved && FM.PARTS.includes(d.part) ? { part: d.part, ...Object.fromEntries(Object.entries(FM.PURSE).map(([k, top]) => [k, whole(d[k], top)])) } : null; };
+
   // One day, as snapshot() in game.js wrote it, or nothing.
   FM.readDay = saved => {
+    const deep = readDeep(box(saved).deep); if (deep) return { deep };
     const { mode, place, run: r, clock, cup: c } = box(saved), cup = readCup(c); if (box(r) !== r || c && !cup) return null;
     const catches = list(r.catches).filter(q => Object.keys(FM.SPECIES).includes(box(q).kind) && weight(q.lb)).map(q => ({ kind: q.kind, lb: weight(q.lb) }));
     const run = { points: whole(r.points), money: num(r.money), catches, lost: whole(r.lost), over: cup ? cup.evening : !!r.over };
@@ -31,9 +35,11 @@
     const dates = [...FM.DAYS, FM.DAY_OFF].map(d => d.kanji), each = f => Object.fromEntries(Object.keys(FM.SPECIES).map(k => [k, f(k)]).filter(q => q[1])), now = FM.readDay(c.now), weekend = FM.readDay(c.weekend);
     return {
       best: whole(c.best), days: whole(c.days), champ: whole(c.champ), shirt: !!c.shirt, film: c.film ? 1 : 0,
+      palace: whole(c.palace, 9999), pearls: whole(c.pearls, 999), beard: !!c.beard, man: whole(c.man, 999), // how often he has been to the palace, and what came of it
       fish: each(k => weight(box(c.fish)[k])), when: each(k => dates.find(d => d === box(c.when)[k])), seen: each(k => box(c.seen)[k] ? 1 : 0),
       now: now && !now.cup && !now.run.over ? now : null, // a day off that was left half way
       weekend: weekend?.cup ? weekend : null,             // the cup, wherever it was left: at sea, in the shop, in front of the ranking sheet
+      deep: readDeep(c.deep),
     };
   };
   FM.writeCard = card => { try { localStorage.setItem(SAVE, JSON.stringify(card)); } catch (e) { /* plays fine without it */ } };

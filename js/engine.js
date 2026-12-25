@@ -74,7 +74,7 @@ attribute vec3 aP; attribute vec3 aN; attribute vec2 aU; attribute vec3 aC;
 uniform mat4 uM; uniform mat4 uVP;
 uniform vec2 uRes; uniform vec3 uEye;
 uniform vec3 uSun; uniform vec3 uSunC; uniform vec3 uAmb; uniform vec3 uTint;
-uniform vec2 uFog; uniform vec4 uBend; uniform vec2 uFlow;
+uniform vec2 uFog; uniform vec4 uBend; uniform vec2 uFlow; uniform vec4 uLamp; uniform vec3 uLampC;
 uniform float uTime; uniform float uKind; uniform float uAff; uniform float uSnap;
 varying vec3 vU; varying vec3 vC; varying float vF;
 float sea(vec2 p){
@@ -98,7 +98,11 @@ void main(){
     col*=.92+.55*h*k;
   }
   n=normalize(n);
-  if(uKind<1.5) col*=uAmb*(.8+.2*n.y)+uSunC*max(dot(n,uSun),0.);
+  if(uKind>2.5){ uv=w.xz*.13+vec2(sin(w.z*.35+uTime*.8)*.09+uTime*.012,sin(w.x*.4-uTime*.7)*.09); col=vec3(max(n.y,0.)); }
+  if(uKind<1.5){
+    vec3 l=uLamp.xyz-w.xyz; float d=max(length(l),.001), k=max(1.-d/uLamp.w,0.);
+    col*=uAmb*(.8+.2*n.y)+uSunC*max(dot(n,uSun),0.)+uLampC*k*k*(.35+.65*max(dot(n,l/d),0.));
+  }
   vC=col*uTint;
   vec4 c=uVP*w;
   if(c.w>.05){
@@ -176,7 +180,7 @@ void main(){
       return t;
     }
 
-    // env: {eye,to,up,fov,near,far,sun,sunC,amb,fog:[near,far],fogC,time,flow}
+    // env: {eye,to,up,fov,near,far,sun,sunC,amb,fog:[near,far],fogC,time,flow,lamp:[x,y,z,reach],lampC}
     begin(env) {
       const gl = this.gl, u = this.u, w = this.canvas.width, h = this.canvas.height;
       this.env = env;
@@ -195,6 +199,7 @@ void main(){
       gl.uniform3fv(u.uFogC, env.fogC);
       gl.uniform1f(u.uTime, env.time);
       gl.uniform2fv(u.uFlow, env.flow || [0, 0]);
+      this.lamp(env.lamp, env.lampC);
       gl.uniform1f(u.uSnap, this.snap);
       gl.activeTexture(gl.TEXTURE0);
     }
@@ -202,7 +207,9 @@ void main(){
     // Change the light part way through a frame, for lamps under a dark sky.
     light(sun, sunC, amb) { const gl = this.gl, u = this.u; gl.uniform3fv(u.uSun, V.norm(sun)); gl.uniform3fv(u.uSunC, sunC); gl.uniform3fv(u.uAmb, amb); }
 
-    // kind: 0 lit, 1 sea, 2 unlit. blend: 0 none, 1 alpha, 2 additive.
+    lamp(at = [0, 0, 0, 1], c = [0, 0, 0]) { this.gl.uniform4fv(this.u.uLamp, at); this.gl.uniform3fv(this.u.uLampC, c); }
+
+    // kind: 0 lit, 1 sea, 2 unlit, 3 light through the waves. blend: 0 none, 1 alpha, 2 additive.
     state(o) {
       const gl = this.gl, u = this.u, blend = o.blend || 0;
       gl.bindTexture(gl.TEXTURE_2D, o.tex || this.white);
@@ -214,12 +221,13 @@ void main(){
       gl.uniform1f(u.uAlpha, o.alpha === undefined ? 1 : o.alpha);
       gl.uniform1f(u.uCut, blend ? .02 : .5);
       if (o.fog) gl.uniform2fv(u.uFog, o.fog);
+      if (o.fogC) gl.uniform3fv(u.uFogC, o.fogC);
       if (blend) { gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, blend === 2 ? gl.ONE : gl.ONE_MINUS_SRC_ALPHA); }
       else gl.disable(gl.BLEND);
       if (o.depth === false) gl.disable(gl.DEPTH_TEST); else gl.enable(gl.DEPTH_TEST);
       gl.depthMask(!blend && o.depth !== false);
     }
-    after(o) { if (o.fog) this.gl.uniform2fv(this.u.uFog, this.env.fog); }
+    after(o) { if (o.fog) this.gl.uniform2fv(this.u.uFog, this.env.fog); if (o.fogC) this.gl.uniform3fv(this.u.uFogC, this.env.fogC); }
 
     bind(buf) {
       const gl = this.gl;

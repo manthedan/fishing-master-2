@@ -56,6 +56,8 @@
     return { lower: done(lower), plain: done(plain), top: done(top), head: done(head), cap: done(cap), arm: done(arm), size: o.size || 1, face: R.texture(mug(o.face)), cloth: R.texture(o.cloth) };
   }
 
+  FM.person = person;
+
   const tan = [.80, .56, .40], pale = [.93, .74, .60], black = [.09, .07, .08], white = [.96, .96, .94], straw = [.90, .76, .44];
   FM.makeFolk = R => ({
     auntie: person(R, { robe: true, fat: 1.28, skin: [.72, .47, .33], shoe: [.9, .6, .2], size: .94, sleeve: [.52, .18, .50], cloth: print('#7c2b78', '#ffd9ec', '#3c8a4a'), face: { skin: '#b8784f', hair: '#3a2f33', eyes: 'happy' },

@@ -44,6 +44,14 @@
     return new FM.Mesh().grid(P, { wrap: true, ref: j => [0, P[j][0][1] - .03, 0], col: (j, i) => { const k = (i % 16 * 5 + j * 3) % 7 < 2 ? 2.1 : 1; return [.075 * k, .062 * k, .07 * k]; } }).done(R);
   }
 
+  // Three hundred years of beard, with the eyebrows to match.
+  function beardMesh(R) {
+    const m = new FM.Mesh(), P = [[.052, .076, .088, .012], [.03, .078, .104, .004], [-.03, .07, .118, .01], [-.1, .058, .122, .03], [-.18, .04, .116, .05], [-.26, .018, .1, .07], [-.31, .003, .088, .084]], white = (j, i) => { const k = (i * 3 + j) % 4 === 0 ? .8 : 1.12; return [k, k, k * .98]; };
+    m.grid(P.map(([y, w, zf, z], j) => Array.from({ length: 9 }, (_, i) => { const a = (i / 8 - .5) * 3.5; return [Math.sin(a) * w, y + (j < 2 ? .06 * (1 - Math.cos(a)) : 0) + (i % 2 ? .008 : 0), z + Math.cos(a) * (zf - z)]; })), { ref: j => [0, P[j][0], 0], col: white });
+    for (const s of [-1, 1]) m.poly([[0, .088, .108], [s * .03, .084, .108], [s * .066, .046, .092], [s * .03, .068, .108], [0, .074, .11]], { col: [1.15, 1.15, 1.12], out: [0, 0, 1] }).poly([[s * .008, .15, .104], [s * .04, .163, .104], [s * .074, .14, .078], [s * .04, .146, .102]], { col: [1.15, 1.15, 1.12], out: [0, 0, 1] });
+    return m.done(R);
+  }
+
   function earMesh(R) {
     const m = new FM.Mesh();
     for (const s of [-1, 1]) m.loft([{ y: -.01, rx: .024, zf: .013 }, { y: .008, rx: .031, zf: .018 }, { y: .017, rx: .017, zf: .010 }, { y: .012, rx: .003, zf: .003 }], 8,
@@ -144,7 +152,7 @@
   const trunk = (R, A, body, o) => {
     const T = FM.T; R.draw(A.torso, { m: body, tex: T.torso }); if (o.shirt ?? FM.shirt) R.draw(A.shirt, { m: body, tex: T.aloha });
     const head = M.mul(body, M.move(0, .572, .010), M.ry(o.turn || 0), M.rx(o.nod || 0), M.scale(1.06));
-    R.draw(A.head, { m: head, tex: T[o.look || 'face'] }); R.draw(A.hair, { m: head }); R.draw(A.ears, { m: head, tex: T.skin });
+    R.draw(A.head, { m: head, tex: T[o.look || 'face'] }); const old = o.beard ?? FM.beard; R.draw(A.hair, { m: head, tint: old ? [11, 13, 11] : undefined }); R.draw(A.ears, { m: head, tex: T.skin }); if (old) R.draw(A.beard, { m: head });
     if (o.lei) R.draw(A.lei, { m: M.mul(body, M.move(0, .475, .055), M.rx(.62), M.scale(.135, .135, .15)) });
     return head;
   };
@@ -156,13 +164,14 @@
   };
 
   /* Him without his rod. left and right are where his hands go, measured from his
-     hips along his chest; side bends him (+ is to his right), stand gets him out
+     hips along his chest, or hold is a place in the world that both of them hold;
+     side bends him (+ is to his right), stand gets him out
      of the chair. The root is his hips: .565 above the foot of the chair, .93
      above the ground when he stands. */
   FM.drawFree = (R, A, root, o = {}) => {
     const body = M.mul(root, M.ry(o.twist || 0), M.rz(o.side || 0), M.rx(-(o.lean || 0))), fwd = M.dir(root, [0, 0, 1]);
     R.draw(o.stand ? A.stand : A.legs, { m: root, tex: FM.T.skin }); R.draw(A.belt, { m: root }); const head = trunk(R, A, body, o);
-    const [left, right] = [[1, o.left || [.2, .1, .36]], [-1, o.right || [-.2, .1, .36]]].map(([s, to]) => limb(R, A, M.at(body, [s * .232, .485, -.004]), M.at(body, to), M.dir(body, to[1] > .62 ? [s, -.3, -.4] : [s * .75, -1, -.25]), fwd, o));
+    const [left, right] = [[1, o.left || [.2, .1, .36]], [-1, o.right || [-.2, .1, .36]]].map(([s, to]) => limb(R, A, M.at(body, [s * .232, .485, -.004]), o.hold ? V.mad(o.hold, M.dir(root, [1, 0, 0]), s * .05) : M.at(body, to), M.dir(body, to[1] > .62 ? [s, -.3, -.4] : [s * .75, -1, -.25]), fwd, o));
     return { body, head, left, right };
   };
 
@@ -173,8 +182,16 @@
   FM.drawMaster = (R, A, dyn, root, o) => {
     const T = FM.T, body = M.mul(root, M.ry(o.twist === undefined ? (o.swing || 0) * .35 : o.twist), M.rx(-(o.lean || 0)));
     R.draw(A.legs, { m: root, tex: T.skin }); R.draw(A.belt, { m: root }); trunk(R, A, body, o);
+    const rod = FM.drawRod(R, A, dyn, root, o), { butt, dir, crankM } = rod;
+    const S = x => M.at(body, [x, .485, -.004]), fwd = M.dir(root, [0, 0, 1]), arm = (from, to, pole) => limb(R, A, from, to, M.dir(root, pole), fwd, o);
+    arm(S(.232), o.leftHand || V.mad(butt, dir, .58), [.75, -1, -.25]);
+    arm(S(-.232), o.rightHand || M.at(crankM, [-.095, .055, 0]), [-.8, -1, -.2]);
+    return rod;
+  };
 
-    // The rod leaves the belt socket straight, then bends towards the fish.
+  // The rod and reel by themselves, because it is not always he who is holding them.
+  FM.drawRod = (R, A, dyn, root, o) => {
+    // It leaves the belt socket straight, then bends towards the fish.
     const e = o.lift, s = o.swing || 0, LEN = 1.95, N = 13;
     const butt = M.at(root, [0, .07, .19]), dir = V.norm(M.dir(root, [Math.sin(s) * Math.cos(e), Math.sin(e), Math.cos(s) * Math.cos(e)]));
     const pts = [butt];
@@ -206,15 +223,11 @@
     R.draw(A.reel, { m: reelM });
     const crankM = M.mul(reelM, M.scale(knobSide, 1, 1), M.rx(o.crank || 0));
     R.draw(A.crank, { m: crankM });
-
-    const S = x => M.at(body, [x, .485, -.004]), fwd = M.dir(root, [0, 0, 1]), arm = (from, to, pole) => limb(R, A, from, to, M.dir(root, pole), fwd, o);
-    arm(S(.232), o.leftHand || V.mad(butt, dir, .58), [.75, -1, -.25]);
-    arm(S(-.232), o.rightHand || M.at(crankM, [-.095, .055, 0]), [-.8, -1, -.2]);
-    return { tip: pts[N], reel: reelAt, dir };
+    return { tip: pts[N], reel: reelAt, dir, butt, crankM };
   };
 
   FM.makeMaster = R => ({
-    head: headMesh(R), hair: hairMesh(R), ears: earMesh(R), torso: torsoMesh(R), arm: armMesh(R), fore: foreMesh(R),
+    head: headMesh(R), hair: hairMesh(R), ears: earMesh(R), beard: beardMesh(R), torso: torsoMesh(R), arm: armMesh(R), fore: foreMesh(R),
     legs: legsMesh(R), stand: standMesh(R), shirt: shirtMesh(R), sleeve: sleeveMesh(R), belt: beltMesh(R), reel: reelMesh(R), crank: crankMesh(R), lei: leiMesh(R),
   });
 
@@ -310,10 +323,11 @@
     }
     flip.poly([[0, 0, .1], [.5, 0, .16], [.78, 0, -.12], [.44, 0, -.12], [0, 0, -.12]], { col: skin, out: [0, 1, 0] }).poly([[.5, .015, .16], [.78, .015, -.12], [.6, .015, -.02]], { col: skin.map(x => x * 1.5), out: [0, 1, 0] });
     const S = shell.done(R), H = head.done(R), F = flip.done(R);
-    return { draw(m, slap, tex) {
+    return { draw(m, slap, tex, other = .15) {
       R.draw(S, { m, tex }); R.draw(H, { m });
       R.draw(F, { m: M.mul(m, M.move(.36, .04, .26), M.rz(slap)) });
-      R.draw(F, { m: M.mul(m, M.move(-.36, .04, .26), M.ry(Math.PI), M.scale(1, 1, -1), M.rz(.15)) });
+      R.draw(F, { m: M.mul(m, M.move(-.36, .04, .26), M.ry(Math.PI), M.scale(1, 1, -1), M.rz(other)) });
+      for (const s of [-1, 1]) R.draw(F, { m: M.mul(m, M.move(s * .24, -.02, -.42), M.scale(s, 1, 1), M.ry(.95), M.rz(-.12 + (other === .15 ? 0 : slap * .3)), M.scale(.52)) });
     } };
   };
 

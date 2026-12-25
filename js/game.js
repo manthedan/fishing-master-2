@@ -12,19 +12,19 @@
   const NAMES = FM.NAMES = { mahi: 'Mahimahi', ono: 'Ono', ahi: 'ʻAhi', ulua: 'Ulua', marlin: 'Aʻu, blue marlin', mola: 'Mola, unaware', vend: 'Vending machine', komusubi: 'Shiomusubi, komusubi', ozeki: 'Honmaguro, ōzeki', yokozuna: 'Konafuji, yokozuna' };
   const SUNSET = 2.8; // seconds to look at it before the points come up
   const calm = FM.calm, copy = o => JSON.parse(JSON.stringify(o));
-  const CUT = ['cover', 'boot', 'film', 'card', 'vs', 'ending']; // these start with a hard cut, the rest with a wipe
+  const CUT = ['cover', 'boot', 'film', 'card', 'vs', 'ending', 'insert', 'chapter', 'upside']; // these start with a hard cut, the rest with a wipe
 
   FM.Game = class {
     constructor(saved = {}) {
       this.hud = new FM.HUD($('hud')); this.snd = new FM.Sound(); this.input = new FM.Input(); this.build();
-      this.paused = false; this.wipe = 0; this.cur = 0; this.cup = this.run = null; this.saved = FM.readDay(saved); this.card = FM.readCard();
-      FM.shirt = this.card.shirt; this.listen(); this.showCard(); this.enter('cover');
-      if (this.saved) $('start').textContent = 'Continue the day';
+      this.paused = false; this.wipe = 0; this.cur = 0; this.cup = this.run = this.deep = null; this.saved = FM.readDay(saved); this.card = FM.readCard();
+      FM.shirt = this.card.shirt; FM.beard = this.card.beard; this.listen(); this.showCard(); this.enter('cover');
+      if (this.saved) $('start').textContent = this.saved.deep ? 'Continue Disc 2' : 'Continue the day';
     }
 
     // The renderer and every model in it. Done again if the graphics are lost and come back.
     build() { const t = this.world?.t || 0; this.R = new FM.Renderer($('gl')); this.R.snap = calm ? 0 : 1; this.world = new FM.World(this.R); this.world.t = t; this.dark = false; }
-    enter(mode, o = {}) { this.mode = mode; this.t = 0; this.done = false; this.wipe = calm || CUT.includes(mode) ? 0 : 1; (this['enter_' + mode] || (() => {})).call(this, o); }
+    enter(mode, o = {}) { this.mode = mode; this.t = 0; this.done = false; this.wipe = calm || CUT.includes(mode) ? 0 : 1; $('swap').hidden = mode !== 'insert'; (this['enter_' + mode] || (() => {})).call(this, o); }
     get day() { return this.cup ? this.cup.today : FM.DAY_OFF; }
     size(w, h) { this.R.size(w, h); this.hud.size(w, h); }
 
@@ -92,18 +92,19 @@
     gear() { return { ...this.cup?.gear(), ...this.run.coffee && { spirit: 100 } }; }
     // What it takes to come back to this moment: after a new version of the page, an ejected disc, or a phone that ran out of memory.
     snapshot() {
-      const { mode, place, run, clock, cup } = this; if (mode === 'cover') return this.saved || {}; if (!run || ['boot', 'film', 'title'].includes(mode)) return {};
+      const { mode, place, run, clock, cup } = this; if (mode === 'cover') return this.saved || {}; if (this.deep) return copy({ deep: this.deep }); if (!run || ['boot', 'film', 'title'].includes(mode)) return {};
       return copy({ mode: mode === 'count' && this.count.done === 'win' ? 'photo' : mode, place, run, clock, cup }); // after the third beat he is landed, photographed or not
     }
-    // On the memory card, a day off and the cup have a place each, so neither writes over the other.
-    keep() { const now = this.snapshot(); if (now.run && (now.cup || !now.run.over)) this.card[now.cup ? 'weekend' : 'now'] = now; this.store(); }
+    // On the memory card, a day off, the cup and Disc 2 have a place each, so none writes over another.
+    keep() { const now = this.snapshot(); if (now.deep && this.deep) this.card.deep = now.deep; if (now.run && (now.cup || !now.run.over)) this.card[now.cup ? 'weekend' : 'now'] = now; this.store(); }
     // At every fish, landed or lost. The last one ends the day, which counts once, and at once, in case the page goes away.
     settle() {
       const { run: r, card, cup } = this;
       if (r.over && r.best === undefined) { r.best = card.best; card.best = Math.max(r.best, r.points); card.days++; if (cup) cup.endDay(r.points, r.money); else card.now = null; }
       this.keep();
     }
-    resume({ mode, place, run, clock = 7, cup }) {
+    resume({ mode, place, run, clock = 7, cup, deep }) {
+      if (deep) return this.dive(deep);
       this.cup = cup ? new FM.Cup(cup) : null; this.run = { points: 0, money: 0, catches: [], lost: 0, ...run }; this.clock = clock; this.troll = null;
       if (this.cup?.evening && (mode === 'harbor' || mode === 'ending')) return this.enter('harbor', { place });
       if (this.run.over) return this.enter('pau');
@@ -373,9 +374,9 @@
       const { saved } = this; this.saved = null; saved ? this.resume(saved) : this.enter('boot');
       window.scrollTo(0, 0); s.focus({ preventScroll: true });
     }
-    eject() { this.keep(); this.cup = this.run = null; document.body.classList.remove('playing'); $('art').prepend($('screen')); this.hold(false); $('start').textContent = 'Start fishing'; this.showCard(); this.enter('cover'); $('start').focus(); }
+    eject() { this.keep(); this.cup = this.run = this.deep = null; document.body.classList.remove('playing'); $('art').prepend($('screen')); this.hold(false); $('start').textContent = 'Start fishing'; this.showCard(); this.enter('cover'); $('start').focus(); }
     pause(on = !this.paused) { if (this.mode === 'cover' || this.dark && !on) return; this.hold(on); this.tell(on ? 'Paused' : 'Playing'); }
-    hold(on) { this.paused = on; this.input.rest(); this.snd.mute(on || this.quietPlease); if (!on) this.snd.wake(); this.label('pause', on ? 'Resume' : 'Pause'); }
+    hold(on) { this.paused = on; this.input.rest(); this.snd.mute(on || this.quietPlease); this.snd.hold(on); if (!on) this.snd.wake(); this.label('pause', on ? 'Resume' : 'Pause'); }
     label(act, words) { for (const b of document.querySelectorAll(`[data-act=${act}]`)) b.textContent = words; }
     mute() { this.quietPlease = !this.quietPlease; this.snd.mute(this.quietPlease || this.paused); this.label('mute', this.quietPlease ? 'Unmute' : 'Mute'); }
     store() { FM.writeCard(this.card); }
@@ -385,10 +386,11 @@
       const add = (k, v) => { const a = document.createElement('dt'), b = document.createElement('dd'); a.textContent = k; b.textContent = v; list.append(a, b); };
       add('Best day', c.best ? `${c.best.toLocaleString('en-US')} points` : 'No full day yet');
       if (c.champ) add('Aloha Cup', c.champ > 1 ? `Won ${c.champ} times` : 'Won'); else if (cup) add('Aloha Cup', `${FM.DAYS[cup.day].en[0]}${FM.DAYS[cup.day].en.slice(1).toLowerCase()} ${cup.evening ? 'evening' : c.weekend.clock < 12 ? 'morning' : 'afternoon'}`);
-      rows.forEach(r => add(...r)); FM.showPrints(c.fish, c.when);
+      if (c.palace) add('Dragon Palace', c.pearls ? `${c.pearls} pearls` : 'Been'); else if (c.deep) add('Dragon Palace', 'On his way');
+      rows.forEach(r => add(...r)); FM.showPrints(c.fish, c.when, c.man);
     }
     listen() {
-      const act = { start: () => this.start(), eject: () => this.eject(), mute: () => this.mute(), pause: () => this.pause(), turn: () => FM.turnCase(this), save: () => FM.savePrint(), shut: () => $('print').close() }, inp = this.input;
+      const act = { start: () => this.start(), eject: () => this.eject(), mute: () => this.mute(), pause: () => this.pause(), turn: () => FM.turnCase(this), save: () => FM.savePrint(), shut: () => $('print').close(), swap: () => this.swap() }, inp = this.input;
       document.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (b) { act[b.dataset.act](); if (this.mode !== 'cover') b.blur(); } });
       addEventListener('keydown', e => {
         const k = FM.KEYS[e.code]; if (!k || this.mode === 'cover' || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -407,7 +409,7 @@
       $('screen').addEventListener('pointerdown', e => { if (this.mode === 'cover' || this.paused) return; const b = $('screen').getBoundingClientRect(); this.snd.wake(); inp.point((e.clientX - b.left) / b.width * 320, (e.clientY - b.top) / b.height * 240); });
       inp.changed = () => { for (const b of pads) b.classList.toggle('down', inp.held(b.dataset.key)); };
       // Nothing is lost by looking away from a menu, so only the rest of the game stops for it. A hidden page always stops.
-      const away = gone => { inp.forget(); if (gone) this.keep(); if (gone || !['boot', 'title', 'harbor', 'pau', 'photo'].includes(this.mode)) this.pause(true); };
+      const away = gone => { inp.forget(); if (gone) this.keep(); if (gone || !['boot', 'title', 'harbor', 'pau', 'photo', 'insert', 'chapter', 'guests', 'trophy', 'bill', 'box'].includes(this.mode)) this.pause(true); };
       addEventListener('blur', () => away(false)); document.addEventListener('visibilitychange', () => { if (document.hidden) away(true); }); addEventListener('pagehide', () => away(true)); // older Safaris only say the second
       // Without its graphics the game stands still, and it waits for the player before it goes on.
       $('gl').addEventListener('webglcontextlost', e => { e.preventDefault(); this.pause(true); this.dark = true; this.tell('The picture went out. The game is paused.'); });

@@ -11,7 +11,7 @@
   /* Plays short scenes with the real rules and models while the real game waits:
      its own fight and its own screen, but no sound and no memory card. */
   FM.understudy = game => Object.assign(Object.create(game), {
-    hud: new FM.HUD(document.createElement('canvas')), snd: new Proxy({}, { get: () => () => 0 }), card: FM.readCard(''), cup: null, cut: null, wipe: 0, nod: false, troll: null,
+    hud: new FM.HUD(document.createElement('canvas')), snd: new Proxy({}, { get: () => () => 0 }), card: FM.readCard(''), cup: null, deep: null, cut: null, wipe: 0, nod: false, troll: null,
     run: { points: 4210, money: 0, catches: [{ kind: 'mahi', lb: 41 }, { kind: 'ono', lb: 60 }], lost: 0 }, clock: 10.4, tell() {}, store() {}, keep() {}, showCard() {}, enter(mode, o) { FM.Game.prototype.enter.call(this, mode, o); this.wipe = 0; },
   });
   const phase = (name, age, dir = 1) => ({ name, t: 9, len: 9, age, dir, since: 0, sidestep: 0, leapt: true });
@@ -31,7 +31,7 @@
   // ---------- Films ----------
 
   /* A shot: len, its length in seconds; say, a caption [Japanese, English], or late, one
-     for its second half; talk, something Auntie says; call: big captions may show;
+     for its second half; talk, something Auntie says, or whoever who is; call: big captions may show, over the lanterns or as far down as it says;
      plain: nothing at all. start(g, w) runs once, step(g, w, dt, t) and
      draw(g, w, t, k, dt) every frame, with k from 0 to 1. soft: no drum on the cut. */
   const at = (w, cam, L, flow = 0) => { w.flow = [0, -w.t * flow]; w.begin(cam, L); w.sea(); };
@@ -68,8 +68,8 @@
       if (i.go && r.age > .4) return r.skip === 'all' ? r.end() : this.nextShot();
       if (this.t > s.len * (calm && s.len < 1 ? 2 : 1)) this.nextShot();
     },
-    draw_film(dt) { const s = this.reel.shot; if (!s) return; s.draw(this, this.world, this.t, clamp(this.t / s.len), dt); if (s.talk) this.hud.speech('AUNTIE MOMI', s.talk, this.t); else if (s.late && this.t > 4.6) this.hud.subtitle(...s.late, this.t - 4.6, s.len - 4.6); else if (!s.plain && !s.call) this.hud.subtitle(s.say?.[0], s.say?.[1], this.t, s.len);
-      if (s.call) this.hud.captions(dt, 30); // over the lanterns, clear of the faces
+    draw_film(dt) { const s = this.reel.shot; if (!s) return; s.draw(this, this.world, this.t, clamp(this.t / s.len), dt); if (s.talk) this.hud.speech(s.who || 'AUNTIE MOMI', s.talk, this.t); else if (s.late && this.t > 4.6) this.hud.subtitle(...s.late, this.t - 4.6, s.len - 4.6); else if (!s.plain && !s.call) this.hud.subtitle(s.say?.[0], s.say?.[1], this.t, s.len);
+      if (s.call) this.hud.captions(dt, s.call === true ? 30 : s.call); // clear of the faces
     },
 
     // ---------- Start-up ----------
@@ -83,15 +83,16 @@
 
     // ---------- Title ----------
     enter_title() {
-      this.cup = this.run = null; this.idle = 0; this.cur = 0; this.leapT = this.sure = 0; this.rows = this.choices(); this.hud.quiet(); this.snd.music('title'); this.snd.level('sea', .2); this.snd.level('engine', 0); this.snd.level('reel', 0);
+      this.cup = this.run = this.deep = null; this.idle = 0; this.cur = 0; this.leapT = this.sure = 0; this.rows = this.choices(); this.hud.quiet(); this.snd.music('title'); this.snd.level('sea', .2); this.snd.level('engine', 0); this.snd.level('reel', 0);
       this.tell(`Fishing Master II. Up and down to choose, reel to pick. ${this.rows.map(r => r[0]).join('. ')}`);
     },
     choices() {
-      const { now, weekend, champ } = this.card, rows = [], fresh = (name, old, go) => rows.push([this.sure && this.cur === rows.length ? 'THROW THE OLD ONE BACK?' : name, () => this.anew(old, go)]);
+      const { now, weekend, champ, deep } = this.card, rows = [], fresh = (name, old, go) => rows.push([this.sure && this.cur === rows.length ? 'THROW THE OLD ONE BACK?' : name, () => this.anew(old, go)]);
       if (weekend) rows.push([`CONTINUE ${FM.DAYS[weekend.cup.day].en}${weekend.cup.evening ? ' NIGHT' : ''}`, () => this.resume(copy(weekend))]);
       if (now) rows.push(['CONTINUE DAY OFF', () => this.resume(copy(now))]);
-      fresh(weekend ? 'NEW ALOHA CUP' : 'THE ALOHA CUP', weekend, () => this.dawn(new FM.Cup())); fresh(now ? 'NEW DAY OFF' : 'DAY OFF', now, () => this.dawn(null));
-      if (champ) rows.push([`SHIRT ${FM.shirt ? 'ON' : 'OFF'}`, () => { this.card.shirt = FM.shirt = !FM.shirt; this.store(); this.rows = this.choices(); this.tell(this.rows[this.cur][0]); }]);
+      if (deep) rows.push(['CONTINUE DISC 2', () => this.dive(copy(deep))]);
+      fresh(weekend ? 'NEW ALOHA CUP' : 'THE ALOHA CUP', weekend, () => this.dawn(new FM.Cup())); fresh(now ? 'NEW DAY OFF' : 'DAY OFF', now, () => this.dawn(null)); fresh(deep ? 'NEW DISC 2' : 'DISC 2', deep, () => this.dive({ part: 'change' }));
+      for (const [name, has] of [['shirt', champ], ['beard', this.card.palace]]) if (has) rows.push([`${name.toUpperCase()} ${FM[name] ? 'ON' : 'OFF'}`, () => { this.card[name] = FM[name] = !FM[name]; this.store(); this.rows = this.choices(); this.tell(this.rows[this.cur][0]); }]);
       return rows;
     },
     anew(old, go) { // the new one writes over the old one, so it asks, and a double tap is not an answer
@@ -100,13 +101,14 @@
     },
     step_title(dt, i) {
       this.idle = i.go || i.x || i.y ? 0 : this.idle + dt; if (this.idle > WAIT) return this.opening();
-      const was = this.cur, k = this.t > .35 ? this.pick(i, this.rows.map(r => r[0]), { x: 158, y: 129, w: 162, gap: 17 }) : -1; if (this.sure && this.cur !== was) { this.sure = 0; this.rows = this.choices(); } if (k >= 0) { this.snd.fxPlay('start'); this.rows[k][1](); }
+      const was = this.cur, [y, gap] = this.spread(), k = this.t > .35 ? this.pick(i, this.rows.map(r => r[0]), { x: 158, y: y - 4, w: 162, gap }) : -1; if (this.sure && this.cur !== was) { this.sure = 0; this.rows = this.choices(); } if (k >= 0) { this.snd.fxPlay('start'); this.rows[k][1](); }
     },
+    spread() { const n = this.rows.length; return n < 6 ? [133, 17] : [127, Math.floor(98 / n)]; }, // the more he has started, the closer they stand
     draw_title() {
       const w = this.world, t = w.t, b = M.move(0, .1 + Math.sin(t * .8) * .03, 0); at(w, { eye: [-.95, 1.98, -2.35], to: [-1.02, 1.86, 6], fov: 45 }, FM.light(17.35), .6);
       const q = this.t % 7 / 1.7; if (q < 1) { const a = q * Math.PI, p = [-21 - q * 9, -1.5 + Math.sin(a) * 7, 46]; w.drawFish('marlin', w.fishAt(p, [-1, Math.cos(a) * 1.4, .1], 7), { arch: -.4 }); if (q > .04) this.splashed = false; } else if (q < 1.1 && !this.splashed) { this.splashed = true; w.splash([-30, 0, 46], 3, 40); }
       w.birds(4, 40, 2, 6); w.drawRings(); w.drawBoat(b, { cabin: false }); w.drawMaster(b, { lift: .8, swing: .55, load: .05, lean: .02 + Math.sin(t * 1.1) * .008, pull: [14, 0, 30] }); w.drawSpray([1, .8, .7]);
-      this.hud.logo(203, 52, .46); this.hud.menu(this.rows.map(r => r[0]), this.cur, 174, 133, 17, 156); this.hud.text('(C) 1998 SEA COMPUTER ENTERTAINMENT', 160, 229, { align: 'center' });
+      this.hud.logo(203, 52, .46); this.hud.menu(this.rows.map(r => r[0]), this.cur, 174, ...this.spread(), 156); this.hud.text('(C) 1998 SEA COMPUTER ENTERTAINMENT', 160, 229, { align: 'center' });
     },
 
     // ---------- The card before each day ----------
@@ -117,15 +119,18 @@
     // ---------- The bout card ----------
     enter_vs(o) { this.bout = o; this.card.seen[o.kind] = 1; this.struck = false; this.hud.quiet(); this.snd.music(null); this.snd.level('engine', .1, .5); const [a, b, c] = FM.PROFILE[o.kind]; this.tell(`The Master versus ${FM.SPECIES[o.kind].name}. Blood type: ${a}. Likes: ${b}. Dislikes: ${c}`); },
     step_vs(dt, i) { if (!this.struck && this.t > .28) { this.struck = true; this.snd.fxPlay('hit'); } if (this.t > 3.7 || i.go && this.t > .7) this.enter('fight', this.bout); },
-    draw_vs() {
-      const w = this.world, R = this.R, d = w.dyn, { kind, lb } = this.bout, sp = FM.SPECIES[kind], t = this.t, off = calm ? 0 : (1 - clamp(t / .22)) * 4, cam = { eye: [0, 0, 6], to: [0, 0, 0], fov: 30 };
+    corners(t) { // the red one, the blue one and the speed lines. Gives how far off the screen the two of them still are
+      const w = this.world, R = this.R, d = w.dyn, off = calm ? 0 : (1 - clamp(t / .22)) * 4, cam = { eye: [0, 0, 6], to: [0, 0, 0], fov: 30 };
       w.cam = { ...cam, f: [0, 0, -1], right: [1, 0, 0], up: [0, 1, 0] };
       R.begin({ ...cam, near: .1, far: 60, fov: cam.fov * D2R, sun: [.25, .7, 1], sunC: [.95, .88, .76], amb: [.52, .52, .60], fog: [900, 1000], fogC: [.05, .07, .2], time: w.t });
       const flat = { kind: 2, aff: 0, depth: false }, dark = c => c.map(x => x * .45), red = [.86, .2, .11], blue = [.12, .38, .80];
       d.quad([-4 - off, 3, -2], [.55 - off, 3, -2], [-.55 - off, -3, -2], [-4 - off, -3, -2], [0, 0, 1, 1], red, dark(red)); d.quad([.62 + off, 3, -2], [4 + off, 3, -2], [4 + off, -3, -2], [-.48 + off, -3, -2], [0, 0, 1, 1], blue, dark(blue));
       for (let i = 0; i < 14; i++) { const s = i % 2 ? 1 : -1, y = 1.45 - i * .24, q = calm ? .4 : (t * (1.6 + i % 3 * .5) + i * .37) % 1, x = s * (3.6 - q * 3.1); d.tri([x + s * off, y, -1.9], [x + s * (1.5 + off), y + .035, -1.9], [x + s * (1.5 + off), y - .035, -1.9], s < 0 ? [1, .62, .4] : [.55, .8, 1]); }
-      R.flush(d, flat);
-      FM.drawFree(R, w.master, M.mul(M.move(-1.12 - off, -1.0, 0), M.ry(.3), M.scale(2.5)), { left: [-.16, .27, .2], right: [.16, .31, .22], nod: .04, lean: Math.sin(t * 2) * .01 });
+      R.flush(d, flat); return off;
+    },
+    draw_vs() {
+      const w = this.world, { kind, lb } = this.bout, sp = FM.SPECIES[kind], t = this.t, off = this.corners(t);
+      FM.drawFree(this.R, w.master, M.mul(M.move(-1.12 - off, -1.0, 0), M.ry(.3), M.scale(2.5)), { left: [-.16, .27, .2], right: [.16, .31, .22], nod: .04, lean: Math.sin(t * 2) * .01 });
       const len = kind === 'vend' ? 1.62 : kind === 'mola' ? 1.5 : 2.2; w.drawCatch(sp.model, [1.2 + off, kind === 'vend' ? 0 : .5, 0], kind === 'vend' ? [-.35, 0, 1] : [-1, .12, .42], len, { speed: 6, swim: .7 });
       this.hud.versus(kind, lb, t);
     },

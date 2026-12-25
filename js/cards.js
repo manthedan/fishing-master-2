@@ -8,9 +8,9 @@
   FM.BRUSH = '"Yuji Boku", ' + MINCHO;
 
   // Heavy print lettering, squeezed to fit like the titles of a certain television series.
-  H.mincho = function (str, x, y, px, { col = '#fff', align = 'center', max = 296, squeeze = 1, face = MINCHO, alpha = 1 } = {}) {
+  H.mincho = function (str, x, y, px, { col = '#fff', align = 'center', max = 296, squeeze = 1, face = MINCHO, alpha = 1, edge } = {}) {
     const g = this.g; g.save(); g.globalAlpha = alpha; g.translate(x, y); g.font = `900 ${px}px ${face}`; g.textAlign = align; g.textBaseline = 'middle';
-    g.scale(Math.min(squeeze, max / g.measureText(str).width), 1); g.fillStyle = col; g.fillText(str, 0, 0); g.restore();
+    g.scale(Math.min(squeeze, max / g.measureText(str).width), 1); if (edge) { g.lineJoin = 'round'; g.lineWidth = edge; g.strokeStyle = '#0c1638'; g.strokeText(str, 0, 0); } g.fillStyle = col; g.fillText(str, 0, 0); g.restore();
   };
   H.tall = function (str, x, y, px, { col = '#1a1512', face = FM.BRUSH, gap = 1.06 } = {}) { // one letter under another
     const g = this.g; g.font = `900 ${px}px ${face}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = col; [...str].forEach((c, i) => g.fillText(c, x, y + i * px * gap));
@@ -79,14 +79,15 @@
 
   // ---------- The bout card ----------
 
-  H.versus = function (kind, lb, t) {
-    const sp = FM.SPECIES[kind], him = FM.PROFILE.master, it = FM.PROFILE[kind], off = calm ? 0 : (1 - clamp(t / .2)) * 160, pop = calm || t > .5 ? 1 : 1 + clamp((.5 - t) * 5) * 1.6;
-    this.big('名人', 58 - off, 22, 28); this.text('THE MASTER', 58 - off, 39, { align: 'center' });
-    this.big(sp.jp, 246 + off, 22, 24, { max: 142, fill: ['#f2fbff', '#8fd3ff', '#2a6fe0'] }); this.text(sp.title || sp.name, 246 + off, 39, { align: 'center' });
+  H.versus = function (kind, lb, t) { const sp = FM.SPECIES[kind]; this.bout(['名人', 'THE MASTER', ...FM.PROFILE.master, 'ONE MAN'], [sp.jp, sp.title || sp.name, ...FM.PROFILE[kind], `ABOUT ${(Math.round(lb / 10) * 10).toLocaleString('en-US')} LB`], t); };
+  H.bout = function (a, b, t) { // each: his name twice, blood type, likes, dislikes, weight
+    const off = calm ? 0 : (1 - clamp(t / .2)) * 160, pop = calm || t > .5 ? 1 : 1 + clamp((.5 - t) * 5) * 1.6;
+    this.big(a[0], 58 - off, 22, 28, { max: 116 }); this.text(a[1], 58 - off, 39, { align: 'center' });
+    this.big(b[0], 246 + off, 22, 24, { max: 142, fill: ['#f2fbff', '#8fd3ff', '#2a6fe0'] }); this.text(b[1], 246 + off, 39, { align: 'center' });
     if (t > .28) this.big('VS', 156, 138, 40 * pop);
     this.fill('rgba(10,14,40,.80)', 0, 168, 320, 60);
-    [['BLOOD TYPE', him[0], it[0]], ['LIKES', him[1], it[1]], ['DISLIKES', him[2], it[2]], ['WEIGHT', 'ONE MAN', `ABOUT ${(Math.round(lb / 10) * 10).toLocaleString('en-US')} LB`]].forEach(([k, a, b], i) => {
-      if (t < .5 + i * .18 && !calm) return; const y = 174 + i * 13; this.text(k, 160, y, { align: 'center', col: '#ffd84a', edge: null }); this.text(a, 122, y, { align: 'right', edge: null }); this.text(b, 198, y, { edge: null });
+    ['BLOOD TYPE', 'LIKES', 'DISLIKES', 'WEIGHT'].forEach((k, i) => {
+      if (t < .5 + i * .18 && !calm) return; const y = 174 + i * 13; this.text(k, 160, y, { align: 'center', col: '#ffd84a', edge: null }); this.text(a[2 + i], 122, y, { align: 'right', edge: null }); this.text(b[2 + i], 198, y, { edge: null });
     });
   };
 

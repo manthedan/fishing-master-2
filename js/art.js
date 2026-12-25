@@ -344,6 +344,6 @@
       aloha: R.texture(alohaTex()), vend: R.texture(vendTex()), noren: R.texture(norenTex()), ice: R.texture(iceTex()), lamp: R.texture(lampTex()),
     };
     for (const k in FISH) { const n = noise(16, 70 + k.length); T[k] = R.texture(paint(64, 128, (u, v) => FISH[k](u, v, n))); }
-    return T;
+    return FM.below ? Object.assign(T, FM.deepArt(R)) : T;
   };
 })(globalThis.FM ??= {});

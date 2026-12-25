@@ -58,6 +58,30 @@
         ['flute', 'D5:2 . E5 D5 B4:2 . A4 .|G4:2 . A4 B4 D5:4 . . .|E5:2 . G5 E5 D5:2 . B4 .|A4:6 . . . . . . .|D5:2 . E5 G5 A5:2 . G5 .|E5:2 . D5 B4 D5:4 . . .|E5 D5 B4 A4 G4:2 . A4 .|G4:6 . . . . . . .', .17]],
     },
   });
+
+  // ---------- Disc 2 ----------
+
+  // Going down: the old scale of the southern islands (C E F G B) on a Hawaiian steel guitar.
+  const DOWN = ['C4+E4+G4+B4', 'C4+E4+G4+B4', 'F3+C4+E4+G4', 'F3+C4+E4+G4', 'C4+E4+G4+B4', 'E3+B3+E4+G4', 'F3+C4+E4+G4', 'G3+B3+F4+G4'], TUNE = 'E5:5 . . . . F5 G5:2 .|B5:5 . . . . G5 F5:2 .|G5:6 . . . . . F5 E5|C5:7 . . . . . . .|E5:3 . . F5 G5:4 . . .|B5:3 . . C6 B5:4 . . .|G5:3 . . F5 E5:2 . F5 .|E5:7 . . . . . . .';
+  const half = (...c) => c.map(q => { const [a, b = a] = q.split('/'); return `. ${a} . ${a} . ${b} . ${b}`; }).join('|'), Am = 'A3+C4+E4', Dm = 'A3+D4+F4', E7 = 'G#3+B3+D4', Fj = 'A3+C4+F4', REST = '. . . . . . . .', rests = n => Array(n).fill(REST).join('|');
+  Object.assign(SONGS, {
+    down: { bpm: 92, parts: [ // the deeper he gets, the more of the band can be heard
+      ['uke', pick(...DOWN), .28], ['bass', 'C2:7 . . . . . . .|C2:4 . . . G1:3 . . .|F1:7 . . . . . . .|F1:4 . . . C2:3 . . .|C2:7 . . . . . . .|E1:7 . . . . . . .|F1:7 . . . . . . .|G1:4 . . . G1:3 . . .', .42], ['steel', TUNE, .17],
+      ['flute', '. . . . . . C6 B5|G5:7 . . . . . . .|. . . . . . E6 C6|B5:7 . . . . . . .|. . . . . . G5 B5|C6:7 . . . . . . .|. . . . B5:2 . G5 F5|G5:7 . . . . . . .', .08], ['don', 'x . . . . . x .|x . . x . . . .', .34], ['hat', '. . x . . . x x', .09]] },
+    // The lobby. It has been the same tape since they opened.
+    lobby: { bpm: 104, parts: [['keys', 'A4 . C5 D5 . F5 D5 .|C5 . A4 F#4 . A4 C5:2 .|B4 . D5 F5 . D5 B4 .|C5:3 . . E5 C5 A4 G4 .|A4 . C5 D5 . F5 A5 .|F#5 . D5 C5 . A4 F#4 .|G4 . B4 D5 . F5 E5 D5|C5:5 . . . . . . .', .15], ['keys', off('F3+C4', 'D3+C4', 'G3+B3', 'C3+A3', 'F3+C4', 'D3+C4', 'G3+B3', 'C3+A3'), .08], ['bass', 'F2:2 . . C2 F2:2 . C2 .|D2:2 . . A1 D2:2 . A1 .|G1:2 . . D2 G1:2 . D2 .|C2:2 . . G1 C2:2 . G1 .', .34], ['ka', 'x . . x . . x .|. . x . x . . .', .05], ['hat', 'x x x x x x x x', .035]] },
+    // Longing for a Vending Machine, without the voice. The voice is his business.
+    jihanki: { bpm: 76, parts: [
+      ['bass', 'A1:3 . . A1 E2:3 . . .|E1:3 . . E1 B1:3 . . .|A1:3 . . . D2:3 . . .|E1:3 . . . A1:3 . . .|A1:3 . . A1 G1:3 . . .|A1:3 . . . E1:3 . . .|F1:3 . . . E1:3 . . .|E1:3 . . E1 G#1:3 . . .|A1:3 . . . A1:3 . . .|A1:3 . . . E1:3 . . .|F1:3 . . . A1:3 . . .|A1:3 . . . D2:3 . . .|E1:3 . . . E1 . A1:2 .|A1:3 . . . E1:3 . . .|A1:7 . . . . . . .|' + rests(5), .48],
+      ['keys', half(Am, E7, `${Am}/${Dm}`, `${E7}/${Am}`, Am, `${Am}/${E7}`, `${Fj}/${E7}`, E7, Am, `${Am}/${E7}`, `${Fj}/${Am}`, `${Am}/${Dm}`, `${E7}/${Am}`, `${Am}/${E7}`) + '|A3+C4+E4+A4:6 . . . . . . .|' + rests(5), .11],
+      ['sham', 'A4 E4 A4 C5 B4 A4 F4 E4|E4 F4 A4 B4 C5 B4 A4 E4|' + rests(2) + '|A4 C5 B4 A4 F4 E4 F4 A4|' + rests(2) + '|B4 . B4 C5 B4 A4 F4 E4|' + rests(5) + '|. . . . C5 B4 F4 E4|A4 . . . . . . .|' + rests(5), .2],
+      ['steel', 'E5:3 . . D5 C5:2 . B4 .|B4:3 . . C5 A4:4 . . .|' + rests(2) + '|E5:3 . . C5 B4:3 . . .|' + rests(2) + '|E5:7 . . . . . . .|' + rests(5) + '|. . . . . . . .|A4:6 . . . . . . .|' + rests(5), .1],
+      ['brass', rests(7) + '|G#3+B3+D4:7 . . . . . . .|A3+C4+E4:6 . . . . . . .|' + rests(2) + '|A3+C4+E4:2 . . . A3+D4+F4:2 . . .|G#3+B3+D4:3 . . . . . A3+C4+E4:6 .|' + rests(7), .05], ['don', 'x . . . x . . .', .16], ['hat', '. . x . . . x .', .05]] },
+    // Being fished for, and three hundred years later.
+    caught: { bpm: 146, shift: 5, parts: SONGS.fight.parts }, later: { bpm: 60, parts: [['keys', TUNE, .2], ['uke', pick(...DOWN), .14]] },
+  });
+  const MOUTH = { a: [730, 1090, 2440], i: [280, 2200, 2900], u: [320, 900, 2240], e: [530, 1800, 2480], o: [500, 840, 2400], n: [260, 980, 2200] }; // vowels, as three resonances
+
   // The piano on the radio, one bar to a move: two bars to get ready, then ten.
   const EXERCISE = [
     ['C5 F5 A5 C6', 'D6:2 . C6 .', 'A5 . C6 A5', 'G5 . F5 .', 'D5 . F5 D5', 'C5:2 . . C5', 'A5 . C6 A5', 'G5 . D6 .', 'C6 A5 G5 F5', 'G5:2 . . .', 'D5 F5 A5 G5', 'F5:2 . F6 .'],
@@ -105,7 +129,7 @@
     music(name) {
       this.wanted = name;
       if (!this.ctx || this.playing === name) return;
-      this.playing = name; this.step = 0; this.next = this.ctx.currentTime + .08; this.last = {};
+      this.playing = name; this.step = 0; this.next = this.ctx.currentTime + .08; this.last = {}; this.layers = 99;
       const s = SONGS[name]; this.channel();
       this.score = s && { bar: 30 / s.bpm, shift: 2 ** ((s.shift || 0) / 12), parts: s.parts.map(([inst, str, vol]) => ({ inst, vol, notes: str.split('|').join(' ').split(/\s+/) })) };
     }
@@ -120,11 +144,14 @@
       const t = this.ctx.currentTime + .01, step = len / 4;
       EXERCISE.forEach((hand, h) => (hand[n] || '').split(' ').forEach((tok, k) => { if (tok && tok !== '.') { const [names, d] = tok.split(':'); names.split('+').forEach(q => this.note('keys', freq(q), t + k * step, (d || 1) * step, h ? .16 : .3)); } }));
     }
+    layer(n) { this.layers = n; } // how many of the players are playing
+    hold(on) { this.held = on; if (this.ctx && !on && this.next !== undefined) this.next = Math.max(this.next, this.ctx.currentTime + .05); } // the band waits while the game is paused
+    where() { return this.ctx && this.score ? this.step * this.score.bar - (this.next - this.ctx.currentTime) : null; } // seconds into the song
     tick() {
-      if (!this.score) return;
+      if (!this.score || this.held) return;
       if (this.next < this.ctx.currentTime - .5) this.next = this.ctx.currentTime + .05; // the tab was asleep
       while (this.next < this.ctx.currentTime + .16) {
-        for (const p of this.score.parts) {
+        for (const p of this.score.parts.slice(0, this.layers)) {
           const tok = p.notes[this.step % p.notes.length];
           if (tok === '.') continue;
           const [names, len] = tok.split(':'), dur = (len || 1) * this.score.bar;
@@ -190,6 +217,23 @@
       const g = this.env(t, .26, vol, .002, to), o = this.osc('sine', 150, t, .34, g); o.frequency.exponentialRampToValueAtTime(48, t + .2); this.hiss(t, .05, vol * .4, 'lowpass', 900, to);
     }
 
+    // ---------- His voice ----------
+
+    // Two saws and a mouth. Called every frame: sings `note` on a vowel while `on`, and shakes it if asked.
+    sing(note, say = 'a', on = false, shake = 0) {
+      const key = on && note ? `${note} ${say} ${shake}` : ''; if (!this.ctx || (this.sung || '') === key) return;
+      const c = this.ctx, t = c.currentTime, was = this.sung; this.sung = key;
+      if (!this.mouth) {
+        const g = c.createGain(), v = c.createOscillator(), a = c.createGain(), q = [0, 1, 2].map(i => { const f = c.createBiquadFilter(), h = c.createGain(); f.type = 'bandpass'; f.frequency.value = MOUTH.a[i]; f.Q.value = [5, 9, 11][i]; h.gain.value = [1.1, .62, .3][i]; f.connect(h); h.connect(g); return f; }), body = c.createBiquadFilter(), low = c.createGain();
+        g.gain.value = 0; g.connect(this.out); body.type = 'lowpass'; body.frequency.value = 420; low.gain.value = .3; body.connect(low); low.connect(g); v.frequency.value = 5.6; a.gain.value = 0; v.connect(a); v.start();
+        const saws = [1, 1.004].map(m => { const o = c.createOscillator(); o.type = 'sawtooth'; o.frequency.value = 220 * m; a.connect(o.frequency); for (const f of [...q, body]) o.connect(f); o.start(); return { o, m }; }); this.mouth = { g, a, q, saws };
+      }
+      const { g, a, q, saws } = this.mouth; if (!key) { g.gain.setTargetAtTime(0, t, .05); return; }
+      const f = freq(note), shape = MOUTH[/[aiueo]$/.exec(say)?.[0] || 'n']; for (const { o, m } of saws) o.frequency.setTargetAtTime(f * m, t, was ? .04 : .015); q.forEach((x, i) => x.frequency.setTargetAtTime(shape[i], t, .03));
+      a.gain.cancelScheduledValues(t); a.gain.setTargetAtTime(shake ? f * .05 : 0, t, .03); if (!shake) a.gain.setTargetAtTime(f * .014, t + .35, .2); g.gain.setTargetAtTime(say === 'n' ? .2 : .42, t, .03);
+      if (/^[ksthjg]/.test(say) && (was || '').split(' ')[1] !== say) this.hiss(t, .05, .09, 'bandpass', say[0] === 's' ? 5200 : 2600, this.out);
+    }
+
     // ---------- Effects ----------
     fxPlay(name, size = 1) {
       if (!this.ctx) return;
@@ -212,6 +256,10 @@
         rooster: () => [[520, 700, 0, .13], [640, 860, .19, .11], [700, 1080, .36, .2], [1080, 620, .57, .55]].forEach(([a, b, at, d]) => { tone('sawtooth', a, at, d, .16, b); tone('square', a * 1.5, at, d, .06, b * 1.5); }),
         cut: () => { this.drum('don', t, 1.1); this.hiss(t, .5, .16, 'lowpass', 500, this.fx, 90); tone('sine', 62, 0, .8, .5, 38); },
         stand: () => { this.drum('don', t, 1.3); this.drum('don', t + .12, 1); tone('sine', 55, 0, 2.2, .6, 32); this.hiss(t, 2.4, .3, 'highpass', 4200); [110, 164.8, 220, 277.2, 329.6].forEach(f => tone('sawtooth', f, .02, 1.7, .07)); },
+        bubble: () => { const f = 523 * 2 ** ([0, 4, 5, 7, 11, 12, 16, 17, 19, 23, 24][Math.min(size, 11) - 1] / 12); tone('sine', f * .92, 0, .22, .13, f); tone('sine', f * 3, .01, .06, .04); }, // up the same scale as the song
+        zap: () => { for (let i = 0; i < 5; i++) tone('square', 90 + i % 2 * 1400, i * .07, .05, .09); this.hiss(t, .35, .2, 'highpass', 3000); }, gate: () => { const f = 392 * 2 ** ([0, 4, 5, 7, 11][size % 5] / 12); tone('sine', f, 0, .5, .07); this.drum('ka', t, .16); },
+        whale: () => { for (const [a, b, at, d] of [[210, 330, 0, 1.5], [340, 190, 1.7, 1.9], [150, 420, 4, 1.1]]) { tone('sine', a, at, d, .13, b); tone('triangle', a * 2.01, at + .03, d, .03, b * 2.01); } }, spin: () => { tone('sawtooth', 60, 0, 1.1, .05, 320); this.hiss(t, 1.3, .12, 'bandpass', 700, this.fx, 3200); for (let i = 0; i < 6; i++) this.hiss(t + .5 + i * .11 + (i > 3 ? .12 : 0), .03, .2, 'highpass', 2600); },
+        lid: () => { this.hiss(t, .05, .4, 'bandpass', 1900); this.drum('ka', t + .03, .5); }, desk: () => { bell(0); }, poof: () => { this.drum('don', t, .8); this.hiss(t, 1.8, .4, 'lowpass', 1800, this.fx, 160); [988, 1319, 1976, 2637].forEach((f, i) => tone('sine', f, .2 + i * .12, .9, .05)); }, roll: () => { for (let i = 0; i < 22; i++) this.drum('ka', t + i * .07, .16 + i * .012); },
         firework: () => { tone('sine', 700, 0, .45, .04, 1900); this.drum('don', t + .5, .8 * size); this.hiss(t + .5, .9, .2 * size, 'lowpass', 1400, this.fx, 200); for (let i = 0; i < 14; i++) this.hiss(t + .75 + Math.random() * .8, .02, .1 * size, 'highpass', 4000); },
         coin: () => { tone('triangle', 1175, 0, .07, .16); tone('triangle', 1568, .07, .25, .16); }, cash: () => { this.hiss(t, .06, .3, 'highpass', 3000); this.drum('ka', t + .07, .5); [2093, 2637].forEach(f => tone('sine', f, .13, .7, .1)); },
         can: () => { this.drum('don', t, .7); [[330, .1], [870, .06], [1420, .04]].forEach(([f, v]) => tone('triangle', f, 0, .22, v)); this.hiss(t + .16, .08, .2, 'bandpass', 1800); }, // something drops into the tray

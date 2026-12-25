@@ -99,6 +99,9 @@
       this.R.draw(this.far, o); this.R.draw(this.near, o);
     }
 
+    // The sea bed, the hotel and everybody in it: made the first time they are wanted.
+    get deep() { return this.below ||= (FM.below = true, Object.assign(FM.T, FM.deepArt(this.R)), FM.makeDeep(this.R)); }
+
     // How the hull sits on the swell. heading 0 points the bow at -z.
     pose(x, z, head) {
       const s = Math.sin(head), c = Math.cos(head), h = (a, b) => seaH(x + s * a + c * b, z - c * a + s * b, this.t);
