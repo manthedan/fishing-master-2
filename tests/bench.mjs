@@ -4,17 +4,17 @@
    folder, and NEW is this one.
      --rounds=N    how many new browsers for each (5)
      --only=WHAT   opening, playing or waiting
-     --card        on the real graphics card, and not in software
+     --card        on the real graphics card, and not as on a computer without one
      --json=FILE   every number, for a chart
    Opening: from the address to the first finished picture on the cover. Cold is a new
    browser profile, warm is the next visits. Playing: the work of one frame, in every part
    of the game, and until its picture is finished. Waiting: what stops the game for a moment. */
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'; import { tmpdir } from 'node:os'; import path from 'node:path';
-import { CARD, SOFT, chrome } from './chrome.mjs'; import { enter } from './parts.mjs'; import { folder, serve } from './site.mjs';
+import { CARD, NONE, chrome } from './chrome.mjs'; import { enter } from './parts.mjs'; import { folder, serve } from './site.mjs';
 process.setMaxListeners(0); // one browser after another
 const args = process.argv.slice(2), opt = (k, or) => { const a = args.find(q => q === '--' + k || q.startsWith(`--${k}=`)); return a ? a.split('=')[1] ?? true : or; }, [old, now] = args.filter(a => !a.startsWith('--'));
 if (!old) { console.log('Which one was it before? Name a commit or a folder.'); process.exit(2); }
-const rounds = +opt('rounds', 5), only = opt('only', ''), gpu = opt('card', false), flags = gpu ? CARD : SOFT, env = { __GL_SHADER_DISK_CACHE: '0' }; // the driver would remember the shaders from the last browser
+const rounds = +opt('rounds', 5), only = opt('only', ''), gpu = opt('card', false), flags = gpu ? CARD : NONE, env = { __GL_SHADER_DISK_CACHE: '0' }; // the driver would remember the shaders from the last browser
 const at = (list, q) => list.length ? [...list].sort((a, b) => a - b)[Math.min(list.length - 1, Math.floor(list.length * q))] : NaN, ms = x => (x < 10 ? x.toFixed(2) : x.toFixed(0)).padStart(8), all = {};
 const row = (name, a, b) => { all[name] = { before: a, after: b }; console.log(name.padEnd(44) + [.5, .95].map(q => `${ms(at(a, q))} ${ms(at(b, q))} ${at(a, q) === at(b, q) ? '     1.0' : (at(a, q) / at(b, q)).toFixed(1).padStart(7)}x`).join('  ')); };
 const head = what => console.log(`\n${what.padEnd(44)}${'p50 old'.padStart(8)} ${'new'.padStart(8)} ${''.padStart(7)}  ${'p95 old'.padStart(8)} ${'new'.padStart(8)}`);

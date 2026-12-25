@@ -9,8 +9,11 @@ const find = () => {
 
 /* fonts: fetch the real lettering. later: how many milliseconds the network takes for each
    file of it. flags: which graphics. home: a folder that is kept, for a second visit. early:
-   code that runs in the page before its own. */
-export const SOFT = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'], CARD = ['--use-gl=angle', '--use-angle=gl-egl', '--ignore-gpu-blocklist'];
+   code that runs in the page before its own.
+   SOFT plays a graphics card in software, and the browser paints on it as if it were one: the
+   same picture on every machine, but no measure of anything. NONE is a computer without a
+   card, where the browser paints for itself. CARD is the real one. */
+export const NONE = ['--disable-gpu', '--enable-unsafe-swiftshader'], SOFT = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'], CARD = ['--use-gl=angle', '--use-angle=gl-egl', '--ignore-gpu-blocklist'];
 export const chrome = async ({ fonts = false, later = 0, flags = SOFT, home: kept, early = '', env = {} } = {}) => {
   const bin = find(); if (!bin) return null;
   const home = kept || mkdtempSync(path.join(tmpdir(), 'fm-'));
