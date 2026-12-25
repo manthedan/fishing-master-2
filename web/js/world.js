@@ -104,7 +104,7 @@
     pose(x, z, head) {
       const s = Math.sin(head), c = Math.cos(head), h = (a, b) => seaH(x + s * a + c * b, z - c * a + s * b, this.t);
       const bow = h(5, 0), aft = h(-4, 0), r = h(0, 1.8), l = h(0, -1.8);
-      return M.mul(M.move(x, (bow + aft + r + l) / 4 + .06, z), M.ry(-head), M.rx(Math.atan((bow - aft) / 9) * .75), M.rz(Math.atan((r - l) / 3.6) * .5));
+      return M.mul(M.put(x, (bow + aft + r + l) / 4 + .06, z, -head, Math.atan((bow - aft) / 9) * .75), M.rz(Math.atan((r - l) / 3.6) * .5));
     }
     drawBoat(m, { cabin = true, chair = true } = {}) {
       const R = this.R, b = this.boat, T = FM.T;
@@ -118,7 +118,7 @@
     drawHarbor({ stall, vend, palms = [], strings = [], torches = [], lit = false, land = false, shirt = true } = {}) {
       const R = this.R, s = this.shore, T = FM.T, d = this.dyn; if (lit) R.light(...LAMPS);
       if (land) R.draw(s.land); R.draw(s.pier, { tex: T.deck }); R.draw(s.rim);
-      palms.forEach(([x, z, a, k = 1], i) => R.draw(s.palm, { m: M.mul(M.move(x, .9, z), M.ry(a), M.rz(Math.sin(this.t * .9 + i) * .02), M.scale(k)) }));
+      palms.forEach(([x, z, a, k = 1], i) => R.draw(s.palm, { m: M.mul(M.put(x, .9, z, a), M.rz(Math.sin(this.t * .9 + i) * .02), M.scale(k)) }));
       if (stall) {
         for (const q of ['stall', 'goods', 'awning']) R.draw(s[q], { m: stall });
         if (shirt) R.draw(s.shirt, { m: M.mul(stall, M.move(.78, 1.86, -.5), M.rz(Math.sin(this.t * 1.1) * .03)), tex: T.aloha, kind: 2 });
@@ -140,10 +140,10 @@
       const { right: r, up: u } = this.cam, k = FM.calm ? 1 : .86 + .14 * Math.sin(this.t * 13 + p[0] * 5), a = V.mul(r, s * .8), b = V.mul(u, s * 1.25 * k);
       for (const [q, c] of [[1.7, [.30, .12, .03]], [1, [1, .55, .14]], [.55, [1, .92, .5]]]) this.dyn.quad(V.add(V.mad(p, a, -q), V.mul(b, q)), V.add(V.mad(p, a, q), V.mul(b, q)), V.sub(V.mad(p, a, q), V.mul(b, q)), V.sub(V.mad(p, a, -q), V.mul(b, q)), [.02, .02, .48, .48], c);
     }
-    who(name, x, z, face, pose = {}, y = 1) { return FM.drawFolk(this.R, this.folk[name], M.mul(M.move(x, y + (pose.hop || 0), z), M.ry(face)), pose); }
+    who(name, x, z, face, pose = {}, y = 1) { return FM.drawFolk(this.R, this.folk[name], M.put(x, y + (pose.hop || 0), z, face), pose); }
     // The Master without his rod. face 0 looks to +z; y is the ground he sits over, or stands on.
-    free(x, z, face, pose = {}, y = 1) { return FM.drawFree(this.R, this.master, M.mul(M.move(x, y + (pose.stand ? .93 : .565) + (pose.hop || 0), z), M.ry(face)), pose); }
-    chairAt(x, z, face, y = 1) { this.R.draw(this.boat.chair, { m: M.mul(M.move(x, y, z), M.ry(face), M.move(0, 0, -.08)) }); }
+    free(x, z, face, pose = {}, y = 1) { return FM.drawFree(this.R, this.master, M.put(x, y + (pose.stand ? .93 : .565) + (pose.hop || 0), z, face), pose); }
+    chairAt(x, z, face, y = 1) { this.R.draw(this.boat.chair, { m: M.mul(M.put(x, y, z, face), M.move(0, 0, -.08)) }); }
     rain(k) { // straight down, in bright sun
       const d = this.dyn, { eye, f, right: r } = this.cam;
       for (let i = 0; i < 70 * k; i++) { const q = (i * .618 + this.t * (1.5 + i % 5 * .12)) % 1, far = 3 + i * 7 % 23, p = V.add(V.mad(eye, f, far), V.mul(r, ((i * 37 % 100) / 50 - 1) * far * .8)); p[1] = eye[1] + far * (.75 - q * 1.6); d.line(p, V.add(p, [.04, -.09 * far * .5, 0]), [.80, .90, 1], [.55, .68, .85]); }
@@ -214,7 +214,7 @@
     }
     // Any catch at p, facing `head`, L long. The machine stays upright, whatever happens to it. still: it is on dry land.
     drawCatch(model, p, head, L, { roll = 0, still, ...o } = {}) {
-      const t = still ? 0 : this.t, m = model === 'vend' ? M.mul(M.move(p[0], p[1] + L * .2, p[2]), M.ry(Math.atan2(head[0], head[2])), M.rz(roll * .4 + Math.sin(t * 1.7) * .07), M.rx(Math.sin(t * 1.3) * .05), M.scale(L)) : this.fishAt(p, head, L, roll);
+      const t = still ? 0 : this.t, m = model === 'vend' ? M.mul(M.put(p[0], p[1] + L * .2, p[2], Math.atan2(head[0], head[2])), M.rz(roll * .4 + Math.sin(t * 1.7) * .07), M.rx(Math.sin(t * 1.3) * .05), M.scale(L)) : this.fishAt(p, head, L, roll);
       this.drawFish(model, m, o); return m;
     }
     drawLei(fishM, model) {

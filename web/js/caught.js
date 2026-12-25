@@ -35,8 +35,8 @@
     enter_upside() { this.struck = false; this.hush(); const [a, b, c] = FM.PROFILE.yokozuna; this.tell(`Konafuji, the angler, versus the Master, the catch. Konafuji has blood type ${a}, likes ${b} and dislikes ${c}`); },
     step_upside(dt, i) { if (!this.struck && this.t > .28) { this.struck = true; this.snd.fxPlay('hit'); } if (this.t > 4.4 || i.go && this.t > .7) this.enter('caught'); },
     draw_upside() {
-      const w = this.world, { t } = this, off = this.corners(t), x = -1.12 - off, p = FM.gentleman(w, x, 0, 1.05, 2.5, 1.27, { y: -1.3 }), root = M.mul(M.move(p[0] - .1, p[1] - .5, p[2] - .1), M.ry(1.05), M.scale(1.2));
-      FM.drawRod(w.R, w.master, w.dyn, root, { lift: 1.25, swing: 0, load: 0, crank: 1, pull: [x, 9, 3] }); const m = M.mul(M.move(1.22 + off, -.62, 0), M.ry(-.45), M.rz(-.16 + Math.sin(t * 2) * .03), M.scale(1.12)), hold = M.at(m, [0, 1.06, .42]);
+      const w = this.world, { t } = this, off = this.corners(t), x = -1.12 - off, p = FM.gentleman(w, x, 0, 1.05, 2.5, 1.27, { y: -1.3 }), root = M.put(p[0] - .1, p[1] - .5, p[2] - .1, 1.05, 0, 1.2);
+      FM.drawRod(w.R, w.master, w.dyn, root, { lift: 1.25, swing: 0, load: 0, crank: 1, pull: [x, 9, 3] }); const m = M.mul(M.put(1.22 + off, -.62, 0, -.45), M.rz(-.16 + Math.sin(t * 2) * .03), M.scale(1.12)), hold = M.at(m, [0, 1.06, .42]);
       w.line([p[0] + .4, 3, 0], hold, 0); seated(w, m, { hold, nod: -.05 }); ball(w, hold, 2.3);
       this.hud.bout(['コナ富士', 'THE ANGLER', ...FM.PROFILE.yokozuna, `ABOUT 1,480 LB`], ['名人', 'THE CATCH', ...FM.PROFILE.master, 'ONE MAN, ONE CHAIR'], t);
     },
@@ -83,7 +83,7 @@
       const boat = w.pose(0, 0, 0), q = this.man(), { A, a } = q, shake = calm || !dt ? 0 : clamp((c.load - .95) * .12, 0, .05), j = () => (Math.random() - .5) * shake, fast = clamp(Math.abs(c.out) / 9), run = p.name === 'rest' && c.out > 2, from = (away, side, y) => [q.x + Math.sin(A) * away + Math.cos(A) * side + j(), y + j(), q.z + Math.cos(A) * away - Math.sin(A) * side];
       w.begin({ eye: from(3.7, 1.55 - q.off, 1.72 + q.top * .5), to: from(-3.2, -.42 - q.off, .52 + q.top * .5), fov: 48 }, light); w.sea(); w.drift(boat, 1.1); w.drawRings();
       const way = c.out > 0 ? -1 : 1; w.wake(Array.from({ length: 9 }, (_, i) => ({ x: q.x + Math.sin(a) * i * .5 * way, z: q.z + Math.cos(a) * i * .5 * way, w: .42 + i * .1, k: .75 * fast * (1 - i / 8), v: i * .5 - t * 3 }))); w.drawBoat(boat);
-      const m = M.mul(M.move(q.x, q.top - .40 + fast * .2 + Math.sin(t * 5) * .03 * fast, q.z), M.ry(a + this.face * PI), M.rz(this.tip * (1 - 2 * this.face)), M.rx(this.face * (-.1 - c.load * .34) + (run ? .1 : 0))), row = t * 11;
+      const m = M.mul(M.put(q.x, q.top - .40 + fast * .2 + Math.sin(t * 5) * .03 * fast, q.z, a + this.face * PI), M.rz(this.tip * (1 - 2 * this.face)), M.rx(this.face * (-.1 - c.load * .34) + (run ? .1 : 0))), row = t * 11;
       const him = seated(w, m, this.face > .5 ? { hold: M.at(m, [0, 1.02, .52]), lean: .1, nod: .04 } : { right: [-.05, .50 + Math.sin(t * 6) * .012, .24], left: run ? [.40, .02 + Math.sin(row) * .22, .22 + Math.cos(row) * .26] : [.26, .2, .22], nod: .05, turn: -.1, look: p.name === 'spent' ? 'shut' : run ? 'fierce' : 'face' });
       const bait = this.face > .5 ? M.at(m, [0, 1.02, .52]) : V.add(him.right, M.dir(m, [.03, .08, .05])); ball(w, bait, 1.9, a);
       const rod = angler(w, boat, { L: 2.8, turn: a * .5 - .85, lift: mix(.5, 1.05, c.load), swing: c.x * .4, load: c.load * .85, crank: this.crank, pull: bait }); w.line(rod.tip, bait, clamp(.6 - c.load)); w.drawSpray(foam);
@@ -107,9 +107,9 @@
     draw_kickout(dt) {
       const w = this.world, k = this.kick, { t } = w, light = FM.light(17.95), boat = w.pose(0, 0, 0), h = seaH(-.4, 5.1, t), up = k.done === 'kick' ? smooth(this.wait, 0, .16) * (1 - (this.deep.kicks < 3 ? smooth(this.wait, 1.6, 1.9) : 0)) : 0, bob = Math.sin(t * 2.6) * .05;
       w.flow = [0, -t]; w.begin({ eye: [1.4, 2.2, 10.3], to: [.3, .36, 3.6], fov: 44 }, light); w.sea(); w.drift(boat, .5); w.drawRings(); w.drawBoat(boat);
-      const m = M.mul(M.move(-.15 - up * .1, h + mix(.34, -.12, up) + Math.sin(up * PI) * .5, 5.15), M.ry(1.05 - up * .75), M.rz(bob), M.rx(-mix(1.42, .12, up))), hold = M.at(m, [0, .98, .36]); seated(w, m, { ...(up > .5 ? { left: [.3, .9, .2], right: [-.3, .9, .2], look: 'fierce' } : { left: [.24, .5, .3], right: [-.05, .34, .34], look: 'shut' }) });
+      const m = M.mul(M.put(-.15 - up * .1, h + mix(.34, -.12, up) + Math.sin(up * PI) * .5, 5.15, 1.05 - up * .75), M.rz(bob), M.rx(-mix(1.42, .12, up))), hold = M.at(m, [0, .98, .36]); seated(w, m, { ...(up > .5 ? { left: [.3, .9, .2], right: [-.3, .9, .2], look: 'fierce' } : { left: [.24, .5, .3], right: [-.05, .34, .34], look: 'shut' }) });
       if (up < .5) ball(w, hold, 2); const rod = angler(w, boat, { L: 2.8, turn: -.8, lift: .9, swing: -.15, load: .4, crank: 0, pull: hold, bow: .15 }); w.line(rod.tip, hold, .3);
-      const beat = k.when(clamp(k.next, 0, 2)) - k.t, arm = k.done ? (this.wait < .12 ? -.35 : .25) : clamp(1 - beat / (k.iv * .8)) * 1.35 * (beat > .05 ? 1 : 0) - .2; w.honu.draw(M.mul(M.move(1.55, seaH(1.55, 5.7, t) + .12, 5.7), M.ry(.12), M.rx(-.18)), arm, FM.T.honu);
+      const beat = k.when(clamp(k.next, 0, 2)) - k.t, arm = k.done ? (this.wait < .12 ? -.35 : .25) : clamp(1 - beat / (k.iv * .8)) * 1.35 * (beat > .05 ? 1 : 0) - .2; w.honu.draw(M.put(1.55, seaH(1.55, 5.7, t) + .12, 5.7, .12, -.18), arm, FM.T.honu);
       w.drawSpray(V.lerp([1, 1, 1], light.hor, .3)); this.hud.shoulders(k, this.wait); this.hud.captions(dt, k.done === 'kick' ? 36 : 84);
     },
 
@@ -142,8 +142,8 @@
     },
     draw_box() { this.boxed(0); const h = this.hud; h.fill('#000', 0, 0, 320, 22); h.fill('#000', 0, 218, 320, 22); h.mincho(FM.HOME.box[0], 160, 148, 26, { edge: 5 }); h.menu(BOX, this.cur, 122, 176, 18, 124); },
     boxed(sat, look) { // the pier in 2298, the box on its crate, and a turtle who has seen this before
-      const w = this.world, { t } = w; later(this, w, { eye: [2.15, 1.98, 9.0], to: [.18, 1.42, 4.4], fov: 37 }); w.chairAt(0, 4.15, 0); w.free(0, 4.15, 0, { ...SAT, nod: .24, ...look }); w.R.draw(w.shore.crate, { m: M.move(0, 1, 5.55) }); if (sat < .9) w.R.draw(w.deep.box, { m: M.mul(M.move(0, 1.44, 5.55), M.ry(.15), M.scale(1.25, 1.25 * (1 - sat * .7), 1.25)) });
-      const hop = Math.sin(sat * PI) * .55; w.honu.draw(M.mul(M.move(mix(1.5, 0, sat), mix(1.12, 1.62, sat) + hop, mix(5.2, 5.55, sat)), M.ry(mix(-.95, 0, sat)), M.rx(-.12)), .15 + Math.sin(t * 2) * .05, FM.T.honu, .1); return w.R.project([0, 1.6, 5.55]);
+      const w = this.world, { t } = w; later(this, w, { eye: [2.15, 1.98, 9.0], to: [.18, 1.42, 4.4], fov: 37 }); w.chairAt(0, 4.15, 0); w.free(0, 4.15, 0, { ...SAT, nod: .24, ...look }); w.R.draw(w.shore.crate, { m: M.move(0, 1, 5.55) }); if (sat < .9) w.R.draw(w.deep.box, { m: M.put(0, 1.44, 5.55, .15, 0, 1.25, 1.25 * (1 - sat * .7), 1.25) });
+      const hop = Math.sin(sat * PI) * .55; w.honu.draw(M.put(mix(1.5, 0, sat), mix(1.12, 1.62, sat) + hop, mix(5.2, 5.55, sat), mix(-.95, 0, sat), -.12), .15 + Math.sin(t * 2) * .05, FM.T.honu, .1); return w.R.project([0, 1.6, 5.55]);
     },
     // He is home, and it counts from here: the beard is for keeps.
     openIt(wait) {
@@ -156,22 +156,22 @@
   // ---------- The way home ----------
 
   const LEAVING = [
-    talk(SAY.bill, { draw(g, w, t) { FM.lobby(w, { eye: [.62, 1.66, -1.2], to: [.05, 1.3, -4.55], fov: 31 }); FM.manager(w, { l: [.02, -.5, .8], r: [-.02, -.5, .8], nod: .08 }); w.R.draw(w.deep.box, { m: M.mul(M.move(.1, 1.09, -3.44), M.ry(.12)) }); } }),
+    talk(SAY.bill, { draw(g, w, t) { FM.lobby(w, { eye: [.62, 1.66, -1.2], to: [.05, 1.3, -4.55], fov: 31 }); FM.manager(w, { l: [.02, -.5, .8], r: [-.02, -.5, .8], nod: .08 }); w.R.draw(w.deep.box, { m: M.put(.1, 1.09, -3.44, .12) }); } }),
     { len: 5, say: SAY.leave, step(g, w, dt, t) { if (t > 1 && Math.random() < dt * 14) w.spray(spot(-.6 + Math.random() * 1.6, 1.5 + t * t * .16, 11 + t * 1.5), [0, .9, 0], .05 + Math.random() * .1, 1, 1.5, -1); }, draw(g, w, t) {
       FM.outside(w, { eye: [2.9, 1.5, 20.6], to: [-.1, 1.5 + t * .34, 6], fov: 48 }, { lamp: [...spot(0, 3 + t * .4, 12 + t), 13] }); ['lau', 'kihikihi', 'humu', 'uhu', 'kala', 'manini'].forEach((k, i) => FM.staff(w, k, spot(-2.6 + i * 1.04 + (i > 2 ? .3 : 0), 0, 0)[0], spot(0, 0, 7.4)[2], 0, .85 * smooth(t, .4 + i * .1, 1 + i * .1), 1.15, true, spot(0, 0, 0)[1])); FM.manager(w, { lean: -.7 * smooth(t, .6, 1.2), nod: .2 }, ...foot(spot(-.02, .1, 7.2)));
       const o = rider(w, M.mul(M.move(...spot(-1.5 + t * .3, 1.5 + t * t * .2, 11.2 + t * .9)), M.ry(.85), M.rx(-.16 - t * .03)), { beat: t * 5, stroke: .42, pose: { left: [.17, .1, .4], right: [-.17, .1, .4] } }); w.R.draw(w.deep.box, { m: M.mul(o.hips, M.move(0, .02, .42), M.scale(.95)) }); w.drawSpray([.55, .8, 1]); } },
   ];
 
   // The same pier, a while later. The boat no longer touches the water, and nobody brings it up.
-  const SHRINE = M.mul(M.move(5.35, 1, 3.3), M.ry(PI + .5)), TURN = PI + .278, CLOSE = { eye: [2.2, 2.45, 1.2], to: [2.43, 2.25, 4.73], fov: 40 };
+  const SHRINE = M.put(5.35, 1, 3.3, PI + .5), TURN = PI + .278, CLOSE = { eye: [2.2, 2.45, 1.2], to: [2.43, 2.25, 4.73], fov: 40 };
   const later = (g, w, cam) => {
     const { t } = w; at(w, cam, FM.light(9.4)); w.birds(5, -30, 1, 5); w.drawHarbor({ stall: g.stallAt, vend: SHRINE, palms: [[-3.9, 6.5, 2.6, .9], [-7.4, -8.4, .3, 1.1], [6.4, -8, 2.5]], land: true }); w.R.draw(w.deep.shrine, { m: SHRINE });
-    for (const [x, y, z, a, s] of [[-7.4, 3.5, 5.5, PI - .3, 0], [9, 5.4, 34, 1.9, 2], [-17, 7.2, 58, 2.6, 4], [-25, 7.4, -20, 1.2, 1], [-14.5, 5.2, -22, 2.1, 3]]) { const h = y + Math.sin(t * 1.1 + s) * .14; w.drawBoat(M.mul(M.move(x, h, z), M.ry(a), M.rx(Math.sin(t * .8 + s) * .015))); for (const q of [-2.2, 0, 2.2]) shine(w, [x - Math.sin(a) * q, h - .35, z - Math.cos(a) * q], 1.5, [.12, .42, .62]); } lights(w);
+    for (const [x, y, z, a, s] of [[-7.4, 3.5, 5.5, PI - .3, 0], [9, 5.4, 34, 1.9, 2], [-17, 7.2, 58, 2.6, 4], [-25, 7.4, -20, 1.2, 1], [-14.5, 5.2, -22, 2.1, 3]]) { const h = y + Math.sin(t * 1.1 + s) * .14; w.drawBoat(M.put(x, h, z, a, Math.sin(t * .8 + s) * .015)); for (const q of [-2.2, 0, 2.2]) shine(w, [x - Math.sin(a) * q, h - .35, z - Math.cos(a) * q], 1.5, [.12, .42, .62]); } lights(w);
   };
   const counter = (g, w, light, o) => { at(w, CLOSE, light); w.drawHarbor({ stall: g.stallAt, palms: g.palms }); const [x, , z] = M.at(g.stallAt, [-.25, 0, -.1]), { t } = w; w.who('auntie', x, z, TURN + Math.sin(t * .4) * .08, { l: [.5, -.45, .75 + Math.sin(t * 2.2) * .08], r: [-.35, -.25 + Math.sin(t * 5) * .10, .9], side: Math.sin(t * .9) * .03, nod: .04, ...o }); };
-  const N = FM.HOME, sitting = (w, o) => { w.chairAt(0, 4.15, 0); return w.free(0, 4.15, 0, { ...SAT, ...o }); }, carried = (w, o) => { const m = sitting(w, { left: [.17, .1, .4], right: [-.17, .1, .4], ...o }); w.R.draw(w.deep.box, { m: M.mul(M.move(0, 1.585, 4.57), M.scale(.95)) }); return m; };
+  const N = FM.HOME, sitting = (w, o) => { w.chairAt(0, 4.15, 0); return w.free(0, 4.15, 0, { ...SAT, ...o }); }, carried = (w, o) => { const m = sitting(w, { left: [.17, .1, .4], right: [-.17, .1, .4], ...o }); w.R.draw(w.deep.box, { m: M.put(0, 1.585, 4.57, 0, 0, .95) }); return m; };
   const LATER = () => [
-    { len: 6, say: N.years, start(g, w) { w.splash([.2, .1, 9.4], 1.4, 80); g.snd.fxPlay('splash', 1); }, draw(g, w, t) { later(g, w, { eye: [5.2 - t * .1, 3.1, 18.2 - t * .15], to: [-1.0, 1.25, 4], fov: 44 }); w.drawRings(); const z = 9.4 - smooth(t, .2, 3.4) * 1.1; rider(w, M.mul(M.move(.2, seaH(.2, z, w.t) + .05 - (1 - smooth(t, 0, .9)) * 1.6, z), M.ry(PI)), { beat: t * 4, stroke: .3, pose: SAT }); w.drawSpray(); } },
+    { len: 6, say: N.years, start(g, w) { w.splash([.2, .1, 9.4], 1.4, 80); g.snd.fxPlay('splash', 1); }, draw(g, w, t) { later(g, w, { eye: [5.2 - t * .1, 3.1, 18.2 - t * .15], to: [-1.0, 1.25, 4], fov: 44 }); w.drawRings(); const z = 9.4 - smooth(t, .2, 3.4) * 1.1; rider(w, M.put(.2, seaH(.2, z, w.t) + .05 - (1 - smooth(t, 0, .9)) * 1.6, z, PI), { beat: t * 4, stroke: .3, pose: SAT }); w.drawSpray(); } },
     { len: 4.6, soft: true, say: N.shrine, step(g, w, dt, t) { if (t >= 1.6 && t - dt < 1.6) g.snd.fxPlay('coin'); for (const q of [2.3, 2.75]) if (t >= q && t - dt < q) g.snd.fxPlay('clap'); }, draw(g, w, t) { later(g, w, { eye: [4.75, 2.05, -1.1], to: [5.08, 1.66, 3.0], fov: 41 }); w.who('kenji', 4.5, 1.2, .3, { l: t > 2.1 ? [-.12, -.05, 1] : [.2, -.9, .2], r: t > 2.1 ? [.12, -.05, 1] : [-.2, -.9, .2], lean: t < 1.6 ? 0 : -.35 * smooth(t, 3, 3.5) }); } },
     talk(FM.shirt ? N.shirt : N.auntie, { draw(g, w) { counter(g, w, FM.light(9.4)); } }),
     talk(N.kenji, { draw(g, w, t) { later(g, w, { eye: [2.6, 1.95, 7.6], to: [-.42, 1.5, 4.5], fov: 34 }); carried(w, { turn: -.55 * smooth(t, .5, 1.1), nod: .12 }); w.who('kenji', -1.25, 5.0, 1.75, { l: [.12, -.95, .22], r: [-.12, -.95, .22], nod: -.12, lean: -.5 * Math.exp(-(((t - .5) / .25) ** 2)) }); } }),

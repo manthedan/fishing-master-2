@@ -131,7 +131,7 @@
     },
     draw_vs() {
       const w = this.world, { kind, lb } = this.bout, sp = FM.SPECIES[kind], t = this.t, off = this.corners(t);
-      FM.drawFree(this.R, w.master, M.mul(M.move(-1.12 - off, -1.0, 0), M.ry(.3), M.scale(2.5)), { left: [-.16, .27, .2], right: [.16, .31, .22], nod: .04, lean: Math.sin(t * 2) * .01 });
+      FM.drawFree(this.R, w.master, M.put(-1.12 - off, -1.0, 0, .3, 0, 2.5), { left: [-.16, .27, .2], right: [.16, .31, .22], nod: .04, lean: Math.sin(t * 2) * .01 });
       const len = kind === 'vend' ? 1.62 : kind === 'mola' ? 1.5 : 2.2; w.drawCatch(sp.model, [1.2 + off, kind === 'vend' ? 0 : .5, 0], kind === 'vend' ? [-.35, 0, 1] : [-1, .12, .42], len, { speed: 6, swim: .7 });
       this.hud.versus(kind, lb, t);
     },

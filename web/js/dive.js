@@ -69,13 +69,13 @@
 
   // The pier at half past nine, seen along its edge. The turtle has stopped for a rest, which was a mistake.
   const DAY = () => FM.light(9.4), SIDE = { eye: [4.5, 2.05, 6.7], to: [-.3, 1.62, 4.25], fov: 43 }, ROW = { eye: [5.5, 2.05, 5.7], to: [-.2, 1.62, 4.2], fov: 41 }, FRONT = { eye: [4.9, 2.6, 11.6], to: [.1, 1.62, 5.6], fov: 40 };
-  const harbour = (g, w, cam, L = DAY()) => { at(w, cam, L); w.birds(5, -30, 1, 4); w.drawHarbor({ stall: M.mul(M.move(-4.6, 1, -4.4), M.ry(.35)), palms: [[-7.4, -8.4, .3, 1.1], [6.4, -8, 2.5]], torches: L.moon ? [[-3.2, 6.3], [3.6, 6.3]] : [], strings: L.moon ? [[[-7, 4.2, 1], [7, 4.4, 1], 13]] : [], lit: !!L.moon, land: true }); };
+  const harbour = (g, w, cam, L = DAY()) => { at(w, cam, L); w.birds(5, -30, 1, 4); w.drawHarbor({ stall: M.put(-4.6, 1, -4.4, .35), palms: [[-7.4, -8.4, .3, 1.1], [6.4, -8, 2.5]], torches: L.moon ? [[-3.2, 6.3], [3.6, 6.3]] : [], strings: L.moon ? [[[-7, 4.2, 1], [7, 4.4, 1], 13]] : [], lit: !!L.moon, land: true }); };
   const HOLDS = { l: [.02, -.12, 1], r: [-.02, -.12, 1] }; // both hands on a camera
   const flash = (w, p, t, every = .8) => { const q = t % every; if (!calm && q < .1) { shine(w, p, 1.3, [.8, .8, .75]); shine(w, p, .5, [1, 1, 1]); lights(w); } };
   const bob = (w, x, y, z, face, t, o = {}) => { const b = w.who('bob', x, z, face, { ...HOLDS, lean: -.18 + Math.sin(t * 2.6) * .06, nod: .1, ...o }, y), p = M.at(b.body, [0, 1.24, .58]); w.R.draw(w.deep.camera, { m: M.mul(b.body, M.move(0, 1.24, .56)) }); return p; };
-  const turtle = (w, x, y, z, face, { nod = 0, slap = .15, other = .15 } = {}) => w.honu.draw(M.mul(M.move(x, y, z), M.ry(face), M.rx(-nod)), slap, FM.T.honu, other);
+  const turtle = (w, x, y, z, face, { nod = 0, slap = .15, other = .15 } = {}) => w.honu.draw(M.put(x, y, z, face, -nod), slap, FM.T.honu, other);
   const shutter = every => (g, w, dt, t) => { if (Math.floor(t / every) !== Math.floor((t - dt) / every)) g.snd.fxPlay('shutter'); };
-  const SAT = { left: [.26, .2, .22], right: [-.26, .2, .22] }, post = (w, x, z, y = 1, row = 0, W = 1.5) => { w.R.draw(w.shore.torch, { m: M.mul(M.move(x, y - .1, z), M.scale(.7, .74, .7)) }); board(w, row, [x, y + 1.08, z + .1], W); };
+  const SAT = { left: [.26, .2, .22], right: [-.26, .2, .22] }, post = (w, x, z, y = 1, row = 0, W = 1.5) => { w.R.draw(w.shore.torch, { m: M.put(x, y - .1, z, 0, 0, .7, .74, .7) }); board(w, row, [x, y + 1.08, z + .1], W); };
   const PROLOGUE = [
     { len: 4.6, say: FM.PROLOGUE.monday, start(g) { g.snd.level('sea', .16); g.snd.music('harbor'); }, step: shutter(.8), draw(g, w, t) { harbour(g, w, SIDE); turtle(w, 0, 1.12, 3.3, 0, { nod: -.05 }); flash(w, bob(w, .15, 1, 5.15, PI, t), t); } },
     talk(FM.PROLOGUE.bob, { step: shutter(.55), draw(g, w, t) { const a = t * 1.1; harbour(g, w, { eye: [3.7, 1.95, 6.9], to: [-.1, 1.42, 4.2], fov: 40 }); turtle(w, 0, 1.12, 3.3, 0, { nod: -.06, slap: .1 }); flash(w, bob(w, Math.sin(a) * .55, 1, 4.95 + Math.cos(a * 1.7) * .2, PI + Math.sin(a) * .25, t, { side: Math.sin(a * 2) * .2, lean: -.45 + Math.sin(a * 1.3) * .2 }), t, .55); } }),
@@ -89,7 +89,7 @@
     { len: 2.8, soft: true, draw(g, w, t) { harbour(g, w, ASIDE); w.chairAt(0, 4.15, 0); w.free(0, 4.15, 0, { ...SAT, turn: .7 - smooth(t, 1.2, 2) * .7, nod: .22 }); turtle(w, 1.7, 1.12, 4.7, 1.6); } },
     talk(FM.PROLOGUE.chair, { len: 4.4, draw(g, w, t) { harbour(g, w, ASIDE); w.chairAt(0, 4.15, 0); w.free(0, 4.15, 0, SAT); turtle(w, 1.7, 1.12, 4.7, 1.6 - smooth(t, .2, 1.6) * 2.7, { nod: .1 }); } }),
     { len: 6.4, say: FM.PROLOGUE.once, start(g) { g.snd.music('later'); g.snd.level('sea', .22); }, step(g, w, dt, t) { if (t >= 3.5 && t - dt < 3.5) { g.snd.fxPlay('splash', 1.2); w.splash([0, .1, 9.4], 1.5, 90); } },
-      draw(g, w, t) { harbour(g, w, { eye: [5.6, 2.1, 13.6], to: [-.3, 1.5, 6.4], fov: 40 }, FM.NIGHT); w.drawRings(); const z = 4.6 + t * 1.05, dip = Math.max(0, t - 2.6), y = 1.24 - dip * dip * 1.7; if (y > -3.4) rider(w, M.mul(M.move(0, y, z), M.rx(Math.min(1, dip * .75))), { beat: t * 5, stroke: .4, rod: true, sway: Math.sin(t * 2) * .4 }); w.drawSpray([.7, .8, 1]); } },
+      draw(g, w, t) { harbour(g, w, { eye: [5.6, 2.1, 13.6], to: [-.3, 1.5, 6.4], fov: 40 }, FM.NIGHT); w.drawRings(); const z = 4.6 + t * 1.05, dip = Math.max(0, t - 2.6), y = 1.24 - dip * dip * 1.7; if (y > -3.4) rider(w, M.put(0, y, z, 0, Math.min(1, dip * .75)), { beat: t * 5, stroke: .4, rod: true, sway: Math.sin(t * 2) * .4 }); w.drawSpray([.7, .8, 1]); } },
   ];
   const ASIDE = { eye: [3.9, 1.8, 7.9], to: [.72, 1.4, 4.35], fov: 33 };
   FM.PIER = { harbour, bob, turtle, flash, shutter, post, SAT, SIDE, ROW, FRONT, ASIDE }; // he comes back to it, in caught.js
@@ -210,7 +210,7 @@
     // The toll: one pearl. The bar goes up as he comes, because nobody has ever not paid.
     toll(s) {
       const w = this.world, { R, deep: D, t } = w, y = -WAY.gap(FM.TOLL) + .1, at = WAY.at(FM.TOLL, 5, y); R.draw(D.booth.hut, { m: M.move(...at), tint: [1.4, 1.4, 1.5] }); R.draw(D.booth.bar, { m: M.mul(M.move(at[0] - .7, at[1] + 1.25, at[2]), M.rz(-1.35 * smooth(s, FM.TOLL - 15, FM.TOLL - 5))), tint: [1.5, 1.4, 1.4] });
-      board(w, 3, [at[0], at[1] + 3.4, at[2] + 1.2], 2.6); R.draw(D.moray, { m: M.mul(M.move(at[0] - .35, at[1] + 1.95, at[2] + .7), M.ry(-.5), M.rx(-.5 + Math.sin(t * 2) * .08), M.scale(2.6)), bend: [.05, 6, t * 3, 0], tint: [1.6, 1.5, 1.4] });
+      board(w, 3, [at[0], at[1] + 3.4, at[2] + 1.2], 2.6); R.draw(D.moray, { m: M.put(at[0] - .35, at[1] + 1.95, at[2] + .7, -.5, -.5 + Math.sin(t * 2) * .08, 2.6), bend: [.05, 6, t * 3, 0], tint: [1.6, 1.5, 1.4] });
     },
     // Whoever it is swims along for a while, or flies, or holds on to the chair.
     meet(g, w, D, s, r, him) {

@@ -48,7 +48,10 @@
     move: (x, y, z) => [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 1],
     scale: (x, y = x, z = x) => [x, 0, 0, 0, 0, y, 0, 0, 0, 0, z, 0, 0, 0, 0, 1],
     // A place to stand: where, which way it faces, how far it leans over, and how large it is.
-    put: (x, y, z, face = 0, lean = 0, size = 1) => M.mul(M.move(x, y, z), M.ry(face), M.rx(lean), M.scale(size)),
+    put(x, y, z, face = 0, lean = 0, w = 1, h = w, d = w) {
+      const c = Math.cos(face), s = Math.sin(face), a = Math.cos(lean), b = Math.sin(lean);
+      return [c * w, 0, -s * w, 0, s * b * h, a * h, c * b * h, 0, s * a * d, -b * d, c * a * d, 0, x, y, z, 1];
+    },
     rx(a) { const c = Math.cos(a), s = Math.sin(a); return [1, 0, 0, 0, 0, c, s, 0, 0, -s, c, 0, 0, 0, 0, 1]; },
     ry(a) { const c = Math.cos(a), s = Math.sin(a); return [c, 0, -s, 0, 0, 1, 0, 0, s, 0, c, 0, 0, 0, 0, 1]; },
     rz(a) { const c = Math.cos(a), s = Math.sin(a); return [c, s, 0, 0, -s, c, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]; },

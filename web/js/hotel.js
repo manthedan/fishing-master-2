@@ -96,9 +96,9 @@
   }
   function clocks() { const m = new FM.Mesh(); m.poly([[-.5, .5, 0], [.5, .5, 0], [.5, -.5, 0], [-.5, -.5, 0]], [0, 0, 1]); return m; }
   function trophy() { // the one that did not get away
-    const m = new FM.Mesh(), rub = [.2, .34, .24]; m.loft([[0, .5, .62], [.08, .44, .56]], 8, { m: M.rx(PI / 2), col: WOOD }); m.loft([[-.3, .13, .17], [-.12, .12, .14], [.3, .13, .15], [.32, .1, .12]], 8, { m: M.move(0, .02, .2), col: rub }).loft([[0, .12, .1], [.26, .11, .1], [.34, .04]], 8, { m: M.mul(M.move(0, -.24, .22), M.rx(PI / 2)), col: rub }).box(0, -.5, .1, .4, .1, .03, GOLD); return m;
+    const m = new FM.Mesh(), rub = [.2, .34, .24]; m.loft([[0, .5, .62], [.08, .44, .56]], 8, { m: M.rx(PI / 2), col: WOOD }); m.loft([[-.3, .13, .17], [-.12, .12, .14], [.3, .13, .15], [.32, .1, .12]], 8, { m: M.move(0, .02, .2), col: rub }).loft([[0, .12, .1], [.26, .11, .1], [.34, .04]], 8, { m: M.put(0, -.24, .22, 0, PI / 2), col: rub }).box(0, -.5, .1, .4, .1, .03, GOLD); return m;
   }
-  function slippers() { const m = new FM.Mesh(), c = [.7, .1, .16]; for (const s of [-1, 1]) m.box(s * .07, .012, 0, .1, .024, .27, [.86, .72, .5]).loft([[0, .056, .055, .0], [.12, .054, .035, 0]], 8, { m: M.mul(M.move(s * .07, .02, -.02), M.rx(PI / 2), M.ry(PI)), col: c }); return m; }
+  function slippers() { const m = new FM.Mesh(), c = [.7, .1, .16]; for (const s of [-1, 1]) m.box(s * .07, .012, 0, .1, .024, .27, [.86, .72, .5]).loft([[0, .056, .055, .0], [.12, .054, .035, 0]], 8, { m: M.mul(M.put(s * .07, .02, -.02, 0, PI / 2), M.ry(PI)), col: c }); return m; }
   function tie() { // for a marlin: the neck is just behind the gills
     const m = new FM.Mesh(), stripe = j => j % 2 ? [.95, .95, .95] : [.6, .6, .66], T = M.rx(PI / 2); m.loft([[.165, .06, .1, .11], [.19, .058, .095, .108]], 12, { m: T, col: [1, 1, 1] });
     const rows = [[.2, .02], [.165, .013], [.1, .02], [.03, .025], [-.04, .03], [-.11, .034], [-.15, .003]]; m.grid(rows.map(([z, w]) => [-1, 0, 1].map(i => [i * w, -.108 - (i ? 0 : .006), z])), { ref: j => [0, 0, rows[j][0]], col: stripe }); return m;
@@ -125,7 +125,7 @@
   }
 
   function scale() { // for weighing what has been caught. The chair is not deducted
-    const m = new FM.Mesh(), flat = M.mul(M.move(0, 2.9, .1), M.rx(PI / 2)); for (const s of [-1, 1]) m.box(s * 1.15, 1.65, 0, .13, 3.3, .13, RED).box(s * 1.15, .06, 0, .46, .12, .9, WOOD); m.box(0, 3.36, 0, 2.8, .14, .16, RED).box(0, 3.47, 0, 3.1, .08, .3, TILE);
+    const m = new FM.Mesh(), flat = M.put(0, 2.9, .1, 0, PI / 2); for (const s of [-1, 1]) m.box(s * 1.15, 1.65, 0, .13, 3.3, .13, RED).box(s * 1.15, .06, 0, .46, .12, .9, WOOD); m.box(0, 3.36, 0, 2.8, .14, .16, RED).box(0, 3.47, 0, 3.1, .08, .3, TILE);
     m.loft([[-.06, .36], [.05, .36], [.051, .31], [.04, .005]], 18, { m: flat, col: j => j > 1 ? [1.15, 1.12, 1.02] : GOLD }); for (let i = 0; i < 12; i++) m.box(0, .25, .062, .016, .06, .01, [.1, .08, .1], { m: M.mul(M.move(0, 2.9, .1), M.rz(i * PI / 6)) });
     return m.box(0, .1, .07, .022, .24, .01, RED, { m: M.mul(M.move(0, 2.9, .1), M.rz(-2.35)) }).box(0, 2.5, .1, .05, .16, .05, [.7, .72, .76]);
   }

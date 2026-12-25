@@ -204,7 +204,7 @@
       for (let i = 0; i < 9; i++) { const z = -8.5 + i * 2 + Math.sin(t * .4 + i * 2) * .5, x = -6 - i % 3 * 2, q = .3 + (i * 7 % 5) * .13; d.quad([x, 3.1, z], [x, 3.1, z + q], [x, -5, z + q + 2.6], [x, -5, z + 1.9], [0, 0, 1, 1], [.05, .12, .15], [0, 0, 0]); }
       R.flush(d, { kind: 2, blend: 2, aff: 0 });
       const c = this.done && s.done === 'gone' ? Math.max(0, 1 - this.wait) * .3 : s.closeness(), gap = len * .47 + (1 - c) * (4.5 + len), wob = Math.sin(t * 3) * .1 * (1 - c);
-      if (!(this.done && s.done === 'hooked')) R.draw(w.lure, { m: M.mul(M.move(0, Math.sin(t * 5) * .05, 0), M.ry(Math.PI), M.rz(t * 3), M.scale(.55)) });
+      if (!(this.done && s.done === 'hooked')) R.draw(w.lure, { m: M.mul(M.put(0, Math.sin(t * 5) * .05, 0, Math.PI), M.rz(t * 3), M.scale(.55)) });
       w.line([0, 0, -.2], [-.4, 1.6, -9], 0);
       const pull = this.done && s.done === 'hooked' ? this.wait * 6 : 0;
       w.drawCatch(sp.model, [-.05 + pull * .3, wob - pull * .15, gap + pull], s.kind === 'vend' ? [1, 0, -.3] : this.done && s.done === 'gone' ? [-.6, -.3, 1] : pull ? [.5, -.1, 1] : [0, .04 * Math.sin(t * 2), -1], len, { speed: 7 + c * 9 });
@@ -315,7 +315,7 @@
       w.drawCatch(f.sp.model, p, f.kind === 'vend' ? [.35, 0, 1] : head, len, { roll: 1.05 + flop + kick * 5, swim: .8 + kick, speed: 10 });
       const mouth = this.mouth(p, head, len), m = w.drawMaster(boat, { lift: .8, swing: -.15, lean: -.3, nod: .3, load: .45, crank: 0, pull: mouth }); w.line(m.tip, mouth, .1);
       const beat = c.when(clamp(c.next, 0, 2)) - c.t, up = c.done ? (this.wait < .12 ? -.35 : .25) : clamp(1 - beat / (c.iv * .8)) * 1.35 * (beat > .05 ? 1 : 0) - .2;
-      w.honu.draw(M.mul(M.move(1.45, seaH(1.45, 5.7, t) + .12, 5.7), M.ry(.12), M.rx(-.18)), up, FM.T.honu);
+      w.honu.draw(M.put(1.45, seaH(1.45, 5.7, t) + .12, 5.7, .12, -.18), up, FM.T.honu);
       w.drawSpray(V.lerp([1, 1, 1], L.hor, .3)); if (!c.done) this.hud.count(c, t); this.hud.captions(dt, 84);
     }
 
