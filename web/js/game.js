@@ -142,10 +142,7 @@
       if (!this.trail.length || this.dist - this.trail[0].d > 1.4) { this.trail.unshift({ x: sx, z: sz, d: this.dist }); this.trail.length = Math.min(this.trail.length, 40); }
       if (tr.speed > 10) for (const s of [-1, 1]) w.spray([tr.x + dx * 6 - dz * s * 1.5, .5, tr.z + dz * 6 + dx * s * 1.5], [-dz * s * 3 + dx * 5, 2.5 + Math.random() * 2, dx * s * 3 + dz * 5], .7, 1, .6);
       if (this.pod && (this.pod.t += dt) > 7) this.pod = null;
-      for (const e of tr.events.splice(0)) {
-        if (e.type === 'tooFast') this.say('tooFast', 1.4, true);
-        if (e.type === 'bite') { this.enter('strike', e); return; }
-      }
+      tr.read({ tooFast: () => this.say('tooFast', 1.4, true), bite: e => this.enter('strike', e) });
     }
     get bowAt() { return this.day.rain ? this.day.rain + 1.9 : 15.7; } // when the rainbow is brightest
     draw_troll(dt) {
@@ -181,12 +178,12 @@
     step_strike(dt, i) {
       const s = this.strike, w = this.world; s.step(dt, i);
       if (Math.random() < dt * 26) w.spray([(Math.random() - .5) * .3, .1, .35], [0, .7 + Math.random() * .6, 1.6 + Math.random()], .12 + Math.random() * .16, 1, 1.4, -.5);
-      for (const e of s.events.splice(0)) {
-        if (e.type === 'bite') { this.say('bite', .8); this.snd.fxPlay('hit'); }
-        if (e.type === 'early' || e.type === 'late') { this.say(e.type, 1.3, true); this.snd.fxPlay('rude'); }
-        if (e.type === 'hooked') { this.say(e.perfect ? 'perfect' : 'hooked', 1.8); this.snd.fxPlay('splash', 1); this.snd.fxPlay('start'); this.done = true; }
-        if (e.type === 'gone') { this.say('gone', 2, true); this.chat('gone', true); this.snd.fxPlay('lost'); this.done = true; }
-      }
+      const missed = e => { this.say(e.type, 1.3, true); this.snd.fxPlay('rude'); };
+      s.read({
+        bite: () => { this.say('bite', .8); this.snd.fxPlay('hit'); }, early: missed, late: missed,
+        hooked: e => { this.say(e.perfect ? 'perfect' : 'hooked', 1.8); this.snd.fxPlay('splash', 1); this.snd.fxPlay('start'); this.done = true; },
+        gone: () => { this.say('gone', 2, true); this.chat('gone', true); this.snd.fxPlay('lost'); this.done = true; },
+      });
       if (this.done && (this.wait += dt) > (s.done === 'hooked' ? .85 : 2)) {
         const { boss } = FM.SPECIES[s.kind];
         if (s.done === 'hooked') this.enter(boss || !this.card.seen[s.kind] ? 'vs' : 'fight', { kind: s.kind, lb: this.lb, perfect: s.perfect });
@@ -226,25 +223,23 @@
       this.snd.level('reel', f.phase.name !== 'jump' && Math.abs(f.out) > .4 ? (f.out > 0 ? .5 : .2) : 0, clamp(Math.abs(f.out) * .2 + .4, .5, 3));
       this.quiet -= dt; this.bow = ease(this.bow, this.bowTo, 9, dt);
       if (f.kiaiOn > 0) for (let k = 0; k < 2; k++) { const a = Math.random() * 6.28; w.spray([Math.cos(a) * .7, 1 + Math.random(), .4 + Math.sin(a) * .7], [-Math.sin(a) * 1.6, 2.2, Math.cos(a) * 1.6], .085, 3, .9, -1); }
-      for (const e of f.events.splice(0)) this.fightEvent(e, f, w);
+      const talk = (n, now) => { if (now || this.quiet < 0) { this.quiet = 5; this.chat(n, true); } }, away = f.phase.dir < 0 ? 'right' : 'left', drags = e => { talk(e.type); this.tell(`He pulls ${f.phase.dir < 0 ? 'left' : 'right'}. Lean ${away}${e.type === 'run' ? ', and do not reel' : ''}.`); };
+      f.read({
+        run: drags, surge: drags, rest: () => { talk(f.sp.shy ? 'mola' : f.sp.calm ? 'machine' : 'rest'); this.tell(f.sp.shy ? 'He has not noticed. Reel a little, then rest.' : f.sp.calm ? 'It is not fighting. Reel.' : 'He is resting. Reel!'); },
+        henka: () => { this.say('henka', 1.3, true); talk('henka', true); this.snd.fxPlay('clap'); this.tell(`He sidestepped. Lean ${away}.`); },
+        dive: () => { this.say('dive', 1.2, true); talk('dive'); },
+        jump: () => { this.say('warn', .9, true); talk('warn', true); },
+        leap: () => { this.wipe = 0; this.snd.fxPlay('splash', 1.3); w.splash(this.stage(0).back, 1.2, 80); },
+        bow: ({ deg }) => {
+          const back = deg === 45 && (f.sp.boss || Math.random() < .3), n = 'bow' + deg; this.nod = back;
+          this.say(n, 1.3, deg === 15); talk(back ? 'returned' : f.points === 1500 ? 'enough' : n, true); this.snd.fxPlay(deg ? 'bow' : 'rude'); this.bowTo = deg / 45;
+        },
+        kiai: () => { this.say('kiai', 1.1); this.chat('kiai', true); this.snd.fxPlay('kiai'); this.cut = { who: 'him', t: 0 }; },
+        seesBoat: () => { this.say('seesBoat', 1.3); talk('seesBoat', true); },
+        over: e => { this.snd.level('reel', 0); if (e.how === 'alongside') this.enter('count'); else this.enter('lost', e); },
+      });
       const at = this.fishSpot();
       if (at.y > -.7 && f.phase.name !== 'jump' && Math.random() < dt * (4 + f.pullNow * 14)) w.splash([at.p[0], at.top, at.p[2]], .35 + f.pullNow * .4, 5);
-    }
-    fightEvent(e, f, w) {
-      const talk = n => { if (this.quiet < 0) { this.quiet = 5; this.chat(n, true); } };
-      if (e.type === 'rest' && f.sp.calm) { talk(f.sp.shy ? 'mola' : 'machine'); this.tell(f.sp.shy ? 'He has not noticed. Reel a little, then rest.' : 'It is not fighting. Reel.'); }
-      else if (e.type === 'run' || e.type === 'surge' || e.type === 'rest') { talk(e.type); this.tell(e.type === 'rest' ? 'He is resting. Reel!' : `He pulls ${f.phase.dir < 0 ? 'left. Lean right' : 'right. Lean left'}${e.type === 'run' ? ', and do not reel.' : '.'}`); }
-      if (e.type === 'henka') { this.say('henka', 1.3, true); this.chat('henka', true); this.quiet = 5; this.snd.fxPlay('clap'); this.tell(`He sidestepped. Lean ${f.phase.dir < 0 ? 'right' : 'left'}.`); }
-      if (e.type === 'dive') { this.say('dive', 1.2, true); talk('dive'); }
-      if (e.type === 'jump') { this.say('warn', .9, true); this.chat('warn', true); this.quiet = 5; }
-      if (e.type === 'leap') { this.wipe = 0; this.snd.fxPlay('splash', 1.3); w.splash(this.stage(0).back, 1.2, 80); }
-      if (e.type === 'bow') {
-        const back = e.deg === 45 && (f.sp.boss || Math.random() < .3), n = 'bow' + e.deg; this.nod = back;
-        this.say(n, 1.3, e.deg === 15); this.chat(back ? 'returned' : f.points === 1500 ? 'enough' : n, true); this.quiet = 5; this.snd.fxPlay(e.deg ? 'bow' : 'rude'); this.bowTo = e.deg / 45;
-      }
-      if (e.type === 'kiai') { this.say('kiai', 1.1); this.chat('kiai', true); this.snd.fxPlay('kiai'); this.cut = { who: 'him', t: 0 }; }
-      if (e.type === 'seesBoat') { this.say('seesBoat', 1.3); this.chat('seesBoat', true); this.quiet = 5; }
-      if (e.type === 'over') { this.snd.level('reel', 0); if (e.how === 'alongside') this.enter('count'); else this.enter('lost', e); }
     }
     leaping() { const p = this.fight.phase; return p.name === 'jump' && p.age > WARN - .05; }
     stage(s) { const L = FM.fishLength(this.fight.kind, this.fight.lb), dist = 5.5 + L * 1.25; return FM.leap(FM.coverCam(M.move(0, .1, 0)), s, L, { dist, sx: dist * .275, high: 1.7 + L * .55, nod: this.nod ? Math.exp(-(((s - .62) / .13) ** 2)) * .9 : 0 }); }
@@ -289,12 +284,11 @@
     step_count(dt, i) {
       const c = this.count, w = this.world; c.step(dt, i);
       if (Math.random() < dt * 5) w.splash([-.6 + Math.random(), .1, 5.2], .3, 5);
-      for (const e of c.events.splice(0)) {
-        if (e.type === 'knock') this.snd.fxPlay('clap');
-        if (e.type === 'slap') { this.snd.fxPlay('slap'); w.splash([2.4, .1, 5.8], .35, 14); }
-        if (e.type === 'count') { this.say('count' + e.n, .6); this.snd.fxPlay('good', e.n); if (e.n === 3) { this.done = true; this.snd.fxPlay('bell'); this.land(); } }
-        if (e.type === 'kick') { this.say('kick' + e.at, 1.6); this.chat('kick', true); this.snd.fxPlay('kick'); w.splash([-.7, .1, 4.9], .7, 44); this.done = true; }
-      }
+      c.read({
+        knock: () => this.snd.fxPlay('clap'), slap: () => { this.snd.fxPlay('slap'); w.splash([2.4, .1, 5.8], .35, 14); },
+        count: ({ n }) => { this.say('count' + n, .6); this.snd.fxPlay('good', n); if (n === 3) { this.done = true; this.snd.fxPlay('bell'); this.land(); } },
+        kick: e => { this.say('kick' + e.at, 1.6); this.chat('kick', true); this.snd.fxPlay('kick'); w.splash([-.7, .1, 4.9], .7, 44); this.done = true; },
+      });
       if (!this.done) return;
       this.wait += dt;
       if (c.done === 'win' && this.wait > .8 && !this.told) { this.told = true; this.say('win', 1.4); this.snd.fxPlay('bell'); }

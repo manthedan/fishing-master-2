@@ -24,11 +24,11 @@
         if (this.over > 3.6 || i.go && this.over > 1.5) this.enter('troll'); return;
       }
       if (i.tap && ex.t < ex.lead - ex.slop) { this.nap = ex.done = true; this.over = .5; this.hud.call = null; }
-      for (const e of ex.events.splice(0)) {
-        if (e.type === 'bar') { this.snd.bar(e.n, ex.iv); if (e.n) this.tell(ex.moves[e.n - 1]); if (e.n === 5) this.chat('taiso'); }
-        if (e.type === 'move') { if (e.hit) { this.mine = { dir: e.dir, t: 0 }; this.snd.fxPlay('good', ex.hits % 3 + 1); } else this.snd.fxPlay('rude'); }
-        if (e.type === 'over') this.over = .01;
-      }
+      ex.read({
+        bar: ({ n }) => { this.snd.bar(n, ex.iv); if (n) this.tell(ex.moves[n - 1]); if (n === 5) this.chat('taiso'); },
+        move: ({ dir, hit }) => { if (hit) { this.mine = { dir, t: 0 }; this.snd.fxPlay('good', ex.hits % 3 + 1); } else this.snd.fxPlay('rude'); },
+        over: () => { this.over = .01; },
+      });
     },
     draw_taiso(dt) {
       const w = this.world, R = this.R, ex = this.ex, s = w.shore, n = ex.moves.length, m = clamp(Math.floor((this.tick - ex.lead + .3) / ex.iv), 0, n - 1), q = (this.tick - ex.when(m) + .3) / ex.iv, k = q < 0 || q > 1 ? 0 : smooth(q / .26) * (1 - smooth((q - .74) / .26));

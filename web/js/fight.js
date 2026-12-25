@@ -31,11 +31,18 @@
   const TUNE = FM.TUNE = { reel: 6, saw: { surge: .62, run: .1 }, mend: .024 };
   const BOAT_SIDE = 7, SPOOL = 420, MANNERS = 1500; // the most that bowing can earn on one fish
 
+  // What all the rule books have in common: a clock, notes in `events`, and somebody who listens for them.
+  FM.Rules = class {
+    constructor(o) { Object.assign(this, { t: 0, events: [], done: null }, o); }
+    note(type, o) { this.events.push({ type, ...o }); }
+    read(on) { for (const e of this.events.splice(0)) on[e.type]?.(e); }
+  };
+
   // ---------- Trolling ----------
 
-  FM.Troll = class {
+  FM.Troll = class extends FM.Rules {
     constructor(rand = Math.random, waters = FM.WATERS) {
-      Object.assign(this, { rand, waters, x: 0, z: 0, head: 0, speed: 8, schools: [], over: 0, target: null, events: [], big: false });
+      super({ rand, waters, x: 0, z: 0, head: 0, speed: 8, schools: [], over: 0, target: null, big: false });
       for (let i = 0; i < 3; i++) this.spawn(i);
     }
     // head 0 points the bow at -z. Turning right adds to it.
@@ -62,19 +69,18 @@
         if (Math.hypot(s.x - lx, s.z - lz) < 17) near = s;
         else if (far > 260 || behind && far > 90) this.spawn(i, FM.SPECIES[s.kind].boss || s.kind === 'vend' ? s.kind : undefined); // those two wait for him
       });
-      if (near && this.speed > 11) { if (this.target !== 'fast') { this.target = 'fast'; this.events.push({ type: 'tooFast' }); } this.over = 0; return; }
+      if (near && this.speed > 11) { if (this.target !== 'fast') { this.target = 'fast'; this.note('tooFast'); } this.over = 0; return; }
       this.target = near;
       this.over = near ? this.over + dt : 0;
-      if (this.over > .7) { this.over = 0; this.schools.splice(this.schools.indexOf(near), 1); if (!this.big) this.spawn(this.schools.length); this.events.push({ type: 'bite', kind: near.kind }); }
+      if (this.over > .7) { this.over = 0; this.schools.splice(this.schools.indexOf(near), 1); if (!this.big) this.spawn(this.schools.length); this.note('bite', { kind: near.kind }); }
     }
   };
 
   // ---------- The strike ----------
 
-  FM.Strike = class {
+  FM.Strike = class extends FM.Rules {
     constructor(kind, rand = Math.random) {
-      Object.assign(this, { kind, rand, t: 0, chances: 2, state: 'follow', events: [], done: null, held: true });
-      this.window = FM.SPECIES[kind].boss ? .62 : .78;
+      super({ kind, rand, chances: 2, held: true, window: FM.SPECIES[kind].boss ? .62 : .78 });
       this.plan(2.1);
     }
     plan(lead) { this.at = this.t + lead + this.rand() * 1.8; this.feint = this.t + lead * .55; this.state = 'follow'; }
@@ -88,15 +94,15 @@
       if (this.done) return;
       this.t += dt;
       const press = input.tap ?? (input.reel && !this.held); this.held = input.reel;
-      if (this.state === 'follow' && this.t >= this.at) { this.state = 'bite'; this.events.push({ type: 'bite' }); }
+      if (this.state === 'follow' && this.t >= this.at) { this.state = 'bite'; this.note('bite'); }
       if (press) {
-        if (this.state === 'bite') { this.done = 'hooked'; this.perfect = this.t - this.at < .3; this.events.push({ type: 'hooked', perfect: this.perfect }); }
+        if (this.state === 'bite') { this.done = 'hooked'; this.perfect = this.t - this.at < .3; this.note('hooked', { perfect: this.perfect }); }
         else this.miss('early');
       } else if (this.state === 'bite' && this.t > this.at + this.window) this.miss('late');
     }
     miss(why) {
-      if (--this.chances) { this.events.push({ type: why }); this.plan(1.5); }
-      else { this.done = 'gone'; this.events.push({ type: 'gone' }); }
+      if (--this.chances) { this.note(why); this.plan(1.5); }
+      else { this.done = 'gone'; this.note('gone'); }
     }
   };
 
@@ -105,13 +111,13 @@
   const WARN = .85, APEX = 1.0, LEAP = 2.1; // seconds: rising, top of the jump, whole jump
   FM.JUMP = { WARN, APEX, LEAP };
 
-  FM.Fight = class {
+  FM.Fight = class extends FM.Rules {
     // gear: what Auntie's shop changes. wear, reel and lean multiply; spirit is where the gauge starts.
     constructor(kind, lb, rand = Math.random, perfect = false, gear = {}) {
       const sp = FM.SPECIES[kind];
-      Object.assign(this, {
-        kind, lb, rand, sp, t: 0, line: mix(...sp.line, rand()), stam: kind === 'vend' ? 0 : perfect ? 90 : 100, pullNow: .5, load: .5, wear: 0, slack: 0,
-        rod: .2, swing: 0, x: 0, depth: 3, drag: 3, out: 0, kiaiOn: 0, bows: [], rude: 0, points: 0, events: [], over: null, last: 'run', y0: 0, kicks: 0,
+      super({
+        kind, lb, rand, sp, line: mix(...sp.line, rand()), stam: kind === 'vend' ? 0 : perfect ? 90 : 100, pullNow: .5, load: .5, wear: 0, slack: 0,
+        rod: .2, swing: 0, x: 0, depth: 3, drag: 3, out: 0, kiaiOn: 0, bows: [], rude: 0, points: 0, over: null, last: 'run', y0: 0, kicks: 0,
         gear: { wear: 1, reel: 1, lean: 1, spirit: 25, ...gear },
       });
       this.kiai = this.gear.spirit;
@@ -120,7 +126,7 @@
     set(name, t) {
       const sidestep = (name === 'run' || name === 'surge') && this.rand() < (this.sp.henka || 0) ? .9 + this.rand() * .5 : 0;
       this.phase = { name, t: Math.max(t, sidestep && sidestep + 1.4), len: t, age: 0, sidestep, since: 0, dir: this.x > .5 ? -1 : this.x < -.5 ? 1 : this.rand() < .5 ? -1 : 1 };
-      this.events.push({ type: name });
+      this.note(name);
     }
 
     next() {
@@ -136,14 +142,14 @@
       if (this.over || !(dt > 0)) return;
       const p = this.phase, sp = this.sp, vigour = .5 + .5 * this.stam / 100, was = this.rod;
       this.t += dt; p.t -= dt; p.age += dt;
-      if (p.sidestep && p.age > p.sidestep) { p.sidestep = 0; p.since = p.age; p.dir *= -1; this.events.push({ type: 'henka' }); }
+      if (p.sidestep && p.age > p.sidestep) { p.sidestep = 0; p.since = p.age; p.dir *= -1; this.note('henka'); }
 
       // His hands: y raises or lowers the rod, x swings it.
       this.rod = input.y ? clamp(this.rod + input.y * 2.8 * dt, -1, 1) : ease(this.rod, .15, 1.1, dt);
       this.swing = ease(this.swing, input.x, 5, dt);
       const raise = Math.max(0, this.rod - was) / dt, wind = Math.max(0, was - this.rod) / dt;
       if (this.kiaiOn > 0) this.kiaiOn -= dt;
-      if (input.kiai && this.kiai >= 100) { this.kiai = 0; this.kiaiOn = 5; this.events.push({ type: 'kiai' }); }
+      if (input.kiai && this.kiai >= 100) { this.kiai = 0; this.kiaiOn = 5; this.note('kiai'); }
 
       // What the fish is doing.
       const leaping = p.name === 'jump' && p.age > WARN, hard = p.name === 'run' || p.name === 'dive' || p.name === 'surge';
@@ -181,7 +187,7 @@
       if (this.slack > 2.4) return this.end('hook');
       if (this.line > SPOOL) return this.end('spool');
       if (this.line <= BOAT_SIDE && p.name !== 'jump') {
-        if (this.stam > 36 && !sp.calm) { this.stam -= 6; this.set('run', 3 + this.rand()); this.events.push({ type: 'seesBoat' }); this.line = 9; }
+        if (this.stam > 36 && !sp.calm) { this.stam -= 6; this.set('run', 3 + this.rand()); this.note('seesBoat'); this.line = 9; }
         else return this.end('alongside');
       }
       if (p === this.phase && p.t <= 0) this.next();
@@ -191,7 +197,7 @@
        dip the rod towards it. Here the depth of the bow depends on timing. */
     jump(p, input) {
       const t = p.age - WARN;
-      if (!p.leapt && t >= 0) { p.leapt = true; this.events.push({ type: 'leap' }); }
+      if (!p.leapt && t >= 0) { p.leapt = true; this.note('leap'); }
       if (p.judged || t < -.2) return;
       const off = Math.abs(t - APEX);
       if (input.bow ?? (input.y < 0 && !(this.y0 < 0))) this.judge(p, off < .17 ? 45 : off < .36 ? 30 : off < .65 ? 15 : 0);
@@ -202,9 +208,9 @@
       const [stam, kiai, pts] = { 45: [15, 42, 300], 30: [10, 26, 200], 15: [5, 12, 100], 0: [-4, 0, 0] }[deg];
       this.stam = clamp(this.stam - stam * Math.min(1, 100 / this.sp.stam + .1), 0, 100); this.kiai = clamp(this.kiai + kiai, 0, 100); this.points = Math.min(MANNERS, this.points + pts);
       if (deg) this.bows.push(deg); else { this.rude++; this.wear += .34; this.load = 1.3; }
-      this.events.push({ type: 'bow', deg });
+      this.note('bow', { deg });
     }
-    end(how) { this.over = how; this.events.push({ type: 'over', how }); }
+    end(how) { this.over = how; this.note('over', { how }); }
 
     // He got a shoulder up. The fight goes on, but he is tired now.
     kickOut(beat) { this.kicks++; this.over = null; this.line = 24 + beat * 5; this.stam = clamp(this.stam + 10, 0, 42); this.wear = Math.max(0, this.wear - .15); if (this.sp.calm) this.set('rest', 4); else this.set('run', 2.4); }
@@ -214,9 +220,9 @@
 
   /* Two knocks set the time, then the referee slaps the water three times, always
      on the beat. The player presses along with the slaps. */
-  FM.Count = class {
+  FM.Count = class extends FM.Rules {
     constructor(kind, kicks = 0) {
-      Object.assign(this, { t: 0, beat: 0, next: -2, hits: [], done: null, events: [], held: true, iv: FM.SPECIES[kind].iv, slop: .17 + .04 * kicks, lead: 1.5 });
+      super({ beat: 0, next: -2, hits: [], held: true, iv: FM.SPECIES[kind].iv, slop: .17 + .04 * kicks, lead: 1.5 });
     }
     when(k) { return this.lead + this.iv * (k + 1); }
     step(dt, input) {
@@ -227,13 +233,13 @@
       if (press && this.t > this.when(-1) + this.iv * .5) { // tapping along with the knocks does no harm
         const off = this.t - at;
         if (Math.abs(off) <= this.slop) {
-          this.hits.push(Math.abs(off)); this.beat++; this.events.push({ type: 'count', n: this.beat, just: Math.abs(off) < .06 });
+          this.hits.push(Math.abs(off)); this.beat++; this.note('count', { n: this.beat, just: Math.abs(off) < .06 });
           if (this.beat === 3) { this.done = 'win'; if (this.next < 3) this.sound(); }
         } else this.kick();
       } else if (this.t > at + this.slop) this.kick();
     }
-    sound() { this.events.push({ type: this.next < 0 ? 'knock' : 'slap' }); this.next++; }
-    kick() { this.done = 'kick'; this.events.push({ type: 'kick', at: ['1', '2', '2.9'][this.beat] }); }
+    sound() { this.note(this.next < 0 ? 'knock' : 'slap'); this.next++; }
+    kick() { this.done = 'kick'; this.note('kick', { at: ['1', '2', '2.9'][this.beat] }); }
   };
 
   // ---------- Points ----------

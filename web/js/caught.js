@@ -49,21 +49,20 @@
     step_caught(dt, i) {
       const c = this.hook, w = this.world; c.step(dt, i); this.posed += dt; this.quiet -= dt; this.bow = ease(this.bow, this.bowTo, 9, dt); this.tip = ease(this.tip, -i.x * .38, 6, dt); this.face = ease(this.face, c.phase.name === 'wind' || c.phase.name === 'jump' ? 1 : 0, 7, dt); if (c.out < 0) this.crank += dt * 9;
       this.snd.level('reel', c.phase.name !== 'jump' && Math.abs(c.out) > .4 ? (c.out > 0 ? .5 : .2) : 0, clamp(Math.abs(c.out) * .2 + .4, .5, 3));
-      for (const e of c.events.splice(0)) this.hookEvent(e, c, w); if (this.mode !== 'caught') return;
-      const p = this.man(); if (c.phase.name !== 'jump' && Math.random() < dt * (7 + Math.abs(c.out) * 2.4)) w.splash([p.x + (Math.random() < .5 ? -.6 : .6), p.top, p.z - .1], .12 + Math.abs(c.out) * .016, 5);
-    },
-    hookEvent(e, c, w) {
-      const { snd } = this, says = n => { if (this.quiet < 0) { this.quiet = 5; this.chat(n, true); } };
-      if (e.type === 'rest') { this.bowTo = 0; if (c.t > 1) says('rest2'); this.tell('He is resting. Hold the reel and run.'); }
-      if (e.type === 'wind') { says('wind2'); this.tell(`He is winding. Let go, and lean ${c.phase.dir < 0 ? 'right' : 'left'}.`); }
-      if (e.type === 'jump') { snd.fxPlay('bubble'); this.tell('Up you go. Any arrow, at the very top.'); }
-      if (e.type === 'leap') { this.wipe = 0; snd.fxPlay('splash', 1.3); w.splash(this.above(0).back, 1.2, 80); this.quiet = 5; this.chat('leap2', true); }
-      if (e.type === 'pose') { this.posed = 0; this.bowTo = e.deg / 45; this.say(!e.deg ? 'stiff' : e.fresh ? 'pose' : 'again', 1.3, !e.deg || !e.fresh); snd.fxPlay(e.deg ? 'good' : 'rude', 3); if (e.deg) { snd.fxPlay('shutter'); this.chat('bowed2', true); this.quiet = 5; } }
-      if (e.type === 'snap') { this.say('snapped', 2, true); this.chat('snap2', true); this.quiet = 6; snd.fxPlay('snap'); }
-      if (e.type === 'dinner') { this.say('dinner', 2); this.chat('dinner', true); this.quiet = 9; snd.fxPlay('bell'); }
-      if (e.type === 'spent') { this.bowTo = 0; says('dinner'); }
-      if (e.type === 'close') { this.say('seesBoat', 1.3); snd.fxPlay('splash', 1); }
-      if (e.type === 'over') { snd.level('reel', 0); this.passed('count', { p4: c.pearls, sport: c.pearls, kicks: 0, man: 204 + Math.round(this.deep.bottles / 4) }); this.enter('kickout'); } // one pound for every four bottles
+      const { snd } = this, says = (n, now, hush = 5) => { if (now || this.quiet < 0) { this.quiet = hush; this.chat(n, true); } };
+      c.read({
+        rest: () => { this.bowTo = 0; if (c.t > 1) says('rest2'); this.tell('He is resting. Hold the reel and run.'); },
+        wind: () => { says('wind2'); this.tell(`He is winding. Let go, and lean ${c.phase.dir < 0 ? 'right' : 'left'}.`); },
+        jump: () => { snd.fxPlay('bubble'); this.tell('Up you go. Any arrow, at the very top.'); },
+        leap: () => { this.wipe = 0; snd.fxPlay('splash', 1.3); w.splash(this.above(0).back, 1.2, 80); says('leap2', true); },
+        pose: ({ deg, fresh }) => { this.posed = 0; this.bowTo = deg / 45; this.say(!deg ? 'stiff' : fresh ? 'pose' : 'again', 1.3, !deg || !fresh); snd.fxPlay(deg ? 'good' : 'rude', 3); if (deg) { snd.fxPlay('shutter'); says('bowed2', true); } },
+        snap: () => { this.say('snapped', 2, true); says('snap2', true, 6); snd.fxPlay('snap'); },
+        dinner: () => { this.say('dinner', 2); says('dinner', true, 9); snd.fxPlay('bell'); },
+        spent: () => { this.bowTo = 0; says('dinner'); },
+        close: () => { this.say('seesBoat', 1.3); snd.fxPlay('splash', 1); },
+        over: () => { snd.level('reel', 0); this.passed('count', { p4: c.pearls, sport: c.pearls, kicks: 0, man: 204 + Math.round(this.deep.bottles / 4) }); this.enter('kickout'); }, // one pound for every four bottles
+      });
+      if (this.mode !== 'caught') return; const p = this.man(); if (c.phase.name !== 'jump' && Math.random() < dt * (7 + Math.abs(c.out) * 2.4)) w.splash([p.x + (Math.random() < .5 ? -.6 : .6), p.top, p.z - .1], .12 + Math.abs(c.out) * .016, 5);
     },
     above(s) { return FM.leap(FM.coverCam(M.move(0, .1, 0)), s, 1.9, { dist: 5.2, sx: 1.55, high: 3.35 }); },
     man() { const c = this.hook, a = c.x * .42, A = a * .8, D = 3.4 + c.line * .06, x = Math.sin(a) * D, z = 2.4 + Math.cos(a) * D; return { x, z, a, A, off: Math.sin(a - A) * D, top: seaH(x, z, this.world.t) }; }, // where he is, when he is not in the air. A: where the camera stands
@@ -96,11 +95,11 @@
     down() { const n = this.deep.kicks; this.kick = new FM.Kick(n); this.wait = 0; this.even = false; this.chat('down2', true); this.snd.fxPlay('splash', .8); this.world.splash([-.4, .1, 5.1], .8, 40); this.tell(`He is down, ${n ? 'again' : 'and the turtle is counting'}. Press the reel before the third slap. The later the better.`); },
     step_kickout(dt, i) {
       const k = this.kick, w = this.world, { snd, deep } = this; if (k.done) this.wait += dt; else k.step(dt, i); if (Math.random() < dt * 4) w.splash([-.9 + Math.random(), .1, 5.2], .25, 5);
-      for (const e of k.events.splice(0)) {
-        if (e.type === 'knock') snd.fxPlay('clap'); if (e.type === 'slap') { snd.fxPlay('slap'); w.splash([2.4, .1, 5.8], .35, 14); this.tell(String(e.n)); }
-        if (e.type === 'kick') { const kicks = deep.kicks + 1; this.passed(kicks > 2 ? 'home' : 'count', { kicks, p4: deep.p4 + FM.Kick.pearls(e.at) }); snd.fxPlay('kick'); w.splash([-.4, .1, 5.1], .8, 50); this.say('up', 1.4); this.tell(`Up at ${e.at.toFixed(1)}.`); }
-        if (e.type === 'three') { this.passed('home'); snd.fxPlay('bell'); this.say('caught', 2.6); }
-      }
+      k.read({
+        knock: () => snd.fxPlay('clap'), slap: e => { snd.fxPlay('slap'); w.splash([2.4, .1, 5.8], .35, 14); this.tell(String(e.n)); },
+        kick: ({ at }) => { const kicks = deep.kicks + 1; this.passed(kicks > 2 ? 'home' : 'count', { kicks, p4: deep.p4 + FM.Kick.pearls(at) }); snd.fxPlay('kick'); w.splash([-.4, .1, 5.1], .8, 50); this.say('up', 1.4); this.tell(`Up at ${at.toFixed(1)}.`); },
+        three: () => { this.passed('home'); snd.fxPlay('bell'); this.say('caught', 2.6); },
+      });
       if (k.done === 'kick' && deep.kicks < 3 && this.wait > 1.9) this.down(); if (k.done === 'kick' && deep.kicks > 2 && this.wait > 1.7 && !this.even) { this.even = true; this.say('drawn', 2.4); snd.fxPlay('bell'); }
       if ((k.done === 'three' || deep.kicks > 2) && (this.wait > 4.4 || this.wait > 2 && i.go && (this.even || k.done === 'three'))) this.go();
     },

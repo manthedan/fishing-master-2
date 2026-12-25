@@ -69,12 +69,12 @@
     enter_meishi() { const who = ['komusubi', 'ozeki', 'yokozuna'][this.deep.round]; this.duel = new FM.Cards(who); this.wait = 0; this.word = null; this.hud.quiet(); this.say('card', 1.6); this.tell(`Business cards with ${FM.SPECIES[who].name}. Hold the reel to lower your card. Let go when it is just below his.`); },
     step_meishi(dt, i) {
       const c = this.duel, { snd } = this; if (this.t > 1.5) c.step(dt, i); if (this.word) this.word.t += dt;
-      for (const e of c.events.splice(0)) {
-        if (e.type === 'turn') this.tell('Your turn. Hold, and let go just below his card.');
-        if (e.type === 'good') { snd.fxPlay('bow'); snd.fxPlay('good', Math.min(3, e.k)); if (e.just) this.say('just', .8); this.tell(e.just ? 'Exactly lower.' : 'Lower. Good.'); }
-        if (e.type === 'fault') { snd.fxPlay('rude'); this.word = { str: FM.MANNERS[e.why], t: 0 }; this.tell(FM.MANNERS[e.why]); }
-        if (e.type === 'over') { const d = this.deep, ok = e.how === 'deep', last = d.round === 2; this.say(ok ? 'traded' : 'rude2', 2, !ok); snd.fxPlay(ok ? 'bell' : 'lost'); this.word = { str: FM.MANNERS[e.how], t: 0 }; this.passed(last ? 'song' : 'cards', { round: d.round + 1, cards: d.cards + (ok ? 1 : 0), p2: d.p2 + c.pearls }); }
-      }
+      c.read({
+        turn: () => this.tell('Your turn. Hold, and let go just below his card.'),
+        good: ({ k, just }) => { snd.fxPlay('bow'); snd.fxPlay('good', Math.min(3, k)); if (just) this.say('just', .8); this.tell(just ? 'Exactly lower.' : 'Lower. Good.'); },
+        fault: ({ why }) => { snd.fxPlay('rude'); this.word = { str: FM.MANNERS[why], t: 0 }; this.tell(FM.MANNERS[why]); },
+        over: ({ how }) => { const d = this.deep, ok = how === 'deep', last = d.round === 2; this.say(ok ? 'traded' : 'rude2', 2, !ok); snd.fxPlay(ok ? 'bell' : 'lost'); this.word = { str: FM.MANNERS[how], t: 0 }; this.passed(last ? 'song' : 'cards', { round: d.round + 1, cards: d.cards + (ok ? 1 : 0), p2: d.p2 + c.pearls }); },
+      });
       if (c.done && ((this.wait += dt) > 7 || this.wait > 2.6 && i.go)) { if (this.deep.part === 'cards') this.enter('meishi'); else this.go(); }
     },
     draw_meishi(dt) {
@@ -136,9 +136,7 @@
       const real = snd.where(); if (real > 0 && Math.abs(real - k.t) < 1) dt = Math.max(0, dt + clamp((real - k.t) * .12, -dt * .5, dt * .5)); // the picture follows the band
       k.step(dt, i); this.fist = ease(this.fist, k.wave / 4, 8, dt); const m = k.mora; snd.sing(m?.note, m?.say, k.on && !!m, k.wave);
       for (let q; (q = SONG.morae[this.led]) && q.at < k.t + .12; this.led++) snd.guide(q.note, q.at - k.t, q.len, q.long && SONG.beat * .7); while (CUES[this.cued]?.[0] < k.t) this.tell(CUES[this.cued++][1]);
-      for (const e of k.events.splice(0)) {
-        if (e.type === 'sour') snd.fxPlay('rude'); if (e.type === 'shake') snd.fxPlay('good', Math.min(3, e.n)); if (e.type === 'over') { snd.sing(null); snd.fxPlay('roll'); this.scored = { n: k.score, t: 0 }; this.passed('tsuri', { song: k.score, p3: Math.round(k.score * .4) }); }
-      }
+      k.read({ sour: () => snd.fxPlay('rude'), shake: e => snd.fxPlay('good', Math.min(3, e.n)), over: () => { snd.sing(null); snd.fxPlay('roll'); this.scored = { n: k.score, t: 0 }; this.passed('tsuri', { song: k.score, p3: Math.round(k.score * .4) }); } });
     },
     applause(dt, i) { const s = this.scored, was = s.t; s.t += dt; if (was < 1.7 && s.t >= 1.7) { this.snd.music(null); this.snd.fxPlay('bell'); this.tell(`${s.n} points. ${FM.verdict(s.n)}`); } if (s.t > 9 || s.t > 2.6 && i.go) this.go(); },
     draw_song() {

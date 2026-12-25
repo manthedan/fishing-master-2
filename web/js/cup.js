@@ -79,9 +79,9 @@
   };
 
   // ---------- Morning exercises: the radio calls a move, he does it on the beat ----------
-  FM.Exercises = class {
+  FM.Exercises = class extends FM.Rules {
     constructor(rand = Math.random) {
-      Object.assign(this, { t: 0, k: 0, iv: 1.15, lead: 2.42, slop: .27, hits: 0, was: null, moves: [], marks: [], events: [], done: false, bars: 0 });
+      super({ k: 0, iv: 1.15, lead: 2.42, slop: .27, hits: 0, was: null, moves: [], marks: [], bars: 0 });
       const all = ['up', 'down', 'left', 'right'];
       while (this.moves.length < 10) { const m = all[rand() * 4 | 0]; if (m !== this.moves[this.moves.length - 1]) this.moves.push(m); }
     }
@@ -89,15 +89,15 @@
     step(dt, input) {
       if (this.done) return;
       this.t += dt;
-      while (this.bars < this.moves.length + 2 && this.t >= this.when(this.bars - 2)) this.events.push({ type: 'bar', n: this.bars++ }); // two bars of piano, then a bar to a move
+      while (this.bars < this.moves.length + 2 && this.t >= this.when(this.bars - 2)) this.note('bar', { n: this.bars++ }); // two bars of piano, then a bar to a move
       const dir = input.x < 0 ? 'left' : input.x > 0 ? 'right' : input.y < 0 ? 'up' : input.y > 0 ? 'down' : null, press = dir && dir !== this.was, off = this.t - this.when(this.k);
       this.was = dir;
       if (press && Math.abs(off) <= this.slop) this.next(dir === this.moves[this.k]); else if (off > this.slop) this.next(false);
     }
     next(hit) {
       this.marks.push(hit); if (hit) this.hits++;
-      this.events.push({ type: 'move', dir: this.moves[this.k], hit });
-      if (++this.k === this.moves.length) { this.done = true; this.events.push({ type: 'over' }); }
+      this.note('move', { dir: this.moves[this.k], hit });
+      if (++this.k === this.moves.length) { this.done = true; this.note('over'); }
     }
   };
 })(globalThis.FM ??= {});

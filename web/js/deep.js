@@ -37,9 +37,9 @@
   // How far he can go to the side, and up: less in the lava tube, less under the gates.
   FM.room = s => { const tube = S(278, 290, s) * (1 - S(328, 340, s)), gates = S(530, 546, s) * (1 - S(684, 694, s)); return [5 - 2.2 * tube - 1.7 * gates, 3.1 - 1.7 * tube - 1.4 * gates]; };
 
-  FM.Ride = class {
+  FM.Ride = class extends FM.Rules {
     constructor(rand = Math.random) {
-      Object.assign(this, { rand, t: 0, s: 0, x: 0, y: 0, vx: 0, vy: 0, speed: 6, air: 100, pearls: 0, run: 0, bottles: 0, lent: 0, gates: 0, stun: 0, seen: 0, gate: 0, zone: -1, events: [], done: false, bubbles: [], jellies: [] });
+      super({ rand, s: 0, x: 0, y: 0, vx: 0, vy: 0, speed: 6, air: 100, pearls: 0, run: 0, bottles: 0, lent: 0, gates: 0, stun: 0, seen: 0, gate: 0, zone: -1, bubbles: [], jellies: [] });
       // Rows of bubbles, seven to a row, each row drifting from one place to another.
       const from = [0, 0]; for (let s = 34, row = 0; s < 850; s += 41, row++) {
         const to = [(rand() - .5) * 8.4, mix(-1.5, 2.6, rand())], swing = (rand() - .5) * 2.6;
@@ -54,7 +54,6 @@
     }
     near(s) { return this.bubbles.reduce((a, b) => Math.abs(b.s - s) < Math.abs(a.s - s) ? b : a); }
     float(j) { return j.y + Math.sin(this.t * 1.1 + j.f) * .45; }
-    note(type, o) { this.events.push({ type, ...o }); }
 
     step(dt, input) {
       if (this.done || !(dt > 0)) return;
@@ -90,26 +89,26 @@
   /* The junior man holds his card lower than the other's, and here nobody will admit
      to being the senior one. 1 is the height of the chest and 0 is the floor. */
   const DUEL = { komusubi: { dips: [.70, .44, .20], win: .125, speed: .36, wait: 6 }, ozeki: { dips: [.76, .54, .33, .14], win: .105, speed: .42, wait: 5 }, yokozuna: { dips: [.80, .62, .44, .27, .11], win: .09, speed: .47, wait: 4.4, sway: .022 } };
-  FM.Cards = class {
-    constructor(who, rand = Math.random) { Object.assign(this, { who, rand, ...DUEL[who], t: 0, k: 0, his: 1, mine: 1, state: 'his', age: 0, from: 1, faults: 0, marks: [], pearls: 0, low: false, events: [], done: null }); this.aim = this.dips[0]; }
+  FM.Cards = class extends FM.Rules {
+    constructor(who, rand = Math.random) { super({ who, rand, ...DUEL[who], k: 0, his: 1, mine: 1, state: 'his', age: 0, from: 1, faults: 0, marks: [], pearls: 0, low: false }); this.aim = this.dips[0]; }
     set(state) { this.state = state; this.age = 0; }
     step(dt, input) {
       if (this.done || !(dt > 0)) return; this.t += dt; this.age += dt;
-      if (this.state === 'his') { this.his = mix(this.from, this.aim, S(0, .6, this.age)); if (this.age > .7) { this.set('mine'); this.low = false; this.events.push({ type: 'turn' }); } }
+      if (this.state === 'his') { this.his = mix(this.from, this.aim, S(0, .6, this.age)); if (this.age > .7) { this.set('mine'); this.low = false; this.note('turn'); } }
       else if (this.state === 'mine') {
         this.his = this.aim + (this.sway || 0) * Math.sin(this.t * 2.2) * (this.k ? 1 : 0);
         if (input.reel) { this.low = true; this.mine = Math.max(0, this.mine - this.speed * dt); if (!this.mine) this.fault('floor'); } else if (this.low) this.offer();
         if (this.state === 'mine' && this.age > this.wait) this.fault('slow');
       } else if (this.state === 'back') { this.mine = ease(this.mine, this.aim + .2, 6, dt); if (this.age > .8) { this.low = false; if (!input.reel) this.set('mine'); else if (this.age > 4) this.fault('slow'); } }
-      else if (this.state === 'held' && this.age > .75) { if (this.k === this.dips.length) this.end('deep'); else { this.from = this.his; this.aim = this.dips[this.k]; this.set('his'); this.events.push({ type: 'lower', k: this.k }); } }
+      else if (this.state === 'held' && this.age > .75) { if (this.k === this.dips.length) this.end('deep'); else { this.from = this.his; this.aim = this.dips[this.k]; this.set('his'); this.note('lower', { k: this.k }); } }
     }
     offer() { // he has let go: here is his card
       const under = this.his - this.mine; this.low = false;
       if (under < 0) return this.fault('high', true); if (under > this.win) return this.fault('humble');
-      const just = under < this.win * .4; this.marks.push(just ? 2 : 1); this.pearls += just ? 8 : 5; this.k++; this.set('held'); this.events.push({ type: 'good', just, k: this.k });
+      const just = under < this.win * .4; this.marks.push(just ? 2 : 1); this.pearls += just ? 8 : 5; this.k++; this.set('held'); this.note('good', { just, k: this.k });
     }
-    fault(why, stay) { this.faults++; this.events.push({ type: 'fault', why }); if (this.faults >= 3) this.end('rude'); else if (!stay) this.set('back'); }
-    end(how) { this.done = how; if (how === 'deep') this.pearls += this.faults ? 5 : 15; this.events.push({ type: 'over', how }); }
+    fault(why, stay) { this.faults++; this.note('fault', { why }); if (this.faults >= 3) this.end('rude'); else if (!stay) this.set('back'); }
+    end(how) { this.done = how; if (how === 'deep') this.pearls += this.faults ? 5 : 15; this.note('over', { how }); }
   };
 
   // ---------- One song ----------
@@ -140,19 +139,19 @@
     return { bpm: BPM, beat, lines, words, morae, len: (b + 4) * beat };
   })();
 
-  FM.Karaoke = class {
-    constructor() { Object.assign(this, { t: 0, k: 0, on: false, sour: 0, astray: 0, wave: 0, side: 0, sung: FM.SONG.words.map(() => 0), shook: 0, marks: [], events: [], done: false }); }
+  FM.Karaoke = class extends FM.Rules {
+    constructor() { super({ k: 0, on: false, sour: 0, astray: 0, wave: 0, side: 0, sung: FM.SONG.words.map(() => 0), shook: 0, marks: [] }); }
     get word() { return FM.SONG.words[this.k]; }
     get mora() { const m = FM.SONG.morae; let q = null; for (const n of m) { if (n.at > this.t) break; q = n; } return q && this.t < q.at + q.len ? q : null; }
     step(dt, input) {
       if (this.done || !(dt > 0)) return; this.t += dt;
       const w = this.word, was = this.on, inside = w && this.t >= w.at - .12 && this.t <= w.end + .12; this.on = !!input.reel;
       if (this.on && w && this.t >= w.at && this.t <= w.end) this.sung[this.k] += dt;
-      if (this.on !== was) this.events.push({ type: this.on ? 'voice' : 'breath', inside });
-      if (this.on && !inside) { this.astray += dt; if (this.astray > .3) { this.astray = 0; this.sour++; this.events.push({ type: 'sour' }); } } else this.astray = 0;
-      if (this.on && w?.long && this.t > w.long && this.t < w.end && input.x && input.x !== this.side) { this.side = input.x; if (this.wave < w.shakes) { this.wave++; this.shook++; this.events.push({ type: 'shake', n: this.wave }); } }
-      if (w && this.t > w.end + .12) { const q = clamp(this.sung[this.k] / (w.end - w.at)); this.marks.push(q); this.events.push({ type: 'word', q, n: this.k }); this.k++; this.wave = 0; this.side = 0; }
-      if (this.t >= FM.SONG.len) { this.done = true; this.events.push({ type: 'over' }); }
+      if (this.on !== was) this.note(this.on ? 'voice' : 'breath', { inside });
+      if (this.on && !inside) { this.astray += dt; if (this.astray > .3) { this.astray = 0; this.sour++; this.note('sour'); } } else this.astray = 0;
+      if (this.on && w?.long && this.t > w.long && this.t < w.end && input.x && input.x !== this.side) { this.side = input.x; if (this.wave < w.shakes) { this.wave++; this.shook++; this.note('shake', { n: this.wave }); } }
+      if (w && this.t > w.end + .12) { const q = clamp(this.sung[this.k] / (w.end - w.at)); this.marks.push(q); this.note('word', { q, n: this.k }); this.k++; this.wave = 0; this.side = 0; }
+      if (this.t >= FM.SONG.len) { this.done = true; this.note('over'); }
     }
     get score() { // the machine is generous, but it is still a machine
       const { words } = FM.SONG, shakes = words.reduce((a, w) => a + w.shakes, 0), held = words.reduce((a, w, i) => a + Math.min(1, clamp(this.sung[i] / (w.end - w.at)) / .92) * (w.end - w.at), 0) / words.reduce((a, w) => a + w.end - w.at, 0);
@@ -166,9 +165,9 @@
      host rests he swims off with the line. While his host winds he leans away. When
      he jumps, he holds a pose at the very top, and it is the fish who has to bow. */
   const POSE = ['up', 'left', 'right', 'down'], UP = { WARN: 1, APEX: 1.1, LEAP: 2.3 }; FM.UP = UP;
-  FM.Caught = class {
-    constructor(rand = Math.random) { Object.assign(this, { rand, t: 0, line: 46, energy: 100, wear: 0, load: .4, out: 0, x: 0, sport: 0, far: 46, snaps: 0, bows: [], poses: [], winds: 0, jumps: 0, events: [], over: null }); this.set('rest', 3.4); }
-    set(name, t) { this.phase = { name, t, len: t, age: 0, dir: this.rand() < .5 ? -1 : 1 }; if (name === 'wind') this.winds++; if (name === 'jump') this.jumps++; this.events.push({ type: name }); }
+  FM.Caught = class extends FM.Rules {
+    constructor(rand = Math.random) { super({ rand, line: 46, energy: 100, wear: 0, load: .4, out: 0, x: 0, sport: 0, far: 46, snaps: 0, bows: [], poses: [], winds: 0, jumps: 0, over: null }); this.set('rest', 3.4); }
+    set(name, t) { this.phase = { name, t, len: t, age: 0, dir: this.rand() < .5 ? -1 : 1 }; if (name === 'wind') this.winds++; if (name === 'jump') this.jumps++; this.note(name); }
     next() { const was = this.phase.name, r = this.rand; if (this.energy <= 0) return this.set('spent', 99); if (was === 'rest') return this.set('wind', 3 + r() * 1.2); if (was === 'wind' && this.winds % 3) return this.set('jump', UP.WARN + UP.LEAP); this.set('rest', 2.6 + r() * .8); }
     step(dt, input) {
       if (this.over || !(dt > 0)) return; const p = this.phase, name = p.name; this.t += dt; p.t -= dt; p.age += dt;
@@ -181,19 +180,19 @@
       if (name === 'spent') { load = .5; out = -13; }
       this.load = ease(this.load, load, 5, dt); this.out = out; this.line = clamp(this.line + out * dt, 1, 160); this.far = Math.max(this.far, this.line); this.energy = clamp(this.energy - dt * .5, 0, 100);
       if (this.load > 1) this.wear += dt * .42; else this.wear = Math.max(0, this.wear - dt * .06);
-      if (this.wear >= 1) { this.wear = 0; this.snaps++; this.sport = Math.max(0, this.sport - 15); this.events.push({ type: 'snap' }); this.set('rest', 3); return; }
-      if (this.t > 66 && name !== 'jump' && name !== 'spent') { this.energy = 0; this.events.push({ type: 'dinner' }); this.set('spent', 99); return; }
-      if (this.line <= 7 && name !== 'jump') { if (this.jumps > 3 || name === 'spent') return this.end(); this.line = 12; this.events.push({ type: 'close' }); return this.next(); } // he has seen the boat, and jumps if it is time to
+      if (this.wear >= 1) { this.wear = 0; this.snaps++; this.sport = Math.max(0, this.sport - 15); this.note('snap'); this.set('rest', 3); return; }
+      if (this.t > 66 && name !== 'jump' && name !== 'spent') { this.energy = 0; this.note('dinner'); this.set('spent', 99); return; }
+      if (this.line <= 7 && name !== 'jump') { if (this.jumps > 3 || name === 'spent') return this.end(); this.line = 12; this.note('close'); return this.next(); } // he has seen the boat, and jumps if it is time to
       if (p === this.phase && p.t <= 0) this.next();
     }
     jump(p, input) {
-      const t = p.age - UP.WARN; if (!p.leapt && t >= 0) { p.leapt = true; this.events.push({ type: 'leap' }); }
+      const t = p.age - UP.WARN; if (!p.leapt && t >= 0) { p.leapt = true; this.note('leap'); }
       if (p.pose || t < .15) return; const { up, down, left, right } = input.hit || {}, way = up ? 'up' : left ? 'left' : right ? 'right' : down ? 'down' : input.tap ? 'reel' : null, off = Math.abs(t - UP.APEX);
       if (!way && t < UP.APEX + .7) return;
       const deg = !way ? 0 : off < .2 ? 45 : off < .4 ? 30 : off < .75 ? 15 : 0, fresh = way && !this.poses.includes(way); p.pose = way || 'none'; p.deg = deg; if (deg) { this.bows.push(deg); if (fresh) this.poses.push(way); }
-      this.sport += deg + (deg && fresh ? 10 : 0); this.energy = clamp(this.energy + (deg ? 6 : 0), 0, 100); this.events.push({ type: 'pose', way: p.pose, deg, fresh });
+      this.sport += deg + (deg && fresh ? 10 : 0); this.energy = clamp(this.energy + (deg ? 6 : 0), 0, 100); this.note('pose', { way: p.pose, deg, fresh });
     }
-    end() { this.over = 'alongside'; this.events.push({ type: 'over' }); }
+    end() { this.over = 'alongside'; this.note('over'); }
     get pearls() { return Math.round(Math.min(90, this.sport / 5)); }
   };
   FM.POSES = POSE;
@@ -202,15 +201,15 @@
 
   /* The same count as ever, with him underneath it. Three slaps and he is caught, so
      he gets up before the third. The later the better: a crowd remembers a 2.9. */
-  FM.Kick = class {
-    constructor(fall = 0) { Object.assign(this, { t: 0, fall, iv: [1, .84, .7][fall] || .7, lead: 1.5, next: -2, at: 0, events: [], done: null }); }
+  FM.Kick = class extends FM.Rules {
+    constructor(fall = 0) { super({ fall, iv: [1, .84, .7][fall] || .7, lead: 1.5, next: -2, at: 0 }); }
     when(k) { return this.lead + this.iv * (k + 1); }
     get count() { return Math.max(0, (this.t - this.when(0)) / this.iv + 1); }
     step(dt, input) {
       if (this.done || !(dt > 0)) return; const was = this.t; this.t += dt;
-      if (input.tap && was > this.when(-1)) { const c = Math.floor(clamp(this.count, 0, 2.99) * 10) / 10; this.at = c; this.done = 'kick'; this.events.push({ type: 'kick', at: c }); return; }
-      while (this.next < 3 && this.t >= this.when(this.next)) { this.events.push(this.next < 0 ? { type: 'knock' } : { type: 'slap', n: this.next + 1 }); this.next++; }
-      if (this.next === 3) { this.done = 'three'; this.events.push({ type: 'three' }); }
+      if (input.tap && was > this.when(-1)) { const c = Math.floor(clamp(this.count, 0, 2.99) * 10) / 10; this.at = c; this.done = 'kick'; this.note('kick', { at: c }); return; }
+      while (this.next < 3 && this.t >= this.when(this.next)) this.note(this.next < 0 ? 'knock' : 'slap', { n: ++this.next });
+      if (this.next === 3) { this.done = 'three'; this.note('three'); }
     }
     static pearls(at) { return at >= 2.9 ? 30 : at >= 2.7 ? 20 : at >= 2.4 ? 14 : at >= 2 ? 9 : at > 0 ? 4 : 0; }
   };

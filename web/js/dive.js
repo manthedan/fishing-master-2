@@ -158,22 +158,22 @@
     step_ride(dt, i) {
       const r = this.ride, w = this.world; r.step(dt, i); this.shock = Math.max(0, this.shock - dt * 2.2); this.beat += dt * (2 + r.speed * .16); if (this.guest && (this.guest.t += dt) > GUEST) this.guest = null;
       if (Math.random() < dt * 4) w.spray(WAY.at(r.s + 1.8, r.x + .2, r.y - .6), [(Math.random() - .5) * .6, .9, -r.speed * .7], .07 + Math.random() * .07, 2, 1.5, -.8);
-      if (r.zone === 1 && r.s > 376) this.snd.layer(4); for (const e of r.events.splice(0)) this.rideEvent(e, r, w);
-      if (r.done && (this.wait += dt) > 2.6) this.go();
-    },
-    rideEvent(e, r, w) {
+      if (r.zone === 1 && r.s > 376) this.snd.layer(4);
       const { snd } = this, how = (name, hold, cool) => { this.say(name, hold, cool); this.chat(name, true); };
-      if (e.type === 'pop') { snd.fxPlay('bubble', Math.min(e.n, 11)); for (let k = 0; k < 5; k++) w.spray(WAY.at(e.b.s, e.b.x + (hash(k) - .5) * .5, e.b.y + (hash(k + 9) - .5) * .5), [(hash(k + 3) - .5) * 2.4, 1 + hash(k + 5) * 1.6, -r.speed * .75], .12, 2, .5, -1); }
-      if (e.type === 'row') { if (!this.rows++) this.say('row', 1.1); this.rowAt = this.t; snd.fxPlay('coin'); }
-      if (e.type === 'zap') { how('zap', 1.1, true); snd.fxPlay('zap'); this.shock = 1; }
-      if (e.type === 'bonk') { how('bonk', 1); snd.fxPlay('slap'); }
-      if (e.type === 'gate') snd.fxPlay('gate', e.n);
-      if (e.type === 'gates' && e.all) { this.say('gates', 2.2); snd.fxPlay('bell'); }
-      if (e.type === 'toll') snd.fxPlay('coin');
-      if (e.type === 'lent') { how('lent', 2.2, true); snd.fxPlay('bubble', 8); }
-      if (e.type === 'sight') { this.guest = { kind: e.kind, t: 0 }; this.tell(FM.MEET[e.kind].join('. ')); if (e.kind === 'kohola') snd.fxPlay('whale'); if (e.kind === 'vend') snd.fxPlay('can'); }
-      if (e.type === 'zone') { snd.layer([3, 2, 5, 6][e.zone]); if (e.zone || r.t < 1) this.chat('zone' + e.zone, true); }
-      if (e.type === 'arrive') { this.say('arrive', 2.4); snd.fxPlay('desk'); this.passed('hotel', { p1: r.pearls, bottles: r.bottles, lent: r.lent, gates: r.gates }); }
+      r.read({
+        pop: ({ n, b }) => { snd.fxPlay('bubble', Math.min(n, 11)); for (let k = 0; k < 5; k++) w.spray(WAY.at(b.s, b.x + (hash(k) - .5) * .5, b.y + (hash(k + 9) - .5) * .5), [(hash(k + 3) - .5) * 2.4, 1 + hash(k + 5) * 1.6, -r.speed * .75], .12, 2, .5, -1); },
+        row: () => { if (!this.rows++) this.say('row', 1.1); this.rowAt = this.t; snd.fxPlay('coin'); },
+        zap: () => { how('zap', 1.1, true); snd.fxPlay('zap'); this.shock = 1; },
+        bonk: () => { how('bonk', 1); snd.fxPlay('slap'); },
+        gate: e => snd.fxPlay('gate', e.n),
+        gates: e => { if (e.all) { this.say('gates', 2.2); snd.fxPlay('bell'); } },
+        toll: () => snd.fxPlay('coin'),
+        lent: () => { how('lent', 2.2, true); snd.fxPlay('bubble', 8); },
+        sight: ({ kind }) => { this.guest = { kind, t: 0 }; this.tell(FM.MEET[kind].join('. ')); if (kind === 'kohola') snd.fxPlay('whale'); if (kind === 'vend') snd.fxPlay('can'); },
+        zone: ({ zone }) => { snd.layer([3, 2, 5, 6][zone]); if (zone || r.t < 1) this.chat('zone' + zone, true); },
+        arrive: () => { this.say('arrive', 2.4); snd.fxPlay('desk'); this.passed('hotel', { p1: r.pearls, bottles: r.bottles, lent: r.lent, gates: r.gates }); },
+      });
+      if (r.done && (this.wait += dt) > 2.6) this.go();
     },
     draw_ride(dt) {
       const w = this.world, { R, deep: D, t } = w, T = FM.T, r = this.ride, s = r.s + this.wait * 7, d = w.dyn, L = tone(s), g = this.guest, near = (q, far = 60) => q > s - 5 && q < s + far, jolt = calm ? 0 : this.shock * .12;
