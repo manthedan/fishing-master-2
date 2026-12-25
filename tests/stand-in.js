@@ -10,11 +10,11 @@ exports.rng = s => () => { s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 1
 // About how wide a line of the poster face is: Japanese letters are square.
 const wide = (font, s) => { const px = parseFloat(/([\d.]+)px/.exec(font)[1]); return [...String(s)].reduce((a, ch) => a + px * (ch.codePointAt(0) > 0x2e80 ? 1 : .7), 0); };
 
-exports.open = (dir, { seed = 11 } = {}) => {
+exports.open = (dir, { seed = 11, calm = false, memory = {} } = {}) => {
   const faults = new Map(), note = k => faults.set(k, (faults.get(k) || 0) + 1);
   const mode = () => W.FM?.game ? W.FM.game.mode : 'boot';
-  const on = {}, onPage = {}, parts = {}, memory = {}, pads = [], held = {};
-  let ms = 0, frames = 0, raf = null, tick = null, boxes = [];
+  const on = {}, onPage = {}, parts = {}, pads = [], held = {}, sounds = [];
+  let ms = 0, frames = 0, drawn = 0, raf = null, tick = null, boxes = [];
 
   // ---------- Canvas and WebGL ----------
   const colour = c => { if (typeof c === 'string' && /NaN|undefined|Infinity/.test(c)) throw new SyntaxError('colour ' + c); };
@@ -44,7 +44,7 @@ exports.open = (dir, { seed = 11 } = {}) => {
       getProgramParameter: (p, q) => q === 'ACTIVE_UNIFORMS' ? uniforms().length : true,
       getActiveUniform: (p, i) => ({ name: uniforms()[i] }), getUniformLocation: (p, name) => ({ name }),
       bufferData: (t, d) => { if (d.some(x => !finite(x))) note('broken shape in ' + mode()); },
-      drawElements: (t, n) => { if (!(n > 0)) note('empty model in ' + mode()); },
+      drawElements: (t, n) => { drawn++; if (!(n > 0)) note('empty model in ' + mode()); },
       bindTexture: (t, x) => { if (!x) note('missing texture in ' + mode()); },
     };
     return new Proxy(calls, { get(o, k) {
@@ -64,8 +64,9 @@ exports.open = (dir, { seed = 11 } = {}) => {
 
   // ---------- The page ----------
   const part = id => {
-    const e = { id, textContent: '', dataset: {}, style: { setProperty() {} }, width: 300, height: 150, hidden: false, children: [],
-      classList: { add() {}, remove() {}, toggle() {}, contains: () => false }, append() {}, prepend() {}, replaceChildren() {}, remove() {}, focus() {}, blur() {}, click() {}, animate() {}, addEventListener() {}, setAttribute() {}, removeAttribute() {},
+    const at = {}, classes = new Set();
+    const e = { id, textContent: '', dataset: {}, classes, fire(type, o = {}) { for (const f of at[type] || []) f({ preventDefault() {}, target: e, ...o }); }, style: { setProperty() {} }, width: 300, height: 150, hidden: false, children: [],
+      classList: { add: c => classes.add(c), remove: c => classes.delete(c), toggle: (c, on) => on ? classes.add(c) : classes.delete(c), contains: c => classes.has(c) }, append() {}, prepend() {}, replaceChildren() {}, remove() {}, focus() {}, blur() {}, click() {}, animate() {}, addEventListener(t, f) { (at[t] ||= []).push(f); }, setPointerCapture() {}, setAttribute() {}, removeAttribute() {},
       querySelector: () => part('inside'), querySelectorAll: () => [], getBoundingClientRect: () => ({ left: 0, top: 0, width: 320, height: 240 }),
       getContext(t) { return t === '2d' ? e.flat ||= flat(e) : e.solid ||= solid(); }, toDataURL: () => 'data:,', toBlob: f => f({}) };
     return e;
@@ -80,9 +81,9 @@ exports.open = (dir, { seed = 11 } = {}) => {
   }
   const box = extra => ({ connect: x => x, disconnect() {}, start() {}, stop() {}, ...extra });
   class AudioContext {
-    constructor() { this.sampleRate = 48000; this.destination = box(); }
+    constructor() { this.sampleRate = 48000; this.destination = box(); this.state = 'running'; sounds.push(this); }
     get currentTime() { return ms / 1000; }
-    resume() { return Promise.resolve(); }
+    resume() { this.state = 'running'; return Promise.resolve(); }
     createGain() { return box({ gain: new Param(1) }); }
     createDynamicsCompressor() { return box(); }
     createBiquadFilter() { return box({ frequency: new Param(1), Q: new Param(1) }); }
@@ -91,14 +92,16 @@ exports.open = (dir, { seed = 11 } = {}) => {
     createBuffer(c, n) { const d = new Float32Array(Math.floor(n)); return { getChannelData: () => d }; }
   }
 
+  const html = fs.readFileSync(path.join(dir, 'index.html'), 'utf8');
+  const touch = [...html.matchAll(/data-key="(\w+)"/g)].map(([, key]) => { const b = part('touch ' + key); b.dataset.key = key; return b; });
+
   const W = vm.createContext({
     console, setTimeout, clearTimeout, AudioContext, URL, performance: { now: () => ms }, requestAnimationFrame: f => { raf = f; }, setInterval: f => { tick = f; },
-    matchMedia: () => ({ matches: false }), scrollTo() {}, addEventListener: (t, f) => (on[t] ||= []).push(f), navigator: { getGamepads: () => pads },
+    matchMedia: q => ({ matches: calm && q.includes('reduced-motion') }), scrollTo() {}, addEventListener: (t, f) => (on[t] ||= []).push(f), navigator: { getGamepads: () => pads },
     localStorage: { getItem: k => memory[k] ?? null, setItem: (k, v) => { memory[k] = v; } },
-    document: { getElementById: id => parts[id] ||= part(id), createElement: () => part('new'), querySelector: () => part('found'), querySelectorAll: () => [], addEventListener: (t, f) => (onPage[t] ||= []).push(f), hidden: false, body: part('body'), fonts: { load: () => Promise.resolve([]) } },
+    document: { getElementById: id => parts[id] ||= part(id), createElement: () => part('new'), querySelector: () => part('found'), querySelectorAll: q => q === '[data-key]' ? touch : [], addEventListener: (t, f) => (onPage[t] ||= []).push(f), hidden: false, body: part('body'), fonts: { load: () => Promise.resolve([]) } },
   });
   W.window = W; W.rnd = exports.rng(seed); vm.runInContext('Math.random = rnd', W);
-  const html = fs.readFileSync(path.join(dir, 'index.html'), 'utf8');
   for (const [, file] of html.matchAll(/<script src="(js\/[^"]+)"><\/script>/g)) vm.runInContext(fs.readFileSync(path.join(dir, file), 'utf8'), W, { filename: file });
   const FM = W.FM;
 
@@ -126,7 +129,8 @@ exports.open = (dir, { seed = 11 } = {}) => {
   };
 
   return {
-    W, FM, parts, memory, pads, faults, note, mode, held,
+    W, FM, parts, memory, pads, faults, note, mode, held, touch, sounds,
+    pad: key => touch.find(b => b.dataset.key === key), fire(type, e = {}) { for (const f of on[type] || []) f(e); }, get drawn() { return drawn; },
     get seconds() { return ms / 1000; }, get frames() { return frames; },
     step(n = 1) {
       while (n--) {

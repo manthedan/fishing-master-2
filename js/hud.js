@@ -19,6 +19,10 @@
     ? { reel: 'REEL', hold: 'HOLD REEL', bow: 'GET READY TO BOW', kiai: 'SPIRIT!', resume: 'TAP RESUME TO GO ON' }
     : { reel: 'SPACE', hold: 'HOLD SPACE TO REEL', bow: 'GET READY. UP TO BOW', kiai: 'F KEY!', resume: 'PRESS P TO GO ON' };
 
+  // Someone who asked for less motion gets no wipes, no flashes and nothing blinking.
+  FM.calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const blink = (t, rate) => FM.calm || (t * rate | 0) % 2;
+
   FM.HUD = class {
     constructor(canvas) {
       this.canvas = canvas; this.g = canvas.getContext('2d'); this.cache = new Map();
@@ -136,17 +140,17 @@
         g.fillStyle = v > 1 ? '#ff3a22' : v > .8 ? '#ffc02e' : '#5fe07a'; g.fillRect(X + 1 + i * 5, Y + 1, 4, 8);
       }
       g.fillStyle = '#fff'; g.fillRect(X + W / 1.35, Y - 4, 1, 18);
-      this.text('TENSION', X, Y - 11, { col: red && (t * 10 | 0) % 2 ? '#ff6a4a' : '#fff' }); this.text('DRAG', X + W - 60, Y - 11);
+      this.text('TENSION', X, Y - 11, { col: red && blink(t, 10) ? '#ff6a4a' : '#fff' }); this.text('DRAG', X + W - 60, Y - 11);
       for (let i = 0; i < 5; i++) { g.fillStyle = '#0c1638'; g.fillRect(X + W - 34 + i * 7, Y - 11, 6, 7); g.fillStyle = i < f.drag ? '#ffd84a' : '#44507a'; g.fillRect(X + W - 33 + i * 7, Y - 10, 4, 5); }
       // Kiai, his fighting spirit.
       const full = f.kiai >= 100, on = f.kiaiOn > 0;
       this.bar(276, 206, 34, 6, on ? f.kiaiOn / 5 : f.kiai / 100, full || on ? ['#fff', '#ff5a3c'] : ['#ffb39a', '#d8331c']);
-      this.big('気合', 293, 193, full && (t * 6 | 0) % 2 ? 19 : 16);
+      this.big('気合', 293, 193, full && blink(t, 6) ? 19 : 16);
       if (full) this.text(FM.KEY.kiai, 293, 176, { align: 'center', col: '#ffd84a' });
-      if (red && (t * 8 | 0) % 2) { g.strokeStyle = '#ff3a22'; g.lineWidth = 4; g.strokeRect(2, 2, 316, 236); }
+      if (red && blink(t, 8)) { g.strokeStyle = '#ff3a22'; g.lineWidth = 4; g.strokeRect(2, 2, 316, 236); }
       if (hint) this.text(hint, 160, 176, { align: 'center', col: '#ffef9a' });
       const p = f.phase;
-      if ((p.name === 'run' || p.name === 'surge') && (t * 5 | 0) % 3) { // which way to lean
+      if ((p.name === 'run' || p.name === 'surge') && (FM.calm || (t * 5 | 0) % 3)) { // which way to lean
         const d = -p.dir, x = 160 + d * 128, y = 128;
         g.fillStyle = '#0c1638'; g.beginPath(); g.moveTo(x + d * 17, y); g.lineTo(x - d * 9, y - 17); g.lineTo(x - d * 9, y + 17); g.fill();
         g.fillStyle = '#ffd84a'; g.beginPath(); g.moveTo(x + d * 13, y); g.lineTo(x - d * 6, y - 12); g.lineTo(x - d * 6, y + 12); g.fill();
@@ -170,8 +174,16 @@
         const r = 17 + clamp(-off / c.iv, 0, 2) * 40;
         g.lineWidth = 3; g.strokeStyle = '#fff'; g.beginPath(); g.arc(160, 150, r, 0, 7); g.stroke();
         g.lineWidth = 4; g.strokeStyle = Math.abs(off) < c.slop ? '#ffd84a' : '#d8331c'; g.beginPath(); g.arc(160, 150, 17, 0, 7); g.stroke();
-        this.text(`PRESS ${FM.KEY.reel} ON EACH SLAP`, 160, 209, { align: 'center', col: '#ffef9a' });
+        this.text(c.next < 0 ? 'TWO KNOCKS, THEN THREE SLAPS' : `PRESS ${FM.KEY.reel} ON EACH SLAP`, 160, 209, { align: 'center', col: '#ffef9a' });
       }
+    }
+
+    // The 3D picture can be taken away for a moment, on a phone above all.
+    outage() {
+      const { width: W, height: H } = this.canvas;
+      this.g.fillStyle = '#0c1638'; this.g.fillRect(0, 0, W, H); this.big('停電', W / 2, H / 2 - 16, 48);
+      this.text('THE PICTURE WENT OUT.', W / 2, H / 2 + 20, { align: 'center' }); this.text('THE FISH IS WAITING FOR IT TOO.', W / 2, H / 2 + 34, { align: 'center' });
+      this.text('IF IT STAYS DARK, RELOAD THE PAGE', W / 2, H / 2 + 58, { align: 'center', col: '#a8e4ff' });
     }
 
     // The commemorative photograph, with the date burned into the corner.
@@ -207,7 +219,7 @@
         g.font = `${w[0].length > 5 ? 11 : 12}px ${FM.JPFONT}`; w.forEach((q, i) => g.fillText(q, 0, (i - (w.length - 1) / 2) * 14)); g.restore();
         this.text(r.say, 248, 208, { align: 'center', col: '#ffb3a0' });
       }
-      if (t > 2.4 && (t * 2 | 0) % 2) this.text(`PRESS ${FM.KEY.reel} FOR ANOTHER DAY`, 104, 200, { align: 'center' });
+      if (t > 2.4 && blink(t, 2)) this.text(`PRESS ${FM.KEY.reel} FOR ANOTHER DAY`, 104, 200, { align: 'center' });
     }
   };
 })(globalThis.FM ??= {});

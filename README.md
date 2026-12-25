@@ -15,9 +15,13 @@ Open `index.html` in a browser. There is no build step and there are no librarie
 | `js/lines.js` | Every word the game says |
 | `js/hud.js` | Everything drawn over the 3D picture |
 | `js/sound.js` | Music and effects, all synthesised |
+| `js/input.js` | Keys, touch pads and a gamepad, as one set of actions |
 | `js/game.js` | Runs the day, one mode at a time |
 
-The tests need only Node. They run the real game code with a stand-in browser:
+The tests need only Node. Most of them run the real game code with a stand-in
+browser; the last one opens the page in a real Chromium if it finds one.
 
-    node tests/play.js      # plays whole days, start to finish
-    node tests/balance.js   # who lands what, and how often
+    node tests/controls.js  # awkward presses, interruptions, reloads (seconds)
+    node tests/balance.js   # who lands what, and how often (seconds)
+    node tests/play.js      # plays whole days, start to finish (minutes)
+    node tests/browser.mjs  # starts, draws and fits the window in Chromium

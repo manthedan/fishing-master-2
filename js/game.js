@@ -10,31 +10,30 @@
   const COVER_LEAP = { dist: 15, sx: 2.2, high: 5.4, lift: .5 };
   const NAMES = { mahi: 'Mahimahi', ono: 'Ono', ahi: 'ʻAhi', marlin: 'Aʻu, blue marlin', yokozuna: 'The Yokozuna' };
   const SUNSET = 2.8; // seconds to look at it before the points come up
-  const SAVE = 'fishing-master-2', calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const KEYS = {
-    ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down',
-    Space: 'reel', Enter: 'reel', KeyF: 'kiai', ShiftLeft: 'kiai', KeyQ: 'less', KeyE: 'more', KeyP: 'pause', Escape: 'pause', KeyM: 'mute',
-  };
+  const SAVE = 'fishing-master-2', calm = FM.calm;
 
   FM.Game = class {
     constructor(saved = {}) {
-      this.R = new FM.Renderer($('gl')); this.hud = new FM.HUD($('hud')); this.snd = new FM.Sound(); this.world = new FM.World(this.R);
-      this.R.snap = calm ? 0 : 1;
-      this.keys = {}; this.paused = false; this.wipe = 0; this.saved = saved.run ? saved : null;
+      this.hud = new FM.HUD($('hud')); this.snd = new FM.Sound(); this.input = new FM.Input(); this.build();
+      this.paused = false; this.wipe = 0; this.saved = saved.run ? saved : null;
       this.card = { best: 0, days: 0, fish: {} };
       try { Object.assign(this.card, JSON.parse(localStorage.getItem(SAVE)) || {}); } catch (e) { /* no memory card */ }
       this.listen(); this.showCard(); this.enter('cover');
       if (this.saved) $('start').textContent = 'Continue the day';
     }
 
-    enter(mode, o = {}) { this.mode = mode; this.t = 0; this.done = false; this.press = true; this.wipe = 1; (this['enter_' + mode] || (() => {})).call(this, o); }
+    // The renderer and every model in it. Done again if the graphics are lost and come back.
+    build() { const t = this.world?.t || 0; this.R = new FM.Renderer($('gl')); this.R.snap = calm ? 0 : 1; this.world = new FM.World(this.R); this.world.t = t; this.dark = false; }
+    enter(mode, o = {}) { this.mode = mode; this.t = 0; this.done = false; this.wipe = calm ? 0 : 1; (this['enter_' + mode] || (() => {})).call(this, o); }
     size(w, h) { this.R.size(w, h); this.hud.size(w, h); }
 
     frame(dt) {
-      if (!this.paused) {
-        const k = this.keys, pad = this.gamepad();
-        const i = { x: (k.right || pad.right ? 1 : 0) - (k.left || pad.left ? 1 : 0), y: (k.down || pad.down ? 1 : 0) - (k.up || pad.up ? 1 : 0), reel: !!(k.reel || pad.reel), kiai: !!(k.kiai || pad.kiai) };
-        i.tap = i.reel && !this.press; this.press = i.reel;
+      if (this.dark) { this.hud.outage(); return; }
+      this.input.poll();
+      if (this.input.fresh.has('pause')) this.pause(); // Start on a gamepad
+      if (this.paused) this.input.rest();
+      else {
+        const i = this.input.read();
         this.t += dt; this.wipe = Math.max(0, this.wipe - dt * 3.4);
         this.world.step(dt);
         this['step_' + this.mode](dt, i);
@@ -48,7 +47,9 @@
       if (this.paused) { g.fillStyle = 'rgba(8,14,40,.6)'; g.fillRect(0, 0, W, H); this.hud.big('休憩中', W / 2, 104, 44); this.hud.text('PAUSED. ' + FM.KEY.resume, W / 2, 138, { align: 'center' }); }
     }
 
-    say(name, hold, cool) { this.hud.say(name, hold, cool); }
+    say(name, hold, cool) { this.hud.say(name, hold, cool); this.tell(FM.CALLS[name]?.[1]); }
+    // The same cues in words on the page, for a screen reader.
+    tell(words) { const c = $('cue'); if (words && c.textContent !== words) c.textContent = words; }
     chat(name, always) { if (always || !this.hud.note) this.hud.comment(name); }
 
     // ---------- The cover ----------
@@ -78,9 +79,10 @@
     }
 
     // ---------- Trolling ----------
+    snapshot() { return this.mode === 'cover' ? this.saved || {} : this.run ? { run: this.run, clock: this.clock } : {}; }
     newDay() { this.run = { points: 0, catches: [], lost: 0 }; this.clock = 7; this.troll = null; this.enter('troll'); this.say('aloha', 2.4); }
     enter_troll() {
-      this.size(320, 240); this.troll ||= new FM.Troll(); this.troll.events.length = 0; this.trail = []; this.camHead = this.troll.head; this.talk = 5; this.pod = null;
+      this.troll ||= new FM.Troll(); this.troll.events.length = 0; this.trail = []; this.camHead = this.troll.head; this.talk = 5; this.pod = null;
       this.snd.music(this.troll.big ? 'strike' : 'aloha'); this.snd.level('sea', .22); this.snd.level('reel', 0);
     }
     step_troll(dt, i) {
@@ -163,11 +165,11 @@
     // ---------- The fight ----------
     enter_fight(o) {
       if (o.kind) { this.fight = new FM.Fight(o.kind, o.lb, Math.random, o.perfect); this.fishHead = [0, 0, 1]; }
-      this.keys.less = this.keys.more = false; this.bow = 0; this.bowTo = 0; this.crank = 0; this.quiet = 0; this.snd.music(this.fight.kind === 'yokozuna' ? 'yokozuna' : 'fight'); this.snd.level('engine', .16, .6); this.snd.level('sea', .26);
+      this.bow = 0; this.bowTo = 0; this.crank = 0; this.quiet = 0; this.snd.music(this.fight.kind === 'yokozuna' ? 'yokozuna' : 'fight'); this.snd.level('engine', .16, .6); this.snd.level('sea', .26);
     }
     step_fight(dt, i) {
-      const f = this.fight, w = this.world, was = this.keys; f.step(dt, i);
-      for (const [k, d] of [['less', -1], ['more', 1]]) if (was[k]) { was[k] = false; const v = clamp(f.drag + d, 1, 5); if (v !== f.drag) { f.drag = v; this.snd.fxPlay('ui'); } }
+      const f = this.fight, w = this.world, drag = clamp(f.drag + i.more - i.less, 1, 5); f.step(dt, i);
+      if (drag !== f.drag) { f.drag = drag; this.snd.fxPlay('ui'); this.tell(`Drag ${drag} of 5`); }
       if (i.reel) this.crank += dt * 12;
       this.snd.level('reel', f.phase.name !== 'jump' && Math.abs(f.out) > .4 ? (f.out > 0 ? .5 : .2) : 0, clamp(Math.abs(f.out) * .2 + .4, .5, 3));
       this.quiet -= dt; this.bow = ease(this.bow, this.bowTo, 9, dt);
@@ -178,13 +180,13 @@
     }
     fightEvent(e, f, w) {
       const talk = n => { if (this.quiet < 0) { this.quiet = 5; this.chat(n, true); } };
-      if (e.type === 'run' || e.type === 'surge' || e.type === 'rest') talk(e.type);
+      if (e.type === 'run' || e.type === 'surge' || e.type === 'rest') { talk(e.type); this.tell(e.type === 'rest' ? 'He is resting. Reel!' : `He pulls ${f.phase.dir < 0 ? 'left. Lean right' : 'right. Lean left'}${e.type === 'run' ? ', and do not reel.' : '.'}`); }
       if (e.type === 'dive') { this.say('dive', 1.2, true); talk('dive'); }
       if (e.type === 'jump') { this.say('warn', .9, true); this.chat('warn', true); this.quiet = 5; }
       if (e.type === 'leap') { this.wipe = 0; this.snd.fxPlay('splash', 1.3); w.splash(this.stage(0).back, 1.2, 80); }
       if (e.type === 'bow') {
         const back = e.deg === 45 && (f.kind === 'yokozuna' || Math.random() < .3), n = 'bow' + e.deg; this.nod = back;
-        this.say(n, 1.3, e.deg === 15); this.chat(back ? 'returned' : n, true); this.quiet = 5; this.snd.fxPlay(e.deg ? 'bow' : 'rude'); this.bowTo = e.deg / 45;
+        this.say(n, 1.3, e.deg === 15); this.chat(back ? 'returned' : f.points === 1500 ? 'enough' : n, true); this.quiet = 5; this.snd.fxPlay(e.deg ? 'bow' : 'rude'); this.bowTo = e.deg / 45;
       }
       if (e.type === 'kiai') { this.say('kiai', 1.4); this.chat('kiai', true); this.snd.fxPlay('kiai'); }
       if (e.type === 'seesBoat') { this.say('seesBoat', 1.3); this.chat('seesBoat', true); this.quiet = 5; }
@@ -232,7 +234,9 @@
       const c = this.count, w = this.world; c.step(dt, i);
       if (Math.random() < dt * 5) w.splash([-.6 + Math.random(), .1, 5.2], .3, 5);
       for (const e of c.events.splice(0)) {
-        if (e.type === 'count') { this.say('count' + e.n, .6); this.snd.fxPlay('slap'); w.splash([2.4, .1, 5.8], .35, 14); if (e.n === 3) { this.done = true; this.snd.fxPlay('bell'); } }
+        if (e.type === 'knock') this.snd.fxPlay('clap');
+        if (e.type === 'slap') { this.snd.fxPlay('slap'); w.splash([2.4, .1, 5.8], .35, 14); }
+        if (e.type === 'count') { this.say('count' + e.n, .6); this.snd.fxPlay('good', e.n); if (e.n === 3) { this.done = true; this.snd.fxPlay('bell'); } }
         if (e.type === 'kick') { this.say('kick' + e.at, 1.6); this.chat('kick', true); this.snd.fxPlay('kick'); w.splash([-.7, .1, 4.9], .7, 44); this.done = true; }
       }
       if (!this.done) return;
@@ -247,7 +251,7 @@
       const p = [-.7 - kick * 2, h + .06 + Math.sin(Math.min(kick * 2, 3.14)) * 1.6, 5.1 + kick * 1.5], head = V.norm([-1, .08 + kick * .3, .25]);
       w.drawFish(f.sp.model, w.fishAt(p, head, len, 1.05 + flop + kick * 5), { swim: .8 + kick, speed: 10 });
       const mouth = V.mad(p, head, len * .33), m = w.drawMaster(boat, { lift: .8, swing: -.15, lean: -.3, nod: .3, load: .45, crank: 0, pull: mouth }); w.line(m.tip, mouth, .1);
-      const beat = c.when(c.beat) - c.t, up = c.done ? (this.wait < .12 ? -.35 : .25) : clamp(1 - beat / (c.iv * .8)) * 1.35 * (beat > .05 ? 1 : 0) - .2;
+      const beat = c.when(clamp(c.next, 0, 2)) - c.t, up = c.done ? (this.wait < .12 ? -.35 : .25) : clamp(1 - beat / (c.iv * .8)) * 1.35 * (beat > .05 ? 1 : 0) - .2;
       w.honu.draw(M.mul(M.move(1.45, seaH(1.45, 5.7, t) + .12, 5.7), M.ry(.12), M.rx(-.18)), up, FM.T.honu);
       w.drawSpray(V.lerp([1, 1, 1], L.hor, .3)); if (!c.done) this.hud.count(c, t); this.hud.captions(dt, 84);
     }
@@ -256,7 +260,8 @@
     enter_photo() {
       const f = this.fight, s = FM.scoreCatch(f, this.count);
       this.shot = { kind: f.kind, sp: f.sp, lb: f.lb, metres: FM.fishLength(f.kind, f.lb), score: s };
-      this.run.points += s.total; this.run.catches.push({ kind: f.kind, lb: f.lb });
+      this.run.points += s.total; this.run.catches.push({ kind: f.kind, lb: f.lb }); this.run.over = f.kind === 'yokozuna';
+      this.tell(`${f.sp.name}, ${f.lb} pounds, ${s.total} points. ${FM.CAUGHT[f.kind]}`);
       this.card.fish[f.kind] = Math.max(this.card.fish[f.kind] || 0, f.lb); this.store();
       this.wipe = 0; this.snd.fxPlay('shutter'); this.snd.music('aloha'); this.snd.level('engine', 0); this.hud.call = null; this.hud.note = null;
     }
@@ -273,12 +278,12 @@
       const len = clamp(c.metres, 1.25, 2.3), m = w.fishAt([.9, 2.2, .85], [1, .05, .14], len, Math.sin(t * 1.4) * .1); w.drawFish(c.sp.model, m, { swim: .25, speed: 3 }); w.drawLei(m, c.sp.model);
       w.drawMaster(boat, { lift: 1.22, swing: -.55, twist: .1, turn: .06, lean: .06, load: 0, crank: 1, lei: true, pull: [-3, 6, 3] }); w.drawSpray();
       this.hud.photo(c, this.t);
-      const g = this.hud.g, k = 1 - this.t * 2.6; if (k > 0) { g.fillStyle = `rgba(255,255,255,${k})`; g.fillRect(0, 0, 320, 240); }
+      const g = this.hud.g, k = calm ? 0 : 1 - this.t * 2.6; if (k > 0) { g.fillStyle = `rgba(255,255,255,${k})`; g.fillRect(0, 0, 320, 240); }
       if (this.t > 2.6 && (this.t * 2 | 0) % 2) this.hud.text(`PRESS ${FM.KEY.reel}`, 160, 232, { align: 'center', col: '#0c1638', edge: null });
     }
 
     // ---------- The one that got away ----------
-    enter_lost(e) { this.run.lost++; this.say(e.how, 2.6, true); this.chat(e.how, true); this.snd.music(null); this.snd.fxPlay('snap'); this.snd.fxPlay('lost'); this.lies = FM.LOST(this.fight.lb); }
+    enter_lost(e) { this.run.lost++; this.run.over = this.fight.kind === 'yokozuna'; this.say(e.how, 2.6, true); this.chat(e.how, true); this.snd.music(null); this.snd.fxPlay('snap'); this.snd.fxPlay('lost'); this.lies = FM.LOST(this.fight.lb); }
     step_lost(dt, i) { if (this.t > 1.8 && i.tap || this.t > 6) this.afterFish(); }
     draw_lost(dt) {
       const w = this.world, L = FM.light(this.clock), boat = w.pose(0, 0, 0), y = boat[13], s = (this.t * .45) % 1, len = FM.fishLength(this.fight.kind, this.fight.lb);
@@ -290,12 +295,17 @@
     }
 
     // ---------- Pau hana ----------
-    enter_pau() { this.wasBest = this.card.best; this.card.best = Math.max(this.card.best, this.run.points); this.card.days++; this.store(); this.snd.music('pau'); this.snd.level('engine', 0); this.snd.level('sea', .3); this.stamped = false; this.hud.note = null; this.say('pau', SUNSET); }
+    enter_pau() {
+      const r = this.run;
+      if (r.best === undefined) { r.best = this.card.best; this.card.best = Math.max(r.best, r.points); this.card.days++; this.store(); } // a day counts once, even if the page reloads on this screen
+      this.snd.music('pau'); this.snd.level('engine', 0); this.snd.level('sea', .3); this.stamped = false; this.hud.note = null; this.say('pau', SUNSET);
+      this.tell(`The day is done. ${r.points} points. ${FM.rankFor(r.points).en}. Press ${FM.KEY.reel.toLowerCase()} for another day.`);
+    }
     step_pau(dt, i) { const t = this.t - SUNSET; if (!this.stamped && t > 1.72) { this.stamped = true; this.snd.fxPlay('stamp'); } if (i.tap && t > 2.4) { this.snd.fxPlay('start'); this.newDay(); } }
     draw_pau(dt) {
       const w = this.world, L = FM.light(17.9), boat = w.pose(0, 0, .5); w.flow = [0, 0];
       w.begin({ eye: [3.5, 2.6, -19], to: [-1.4, 3.6, 0], fov: 46 }, L); w.sea(); w.drawBoat(boat); w.drawMaster(boat, { lift: .8, load: 0, lei: true, pull: [0, 3, 9] }); w.birds(-6, 14, 1, 5);
-      if (this.t < SUNSET) this.hud.captions(dt, 52); else this.hud.results(this.run, this.wasBest, this.t - SUNSET);
+      if (this.t < SUNSET) this.hud.captions(dt, 52); else this.hud.results(this.run, this.run.best, this.t - SUNSET);
     }
 
     // ---------- Buttons, keys and the page round the picture ----------
@@ -305,12 +315,13 @@
       document.body.classList.add('playing'); $('tv').prepend(s); $('start').blur();
       const b = s.getBoundingClientRect();
       if (!calm && s.animate) s.animate([{ transformOrigin: '0 0', transform: `translate(${a.left - b.left}px,${a.top - b.top}px) scale(${a.width / b.width},${a.height / b.height})` }, { transformOrigin: '0 0', transform: 'none' }], { duration: 700, easing: 'cubic-bezier(.2,.8,.2,1)' });
-      this.snd.start(); this.snd.fxPlay('start');
-      if (this.saved) { this.run = this.saved.run; this.clock = this.saved.clock; this.troll = null; this.saved = null; this.enter('troll'); } else this.newDay();
+      this.snd.start(); this.snd.fxPlay('start'); this.size(320, 240);
+      if (this.saved) { this.run = this.saved.run; this.clock = this.saved.clock; this.troll = null; this.saved = null; this.enter(this.run.over ? 'pau' : 'troll'); } else this.newDay();
       window.scrollTo(0, 0); s.focus({ preventScroll: true });
     }
-    eject() { document.body.classList.remove('playing'); $('art').prepend($('screen')); this.pause(false); this.keys = {}; $('start').textContent = 'Start fishing'; this.showCard(); this.enter('cover'); $('start').focus(); }
-    pause(on = !this.paused) { if (this.mode === 'cover') return; this.paused = on; this.keys = {}; this.snd.mute(on || this.quietPlease); this.label('pause', on ? 'Resume' : 'Pause'); }
+    eject() { document.body.classList.remove('playing'); $('art').prepend($('screen')); this.hold(false); $('start').textContent = 'Start fishing'; this.showCard(); this.enter('cover'); $('start').focus(); }
+    pause(on = !this.paused) { if (this.mode === 'cover' || this.dark && !on) return; this.hold(on); this.tell(on ? 'Paused' : 'Playing'); }
+    hold(on) { this.paused = on; this.input.rest(); this.snd.mute(on || this.quietPlease); if (!on) this.snd.wake(); this.label('pause', on ? 'Resume' : 'Pause'); }
     label(act, words) { for (const b of document.querySelectorAll(`[data-act=${act}]`)) b.textContent = words; }
     mute() { this.quietPlease = !this.quietPlease; this.snd.mute(this.quietPlease || this.paused); this.label('mute', this.quietPlease ? 'Unmute' : 'Mute'); }
     store() { try { localStorage.setItem(SAVE, JSON.stringify(this.card)); } catch (e) { /* plays fine without it */ } }
@@ -321,36 +332,35 @@
       add('Best day', c.best ? `${c.best.toLocaleString('en-US')} points` : 'No full day yet');
       rows.forEach(r => add(...r));
     }
-    gamepad() {
-      try {
-        const p = [...navigator.getGamepads()].find(Boolean); if (!p) return {};
-        const b = n => p.buttons[n]?.pressed, edge = (n, k) => { this.pads ||= {}; if (b(n) && !this.pads[n]) this.keys[k] = true; this.pads[n] = b(n); };
-        edge(4, 'less'); edge(5, 'more');
-        return { left: b(14) || p.axes[0] < -.4, right: b(15) || p.axes[0] > .4, up: b(12) || p.axes[1] < -.4, down: b(13) || p.axes[1] > .4, reel: b(0), kiai: b(3) || b(1) };
-      } catch (e) { return {}; }
-    }
     listen() {
-      const act = { start: () => this.start(), eject: () => this.eject(), mute: () => this.mute(), pause: () => this.pause() };
+      const act = { start: () => this.start(), eject: () => this.eject(), mute: () => this.mute(), pause: () => this.pause() }, inp = this.input;
       document.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (b) { act[b.dataset.act](); if (this.mode !== 'cover') b.blur(); } });
       addEventListener('keydown', e => {
-        const k = KEYS[e.code]; if (!k || this.mode === 'cover' || e.ctrlKey || e.metaKey || e.altKey) return;
+        const k = FM.KEYS[e.code]; if (!k || this.mode === 'cover' || e.ctrlKey || e.metaKey || e.altKey) return;
         if (k === 'reel' && e.target.closest?.('button')) return; // Space and Enter still press a focused button
         e.preventDefault(); if (e.repeat) return;
-        if (k === 'pause') this.pause(); else if (k === 'mute') this.mute(); else this.keys[k] = true;
+        this.snd.wake();
+        if (k === 'pause') this.pause(); else if (k === 'mute') this.mute(); else inp.press('key ' + e.code, k);
       });
-      addEventListener('keyup', e => { const k = KEYS[e.code]; if (k && k !== 'less' && k !== 'more') this.keys[k] = false; });
-      for (const b of document.querySelectorAll('[data-key]')) {
-        const set = on => e => { e.preventDefault(); this.keys[b.dataset.key] = on; b.classList.toggle('down', on); if (on && b.setPointerCapture) b.setPointerCapture(e.pointerId); };
-        b.addEventListener('pointerdown', set(true)); for (const n of ['pointerup', 'pointercancel']) b.addEventListener(n, set(false)); b.addEventListener('contextmenu', e => e.preventDefault());
+      addEventListener('keyup', e => inp.release('key ' + e.code));
+      const pads = [...document.querySelectorAll('[data-key]')];
+      for (const b of pads) {
+        b.addEventListener('pointerdown', e => { e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch (x) { /* already lifted */ } this.snd.wake(); inp.press('touch ' + e.pointerId, b.dataset.key); });
+        for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(n, e => inp.release('touch ' + e.pointerId));
+        b.addEventListener('contextmenu', e => e.preventDefault());
       }
-      const away = () => { if (this.mode !== 'cover' && this.mode !== 'pau' && this.mode !== 'photo') this.pause(true); };
+      inp.changed = () => { for (const b of pads) b.classList.toggle('down', inp.held(b.dataset.key)); };
+      const away = () => { inp.forget(); if (!['cover', 'pau', 'photo'].includes(this.mode)) this.pause(true); };
       addEventListener('blur', away); document.addEventListener('visibilitychange', () => { if (document.hidden) away(); });
+      // Without its graphics the game stands still, and it waits for the player before it goes on.
+      $('gl').addEventListener('webglcontextlost', e => { e.preventDefault(); this.pause(true); this.dark = true; this.tell('The picture went out. The game is paused.'); });
+      $('gl').addEventListener('webglcontextrestored', () => { this.build(); this.tell('The picture is back. The game is paused.'); });
     }
   };
 
   // ---------- Boot ----------
   FM.boot = async saved => {
-    const letters = Object.values(FM.CALLS).map(c => c[0]).join('') + Object.values(FM.SPECIES).map(s => s.jp).join('') + FM.RANKS.map(r => r.jp + r.stamp).join('') + 'アロハ丸大漁解説気合礼休憩中0123456789LB,';
+    const letters = '停電' + Object.values(FM.CALLS).map(c => c[0]).join('') + Object.values(FM.SPECIES).map(s => s.jp).join('') + FM.RANKS.map(r => r.jp + r.stamp).join('') + 'アロハ丸大漁解説気合礼休憩中0123456789LB,';
     let late = false; // wait a moment for the lettering, then start without it
     const faces = Promise.resolve(FM.fonts).then(() => Promise.all([document.fonts.load(`30px ${FM.JPFONT}`, letters), document.fonts.load('italic 700 12px Jost')])).catch(() => 0);
     await Promise.race([faces, new Promise(r => setTimeout(() => { late = true; r(); }, 2500))]);
@@ -358,9 +368,9 @@
       const game = FM.game = new FM.Game(saved || {});
       if (late) faces.then(() => FM.makeArt(game.R)); // repaint the flag and the stern
       let last = performance.now();
-      const loop = now => { const dt = Math.min(.05, (now - last) / 1000); last = now; if (!game.hold) game.frame(dt); requestAnimationFrame(loop); };
+      const loop = now => { const dt = Math.min(.05, (now - last) / 1000); last = now; if (!game.still) game.frame(dt); requestAnimationFrame(loop); };
       game.frame(1 / 60); requestAnimationFrame(loop); document.body.classList.add('ready');
-      try { window.claude?.hot?.snapshot(() => game.mode === 'cover' || !game.run ? {} : { run: game.run, clock: game.clock }); } catch (e) { /* only there on claude.ai */ }
+      try { window.claude?.hot?.snapshot(() => game.snapshot()); } catch (e) { /* only there on claude.ai */ }
     } catch (e) {
       console.error(e); $('art').classList.add('broken'); $('trouble').textContent = 'This game draws in WebGL, and this browser has it switched off. Turn on hardware acceleration, or try another browser.';
     }
