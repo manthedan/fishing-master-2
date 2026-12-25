@@ -88,7 +88,7 @@
     }
 
     // ---------- Days ----------
-    dawn(cup) { this.cup = cup; this.run = { points: 0, money: 0, catches: [], lost: 0 }; this.clock = 7; this.troll = null; this.enter('card'); }
+    dawn(cup) { this.cup = cup; this.run = { points: 0, money: 0, catches: [], lost: 0 }; (cup || this.run).id ||= FM.number(); this.clock = 7; this.troll = null; this.enter('card'); }
     gear() { return { ...this.cup?.gear(), ...this.run.coffee && { spirit: 100 } }; }
     // What it takes to come back to this moment: after a new version of the page, an ejected disc, or a phone that ran out of memory.
     snapshot() {
@@ -98,14 +98,14 @@
     // On the memory card, a day off, the cup and Disc 2 have a place each, so none writes over another. A game that has
     // not moved since the last time is not put there again: another page may have gone on with it.
     keep() {
-      const now = this.snapshot(), text = JSON.stringify(now);
-      if (text !== this.kept) { this.kept = text; if (now.deep && this.deep) this.card.deep = now.deep; if (now.run && (now.cup || !now.run.over)) this.card[now.cup ? 'weekend' : 'now'] = now; }
+      const { card } = this, now = this.snapshot(), text = JSON.stringify(now); FM.lookAgain(card);
+      if (text !== this.kept) { this.kept = text; if (now.deep && this.deep) FM.put(card, 'deep', now.deep); if (now.run && (now.cup || !now.run.over)) FM.put(card, now.cup ? 'weekend' : 'now', now); }
       this.store();
     }
     // At every fish, landed or lost. The last one ends the day, which counts once, and at once, in case the page goes away.
     settle() {
       const { run: r, card, cup } = this;
-      if (r.over && r.best === undefined) { r.best = card.best; card.best = Math.max(r.best, r.points); card.days++; if (cup) cup.endDay(r.points, r.money); else card.now = null; }
+      if (r.over && r.best === undefined) { r.best = card.best; card.best = Math.max(r.best, r.points); FM.finish(card, cup ? `${cup.id}.${cup.day}.${cup.tries}` : r.id, 'd'); if (cup) cup.endDay(r.points, r.money); }
       this.keep();
     }
     resume({ mode, place, run, clock = 7, cup, deep }) {
@@ -387,8 +387,8 @@
     store() { FM.writeCard(this.card); }
     dress() { FM.shirt = this.card.shirt; FM.beard = this.card.beard; }
     look() { // another page has written on the card
-      FM.lookAgain(this.card); if (this.mode === 'cover') { this.dress(); this.showCard(); }
-      if (this.mode === 'title' && this.choices().map(r => r[0]).join() !== this.rows.map(r => r[0]).join()) this.enter('title');
+      if (FM.lookAgain(this.card)) this.store(); if (this.mode !== 'cover' && this.mode !== 'title') return;
+      this.dress(); if (this.mode === 'cover') this.showCard(); else if (this.choices().map(r => r[0]).join() !== this.rows.map(r => r[0]).join()) this.enter('title');
     }
     showCard() {
       const c = this.card, cup = c.weekend?.cup, rows = Object.keys(NAMES).filter(k => c.fish[k]).map(k => [NAMES[k], `${c.fish[k].toLocaleString('en-US')} lb`]);

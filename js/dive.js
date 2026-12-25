@@ -35,7 +35,7 @@
   const talk = FM.talkShot = ([who, str], o) => ({ who, talk: str, soft: true, len: 2 + str.length / 16, ...o }); // as long as it takes to read
   Object.assign(FM.Game.prototype, {
     // Disc 2, from the part that is given. What each part is worth is written down when it is over.
-    dive(deep) { this.cup = this.run = null; this.deep = { ...Object.fromEntries(Object.keys(FM.PURSE).map(k => [k, 0])), ...deep }; this.go(); },
+    dive(deep) { this.cup = this.run = null; this.deep = { ...Object.fromEntries(Object.keys(FM.PURSE).map(k => [k, 0])), ...deep }; this.deep.id ||= FM.number(); this.go(); },
     go() { this.keep(); this['part_' + this.deep.part](); },
     passed(part, gains) { Object.assign(this.deep, gains, { part }); this.keep(); }, // go() follows, when they have finished looking at it
     hush() { this.hud.quiet(); this.snd.music(null); this.snd.sing(null); for (const l of ['sea', 'reel', 'engine']) this.snd.level(l, 0); },

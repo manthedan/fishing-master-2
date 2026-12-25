@@ -88,13 +88,14 @@
     },
     choices() {
       const { now, weekend, champ, deep } = this.card, rows = [], fresh = (name, old, go) => rows.push([this.sure && this.cur === rows.length ? 'THROW THE OLD ONE BACK?' : name, () => this.anew(old, go)]);
-      if (weekend) rows.push([`CONTINUE ${FM.DAYS[weekend.cup.day].en}${weekend.cup.evening ? ' NIGHT' : ''}`, () => this.resume(copy(weekend))]);
-      if (now) rows.push(['CONTINUE DAY OFF', () => this.resume(copy(now))]);
-      if (deep) rows.push(['CONTINUE DISC 2', () => this.dive(copy(deep))]);
+      if (weekend) rows.push([`CONTINUE ${FM.DAYS[weekend.cup.day].en}${weekend.cup.evening ? ' NIGHT' : ''}`, () => this.goOn('weekend')]);
+      if (now) rows.push(['CONTINUE DAY OFF', () => this.goOn('now')]);
+      if (deep) rows.push(['CONTINUE DISC 2', () => this.goOn('deep')]);
       fresh(weekend ? 'NEW ALOHA CUP' : 'THE ALOHA CUP', weekend, () => this.dawn(new FM.Cup())); fresh(now ? 'NEW DAY OFF' : 'DAY OFF', now, () => this.dawn(null)); fresh(deep ? 'NEW DISC 2' : 'DISC 2', deep, () => this.dive({ part: 'change' }));
       for (const [name, has] of [['shirt', champ], ['beard', this.card.palace]]) if (has) rows.push([`${name.toUpperCase()} ${FM[name] ? 'ON' : 'OFF'}`, () => { this.card[name] = FM[name] = !FM[name]; this.store(); this.rows = this.choices(); this.tell(this.rows[this.cur][0]); }]);
       return rows;
     },
+    goOn(slot) { FM.lookAgain(this.card); const g = this.card[slot]; if (!g) this.enter('title'); else if (g.part) this.dive(copy(g)); else this.resume(copy(g)); }, // from where it is now, for another page may have moved it
     anew(old, go) { // the new one writes over the old one, so it asks, and a double tap is not an answer
       if (!old || this.sure && this.t > this.sure + .4) return go();
       if (!this.sure) { this.sure = this.t; this.rows = this.choices(); this.tell('Throw the old one back? Press again to start a new one.'); }

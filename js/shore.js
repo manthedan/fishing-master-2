@@ -94,8 +94,8 @@
 
     // ---------- The end ----------
     enter_ending() {
-      const { cup, card } = this; if (!cup.won) { cup.won = true; card.champ++; this.keep(); } // won once, however often it is watched
-      this.enter_film({ list: ENDING, skip: 'shot', end: () => { card.weekend = null; this.store(); this.enter('title'); } });
+      const { cup, card } = this; if (!cup.won) { cup.won = true; FM.finish(card, cup.id, 'c'); this.keep(); } // won once, however often it is watched
+      this.enter_film({ list: ENDING, skip: 'shot', end: () => { FM.finish(card, cup.id, 'w'); this.store(); this.enter('title'); } });
     },
     step_ending(dt, i) { this.step_film(dt, i); }, draw_ending(dt) { this.draw_film(dt); },
   });

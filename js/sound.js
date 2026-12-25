@@ -145,7 +145,11 @@
       EXERCISE.forEach((hand, h) => (hand[n] || '').split(' ').forEach((tok, k) => { if (tok && tok !== '.') { const [names, d] = tok.split(':'); names.split('+').forEach(q => this.note('keys', freq(q), t + k * step, (d || 1) * step, h ? .16 : .3)); } }));
     }
     layer(n) { this.layers = n; } // how many of the players are playing
-    hold(on) { this.held = on; if (this.ctx && !on && this.next !== undefined) this.next = Math.max(this.next, this.ctx.currentTime + .05); } // the band waits while the game is paused
+    hold(on) { // the band waits while the game is paused, and so does a whistle that was just about to start
+      this.held = on; if (!this.ctx) return; const t = this.ctx.currentTime, w = this.booked; this.booked = null;
+      if (on) { if (w?.t > t) { w.o.stop(t); this.due = [w.note, w.t - t, w.len, w.shake]; } return; }
+      if (this.next !== undefined) this.next = Math.max(this.next, t + .05); if (this.due) this.guide(...this.due); this.due = null;
+    }
     where() { return this.ctx && this.score ? this.step * this.score.bar - (this.next - this.ctx.currentTime) : null; } // seconds into the song
     tick() {
       if (!this.score || this.held) return;
@@ -238,6 +242,7 @@
     guide(note, wait, len, shake) {
       if (!this.ctx) return; const c = this.ctx, t = c.currentTime + Math.max(.005, wait), f = freq(note) * 2, g = c.createGain(), o = this.osc('triangle', f, t, len, g); g.connect(this.band);
       g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(.2, t + .03); g.gain.setValueAtTime(.2, t + len - .1); g.gain.linearRampToValueAtTime(.0001, t + len - .03);
+      this.booked = { o, t, note, len, shake };
       if (shake) { const v = c.createOscillator(), a = c.createGain(); v.frequency.value = 4.4; a.gain.value = f * .05; v.connect(a); a.connect(o.frequency); v.start(t + shake); v.stop(t + len + .1); }
     }
 

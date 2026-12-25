@@ -39,6 +39,7 @@ browser; the last one opens the page in a real Chromium if it finds one.
     node tests/letters.js   # is every Japanese letter fetched (a second)
     node tests/cup.js       # the cup, the shop and the memory card (a minute)
     node tests/palace.js    # Disc 2: its rules, all of it played, and its saves (minutes)
+    node tests/card.js      # one memory card on two pages, an older page, a damaged card (seconds)
     node tests/controls.js  # awkward presses, interruptions, reloads (seconds)
     node tests/balance.js   # who lands what, and how often (a minute)
     node tests/cups.js      # who wins the cup, and how long a day is (minutes)
