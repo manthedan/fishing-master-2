@@ -10,13 +10,21 @@
     mahi: { name: 'MAHIMAHI', jp: 'シイラ', model: 'mahi', lb: [18, 60], len: .39, pull: .66, run: 7, stam: 46, jump: .7, dive: .1, line: [70, 90], mult: 20, iv: .95 },
     ono: { name: 'ONO', jp: 'カマスサワラ', model: 'ono', lb: [25, 90], len: .46, pull: .74, run: 13, stam: 50, jump: .1, dive: .2, line: [85, 110], mult: 14, iv: .88 },
     ahi: { name: 'ʻAHI', jp: 'キハダマグロ', model: 'ahi', lb: [90, 230], len: .30, pull: .84, run: 9, stam: 78, jump: 0, dive: 1.3, line: [95, 125], mult: 8, iv: .85 },
+    ulua: { name: 'ULUA', jp: 'ロウニンアジ', model: 'ulua', lb: [40, 130], len: .30, pull: .88, run: 7, stam: 72, jump: 0, dive: 1, line: [65, 85], mult: 12, iv: .86 },
     marlin: { name: 'AʻU, BLUE MARLIN', jp: 'クロカジキ', model: 'marlin', lb: [180, 640], len: .42, pull: .92, run: 13, stam: 108, jump: 1.2, dive: .5, line: [150, 190], mult: 5, iv: .8 },
-    yokozuna: { name: 'THE YOKOZUNA OF KONA', jp: 'コナの横綱', model: 'marlin', lb: [1010, 1460], len: .42, pull: 1, run: 14, stam: 160, jump: 1.5, dive: .6, line: [205, 235], mult: 5, iv: .72 },
+    // Neither of these fights. A shy one leaves if you reel for too long at a time.
+    mola: { name: 'MOLA, THE SUNFISH', jp: 'マンボウ', model: 'mola', lb: [420, 980], len: .19, pull: .9, run: 0, stam: 60, jump: 0, dive: 0, line: [42, 52], mult: 3.5, iv: 1.05, calm: true, shy: true },
+    vend: { name: 'VENDING MACHINE', jp: '自動販売機', model: 'vend', lb: [880, 880], len: .191, pull: .9, run: 0, stam: 60, jump: 0, dive: 0, line: [36, 36], mult: 1, iv: .95, calm: true },
+    // The evening fish, ranked as in sumo. henka: how often he sidesteps in mid-run.
+    komusubi: { name: 'SHIOMUSUBI', title: 'THE KOMUSUBI', jp: '小結 塩むすび', model: 'marlin', lb: [520, 690], len: .42, pull: .92, run: 13, stam: 112, jump: 1.6, dive: .3, line: [150, 175], mult: 5, iv: .82, boss: true },
+    ozeki: { name: 'HONMAGURO', title: 'THE ŌZEKI', jp: '大関 本マグロ', model: 'marlin', lb: [760, 980], len: .42, pull: .95, run: 13.5, stam: 134, jump: 1.1, dive: .8, line: [175, 205], mult: 5, iv: .77, boss: true, henka: .45 },
+    yokozuna: { name: 'KONAFUJI', title: 'THE YOKOZUNA', jp: '横綱 コナ富士', model: 'marlin', lb: [1010, 1460], len: .42, pull: 1, run: 14, stam: 160, jump: 1.5, dive: .6, line: [205, 235], mult: 5, iv: .72, boss: true, henka: .25 },
   };
+  FM.WATERS = { mahi: .34, ono: .24, ahi: .22, marlin: .2 };
   FM.RECORD_LB = 1376; // heaviest Pacific blue marlin on the record books, caught off Kona in 1982
 
   FM.fishLength = (kind, lb) => FM.SPECIES[kind].len * Math.cbrt(lb);
-  FM.rollWeight = (kind, rand) => { const [a, b] = FM.SPECIES[kind].lb; return Math.round(mix(a, b, rand() ** 1.5)); };
+  FM.rollWeight = (kind, rand, heavy) => { const [a, b] = FM.SPECIES[kind].lb; return Math.round(mix(a, b, rand() ** (heavy ? .8 : 1.5))); };
 
   // reel: metres a second on an easy line. saw: extra load from a sideways pull he
   // does not lean against, in a surge and in a run. mend: how fast a worn line recovers.
@@ -26,8 +34,8 @@
   // ---------- Trolling ----------
 
   FM.Troll = class {
-    constructor(rand = Math.random) {
-      Object.assign(this, { rand, x: 0, z: 0, head: 0, speed: 8, schools: [], over: 0, target: null, events: [], big: false });
+    constructor(rand = Math.random, waters = FM.WATERS) {
+      Object.assign(this, { rand, waters, x: 0, z: 0, head: 0, speed: 8, schools: [], over: 0, target: null, events: [], big: false });
       for (let i = 0; i < 3; i++) this.spawn(i);
     }
     // head 0 points the bow at -z. Turning right adds to it.
@@ -36,10 +44,10 @@
 
     spawn(i, kind) {
       const r = this.rand, a = this.head + (kind ? (r() - .5) * .7 : (i - 1) * .62 + (r() - .5) * .3), d = kind ? 170 : mix(95, 165, r()), [dx, dz] = this.dir(a);
-      const pick = r();
-      this.schools[i] = { kind: kind || (pick < .34 ? 'mahi' : pick < .58 ? 'ono' : pick < .8 ? 'ahi' : 'marlin'), x: this.x + dx * d, z: this.z + dz * d, turn: r() * 6.28 };
+      this.schools[i] = { kind: kind || this.pick(r()), x: this.x + dx * d, z: this.z + dz * d, turn: r() * 6.28 };
     }
-    callYokozuna() { this.big = true; this.schools = []; this.spawn(0, 'yokozuna'); }
+    pick(k) { const w = Object.entries(this.waters); k *= w.reduce((a, b) => a + b[1], 0); return (w.find(([, q]) => (k -= q) <= 0) || w[0])[0]; }
+    callBoss(kind = 'yokozuna') { this.big = kind; this.schools = []; this.spawn(0, kind); }
 
     step(dt, input) {
       this.speed = ease(this.speed, input.reel ? 17 : 8, 1.6, dt);
@@ -52,7 +60,7 @@
         s.turn += dt * .8;
         const far = Math.hypot(s.x - this.x, s.z - this.z), behind = (s.x - this.x) * dx + (s.z - this.z) * dz < -60;
         if (Math.hypot(s.x - lx, s.z - lz) < 17) near = s;
-        else if (far > 260 || behind && far > 90) this.spawn(i, s.kind === 'yokozuna' ? s.kind : undefined);
+        else if (far > 260 || behind && far > 90) this.spawn(i, FM.SPECIES[s.kind].boss || s.kind === 'vend' ? s.kind : undefined); // those two wait for him
       });
       if (near && this.speed > 11) { if (this.target !== 'fast') { this.target = 'fast'; this.events.push({ type: 'tooFast' }); } this.over = 0; return; }
       this.target = near;
@@ -66,7 +74,7 @@
   FM.Strike = class {
     constructor(kind, rand = Math.random) {
       Object.assign(this, { kind, rand, t: 0, chances: 2, state: 'follow', events: [], done: null, held: true });
-      this.window = kind === 'yokozuna' ? .62 : .78;
+      this.window = FM.SPECIES[kind].boss ? .62 : .78;
       this.plan(2.1);
     }
     plan(lead) { this.at = this.t + lead + this.rand() * 1.8; this.feint = this.t + lead * .55; this.state = 'follow'; }
@@ -98,18 +106,26 @@
   FM.JUMP = { WARN, APEX, LEAP };
 
   FM.Fight = class {
-    constructor(kind, lb, rand = Math.random, perfect = false) {
+    // gear: what Auntie's shop changes. wear, reel and lean multiply; spirit is where the gauge starts.
+    constructor(kind, lb, rand = Math.random, perfect = false, gear = {}) {
       const sp = FM.SPECIES[kind];
       Object.assign(this, {
-        kind, lb, rand, sp, t: 0, line: mix(...sp.line, rand()), stam: perfect ? 90 : 100, pullNow: .5, load: .5, wear: 0, slack: 0,
-        rod: .2, swing: 0, x: 0, depth: 3, drag: 3, out: 0, kiai: 25, kiaiOn: 0, bows: [], rude: 0, points: 0, events: [], over: null, last: 'run', y0: 0, kicks: 0,
+        kind, lb, rand, sp, t: 0, line: mix(...sp.line, rand()), stam: kind === 'vend' ? 0 : perfect ? 90 : 100, pullNow: .5, load: .5, wear: 0, slack: 0,
+        rod: .2, swing: 0, x: 0, depth: 3, drag: 3, out: 0, kiaiOn: 0, bows: [], rude: 0, points: 0, events: [], over: null, last: 'run', y0: 0, kicks: 0,
+        gear: { wear: 1, reel: 1, lean: 1, spirit: 25, ...gear },
       });
-      this.set('run', 3.2);
+      this.kiai = this.gear.spirit;
+      if (sp.calm) this.set('rest', 4); else this.set('run', 3.2);
     }
-    set(name, t) { this.phase = { name, t, len: t, age: 0, dir: this.x > .5 ? -1 : this.x < -.5 ? 1 : this.rand() < .5 ? -1 : 1 }; this.events.push({ type: name }); }
+    set(name, t) {
+      const sidestep = (name === 'run' || name === 'surge') && this.rand() < (this.sp.henka || 0) ? .9 + this.rand() * .5 : 0;
+      this.phase = { name, t: Math.max(t, sidestep && sidestep + 1.4), len: t, age: 0, sidestep, since: 0, dir: this.x > .5 ? -1 : this.x < -.5 ? 1 : this.rand() < .5 ? -1 : 1 };
+      this.events.push({ type: name });
+    }
 
     next() {
       const r = this.rand, sp = this.sp, tired = 1 - this.stam / 100, last = this.phase.name;
+      if (sp.calm) return this.set('rest', 4);
       if (['run', 'dive', 'jump'].includes(last)) return r() < .72 ? this.set('rest', 3 + r() * 1.6 + tired * 1.6) : this.set('surge', 2 + r());
       const w = { run: .95 - .6 * tired, surge: .5, dive: sp.dive * .6, jump: sp.jump * (.95 - .55 * tired), rest: last === 'rest' ? 0 : .5 + tired };
       let k = r() * Object.values(w).reduce((a, b) => a + b, 0);
@@ -120,6 +136,7 @@
       if (this.over) return;
       const p = this.phase, sp = this.sp, vigour = .5 + .5 * this.stam / 100, was = this.rod;
       this.t += dt; p.t -= dt; p.age += dt;
+      if (p.sidestep && p.age > p.sidestep) { p.sidestep = 0; p.since = p.age; p.dir *= -1; this.events.push({ type: 'henka' }); }
 
       // His hands: y raises or lowers the rod, x swings it.
       this.rod = input.y ? clamp(this.rod + input.y * 2.8 * dt, -1, 1) : ease(this.rod, .15, 1.1, dt);
@@ -136,7 +153,7 @@
       this.x = clamp(this.x + (hard && side ? p.dir * side * vigour : -this.x * .25) * dt, -1, 1);
       this.depth = ease(this.depth, p.name === 'dive' ? 42 : p.name === 'jump' ? 0 : p.name === 'rest' ? 4 : 2, p.name === 'jump' ? 4 : 1.1, dt);
       const counter = side ? clamp(-this.swing * p.dir, -1, 1) : 0;
-      const saw = side ? TUNE.saw[p.name] * sp.pull * vigour * clamp(p.age / .9) * (1 - Math.max(0, counter)) : 0; // builds, so there is time to lean
+      const saw = side ? TUNE.saw[p.name] * sp.pull * vigour * clamp((p.age - p.since) / .9) * (1 - Math.max(0, counter)) : 0; // builds, so there is time to lean
 
       // Load on the line. 1 is what it can take.
       const grip = .52 + .16 * this.drag, F = this.pullNow, calm = this.kiaiOn > 0 ? .62 : 1;
@@ -146,24 +163,25 @@
 
       // Line out and line in. Lowering the rod while reeling is pump-and-wind, the quick way.
       const give = { run: 1, dive: .6, surge: .4, jump: .25, rest: 0 }[p.name] * sp.run * vigour * (1.5 - grip * .78);
-      const take = input.reel ? TUNE.reel * clamp(1.15 - F * .95, .08, 1) * (1 + .22 * wind) * (this.kiaiOn > 0 ? 1.8 : 1) : 0;
+      const take = input.reel ? TUNE.reel * this.gear.reel * clamp(1.15 - F * .95, .08, 1) * (1 + .22 * wind) * (this.kiaiOn > 0 ? 1.8 : 1) : 0;
       this.out = give - take;
       this.line = Math.max(1, this.line + this.out * dt);
 
       // Tiring him out, and wearing the line.
-      this.stam = clamp(this.stam - dt * (100 / sp.stam) * (this.load * 2.1 + Math.max(0, counter) * 2 + (hard ? (grip - .68) * 1.4 : 0)), 0, 100);
-      if (this.load > 1) this.wear += dt * (.2 + (this.load - 1) * 1.5); else if (this.load < .75) this.wear = Math.max(0, this.wear - TUNE.mend * dt);
+      this.stam = clamp(this.stam - dt * (100 / sp.stam) * (this.load * 2.1 + Math.max(0, counter) * 2 * this.gear.lean + (hard ? (grip - .68) * 1.4 : 0)), 0, 100);
+      if (sp.shy) this.wear = Math.max(0, this.wear + dt * (input.reel ? .34 : -.5)); // his nerves, not the line
+      else if (this.load > 1) this.wear += dt * (.2 + (this.load - 1) * 1.5) * this.gear.wear; else if (this.load < .75) this.wear = Math.max(0, this.wear - TUNE.mend * dt);
       this.slack = this.load < .1 && !leaping ? this.slack + dt : Math.max(0, this.slack - dt * 2);
       this.kiai = clamp(this.kiai + dt * (Math.max(0, counter) * 7 + (p.name === 'rest' && input.reel ? 2.5 : 0)), 0, 100);
 
       if (p.name === 'jump') this.jump(p, input);
       this.y0 = input.y;
 
-      if (this.wear >= 1) return this.end('snap');
+      if (this.wear >= 1) return this.end(sp.shy ? 'startled' : 'snap');
       if (this.slack > 2.4) return this.end('hook');
       if (this.line > SPOOL) return this.end('spool');
       if (this.line <= BOAT_SIDE && p.name !== 'jump') {
-        if (this.stam > 36) { this.stam -= 6; this.set('run', 3 + this.rand()); this.events.push({ type: 'seesBoat' }); this.line = 9; }
+        if (this.stam > 36 && !sp.calm) { this.stam -= 6; this.set('run', 3 + this.rand()); this.events.push({ type: 'seesBoat' }); this.line = 9; }
         else return this.end('alongside');
       }
       if (p === this.phase && p.t <= 0) this.next();
@@ -189,7 +207,7 @@
     end(how) { this.over = how; this.events.push({ type: 'over', how }); }
 
     // He got a shoulder up. The fight goes on, but he is tired now.
-    kickOut(beat) { this.kicks++; this.over = null; this.line = 24 + beat * 5; this.stam = clamp(this.stam + 10, 0, 42); this.wear = Math.max(0, this.wear - .15); this.set('run', 2.4); }
+    kickOut(beat) { this.kicks++; this.over = null; this.line = 24 + beat * 5; this.stam = clamp(this.stam + 10, 0, 42); this.wear = Math.max(0, this.wear - .15); if (this.sp.calm) this.set('rest', 4); else this.set('run', 2.4); }
   };
 
   // ---------- The three-count ----------
@@ -218,8 +236,8 @@
 
   FM.scoreCatch = (fight, count) => {
     const fish = Math.round(fight.lb * fight.sp.mult), bows = fight.points;
-    const clean = fight.kicks ? 0 : 500, just = count.hits.filter(h => h < .06).length * 100, record = fight.lb > FM.RECORD_LB ? 2000 : 0;
-    return { fish, bows, clean, just, record, total: fish + bows + clean + just + record };
+    const clean = fight.kicks ? 0 : 500, just = count.hits.filter(h => h < .06).length * 100, record = fight.lb > FM.RECORD_LB ? 2000 : 0, change = fight.kind === 'vend' ? 120 : 0;
+    return { fish, bows, clean, just, record, change, total: fish + bows + clean + just + record + change };
   };
   FM.RANKS = [
     { min: 0, jp: '見習い', en: 'APPRENTICE', stamp: 'もうすこし', say: 'KEEP TRYING' },
