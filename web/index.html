@@ -82,7 +82,7 @@ h1, #cue { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-p
 
 #art { position: relative; overflow: hidden; background: linear-gradient(#17399c, #4e8fe0 55%, #cfe6fa 57%, #16357f 58%, #0d2358); }
 #art #screen { position: absolute; inset: 0; }
-#screen canvas { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; }
+#screen canvas { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; } body:not(.ready) #gl { visibility: hidden; }
 .logo { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .kona { position: absolute; right: 4.8%; bottom: 5.4%; width: 13.4%; pointer-events: none; }
 .twin { position: absolute; left: 3.6%; top: 3.6%; width: 18.5%; transform: rotate(-11deg); pointer-events: none; }
@@ -194,7 +194,7 @@ dialog { width: min(100% - 32px, 760px); max-height: calc(100% - 32px); padding:
         </div>
       </div>
       <div id="art" data-act="start">
-        <div id="screen" tabindex="-1" role="img" aria-label="The picture of the game"><canvas id="gl"></canvas><canvas id="hud"></canvas></div>
+        <div id="screen" tabindex="-1" role="img" aria-label="The picture of the game"><canvas id="gl" width="370" height="415"></canvas><canvas id="hud" width="370" height="415"></canvas></div>
         <svg class="logo" viewBox="0 0 740 830" aria-hidden="true">
           <defs>
             <linearGradient id="metal" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fbfcfe"/><stop offset=".42" stop-color="#b9c0cd"/><stop offset=".52" stop-color="#7d8698"/><stop offset=".8" stop-color="#c3cad6"/><stop offset="1" stop-color="#eef1f6"/></linearGradient>

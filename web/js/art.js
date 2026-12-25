@@ -338,13 +338,15 @@
 
   FM.paint = paint; FM.noise = noise; FM.canvas = canvas; // for the ink prints
   FM.makeArt = R => {
+    // The ones with words on them are painted when they are wanted, and again when the lettering has come.
+    const words = { transom: () => R.texture(transomTex()), flag: () => R.texture(flagTex()), vend: () => R.texture(vendTex()), noren: () => R.texture(norenTex()), ice: () => R.texture(iceTex()), lamp: () => R.texture(lampTex()), ...FM.boardArt(R) };
     FM.T = FM.lazy({}, {
       skin: () => R.texture(skinTex()), torso: () => R.texture(torsoTex()), face: () => R.texture(faceTex()), shut: () => R.texture(faceTex('shut')), fierce: () => R.texture(faceTex('fierce')),
       sea: () => R.texture(seaTex(), { mip: true }), cloud: () => R.texture(cloudTex()), spray: () => R.texture(sprayTex()), foam: () => R.texture(foamTex()),
-      deck: () => R.texture(deckTex()), transom: () => R.texture(transomTex()), flag: () => R.texture(flagTex()), honu: () => R.texture(honuTex()),
-      aloha: () => R.texture(alohaTex()), vend: () => R.texture(vendTex()), noren: () => R.texture(norenTex()), ice: () => R.texture(iceTex()), lamp: () => R.texture(lampTex()),
+      deck: () => R.texture(deckTex()), honu: () => R.texture(honuTex()), aloha: () => R.texture(alohaTex()),
       ...Object.fromEntries(Object.keys(FISH).map(k => [k, () => { const n = noise(16, 70 + k.length); return R.texture(paint(64, 128, (u, v) => FISH[k](u, v, n))); }])),
     });
     FM.lazy(FM.T, { ...FM.reefArt(R), ...FM.hotelArt(R) }, false); // not before he goes below
+    (FM.letter = () => FM.lazy(FM.T, words, false))();
   };
 })(globalThis.FM ??= {});

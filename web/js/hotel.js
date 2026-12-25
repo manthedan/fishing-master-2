@@ -50,9 +50,10 @@
     for (const [x, y, f] of [[16, 18, 1], [46, 44, -1], [50, 10, -1], [14, 52, 1]]) { g.fillStyle = '#ff8f7a'; g.beginPath(); g.ellipse(x, y, 8, 4.4, 0, 0, 7); g.fill(); g.beginPath(); g.moveTo(x - 6 * f, y); g.lineTo(x - 12 * f, y - 5); g.lineTo(x - 12 * f, y + 5); g.fill(); g.fillStyle = '#ffe28a'; g.fillRect(x + 3 * f, y - 2, 2, 2); }
   });
 
+  FM.boardArt = R => ({ neon: () => R.texture(neonTex()), party: () => R.texture(partyTex()), signs: () => R.texture(signTex()) });
   FM.hotelArt = R => ({
-    neon: () => R.texture(neonTex()), facade: () => R.texture(facadeTex(), { mip: true }), party: () => R.texture(partyTex()), signs: () => R.texture(signTex()), carpet: () => R.texture(carpetTex(), { mip: true }),
-    tatami: () => R.texture(tatamiTex(), { mip: true }), gold: () => R.texture(goldTex()), wall: () => R.texture(wallTex()), clock: () => R.texture(clockTex()), keys: () => R.texture(keyTex()),
+    facade: () => R.texture(facadeTex(), { mip: true }), carpet: () => R.texture(carpetTex(), { mip: true }), tatami: () => R.texture(tatamiTex(), { mip: true }),
+    gold: () => R.texture(goldTex()), wall: () => R.texture(wallTex()), clock: () => R.texture(clockTex()), keys: () => R.texture(keyTex()),
   });
 
   // ---------- The front ----------

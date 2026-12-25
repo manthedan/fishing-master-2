@@ -147,31 +147,26 @@ void main(){
 }`;
   FM.shaders = { VERT, FRAG };
 
+  /* The shaders. The graphics card works on them by itself, but asking how they turned out
+     stops the page until they are done. So it gets them as soon as this file has been read,
+     and is asked when everything else is ready. */
+  const compile = gl => {
+    const p = gl.createProgram();
+    for (const [type, src] of [[gl.VERTEX_SHADER, VERT], [gl.FRAGMENT_SHADER, FRAG]]) { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); gl.attachShader(p, s); }
+    ['aP', 'aN', 'aU', 'aC'].forEach((n, i) => gl.bindAttribLocation(p, i, n));
+    gl.linkProgram(p); return p;
+  };
+  const open = canvas => canvas.getContext('webgl', { alpha: false, antialias: false, depth: true, preserveDrawingBuffer: true }), early = open(document.getElementById('gl'));
+  let begun = early && compile(early);
+
   const STRIDE = 11; // position 3, normal 3, uv 2, colour 3
 
   FM.Renderer = class {
     constructor(canvas) {
-      const gl = this.gl = canvas.getContext('webgl', { alpha: false, antialias: false, depth: true, preserveDrawingBuffer: true });
+      const gl = this.gl = open(canvas);
       if (!gl) throw Object.assign(new Error('WebGL is not available'), { name: 'NoWebGL' });
-      this.canvas = canvas;
-      const sh = (type, src) => {
-        const s = gl.createShader(type);
-        gl.shaderSource(s, src); gl.compileShader(s);
-        if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error('Shader: ' + gl.getShaderInfoLog(s));
-        return s;
-      };
-      const p = this.prog = gl.createProgram();
-      gl.attachShader(p, sh(gl.VERTEX_SHADER, VERT));
-      gl.attachShader(p, sh(gl.FRAGMENT_SHADER, FRAG));
-      ['aP', 'aN', 'aU', 'aC'].forEach((n, i) => gl.bindAttribLocation(p, i, n));
-      gl.linkProgram(p);
-      if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error('Program: ' + gl.getProgramInfoLog(p));
-      gl.useProgram(p);
-      this.u = {};
-      for (let i = 0, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i < n; i++) {
-        const a = gl.getActiveUniform(p, i);
-        this.u[a.name] = gl.getUniformLocation(p, a.name);
-      }
+      this.canvas = canvas; this.prog = begun || compile(gl); begun = null; // after the graphics have failed they are made again
+      gl.useProgram(this.prog);
       for (let i = 0; i < 4; i++) gl.enableVertexAttribArray(i);
       gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL);
       this.dynBuf = gl.createBuffer();
@@ -179,6 +174,12 @@ void main(){
       const c = w.getContext('2d'); c.fillStyle = '#fff'; c.fillRect(0, 0, 1, 1);
       this.white = this.texture(w);
       this.snap = 1;
+    }
+
+    // The last thing before the first picture: are the shaders all right, and where do the numbers go?
+    ready() {
+      const { gl, prog: p } = this; if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(['Program', gl.getProgramInfoLog(p), ...gl.getAttachedShaders(p).map(s => gl.getShaderInfoLog(s))].join(': '));
+      this.u = {}; for (let i = 0, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i < n; i++) { const { name } = gl.getActiveUniform(p, i); this.u[name] = gl.getUniformLocation(p, name); }
     }
 
     size(w, h) { if (this.canvas.width !== w || this.canvas.height !== h) { this.canvas.width = w; this.canvas.height = h; } }

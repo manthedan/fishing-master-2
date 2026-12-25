@@ -23,7 +23,7 @@
     }
 
     // The renderer and every model in it. Done again if the graphics are lost and come back.
-    build() { const t = this.world?.t || 0; this.R = new FM.Renderer($('gl')); this.R.snap = calm ? 0 : 1; this.world = new FM.World(this.R); this.world.t = t; this.dark = false; }
+    build() { const t = this.world?.t || 0; this.R = new FM.Renderer($('gl')); this.R.snap = calm ? 0 : 1; this.world = new FM.World(this.R); this.world.t = t; this.R.ready(); this.dark = false; }
     enter(mode, o = {}) { this.mode = mode; this.t = 0; this.done = false; this.wipe = calm || CUT.includes(mode) ? 0 : 1; $('swap').hidden = mode !== 'insert'; (this['enter_' + mode] || (() => {})).call(this, o); }
     get day() { return this.cup ? this.cup.today : FM.DAY_OFF; }
     size(w, h) { this.R.size(w, h); this.hud.size(w, h); }
@@ -429,19 +429,17 @@
   };
 
   // ---------- Boot ----------
-  FM.boot = async saved => {
-    const letters = FM.LETTERS.poster;
-    let late = false; // wait a moment for the lettering, then start without it
-    const faces = Promise.resolve(FM.fonts).then(() => Promise.all([document.fonts.load(`30px ${FM.JPFONT}`, letters), document.fonts.load('italic 700 12px Jost')])).catch(() => 0);
-    Promise.resolve(FM.fonts).then(() => { document.fonts.load(`900 30px ${FM.MINCHO}`, FM.LETTERS.film); document.fonts.load(`30px ${FM.BRUSH}`, FM.LETTERS.brush); document.fonts.load('900 30px Cinzel'); }).catch(() => 0); // wanted a little later
-    await Promise.race([faces, new Promise(r => setTimeout(() => { late = true; r(); }, 2500))]);
+  FM.boot = saved => {
     try {
       const game = FM.game = new FM.Game(saved || {});
-      if (late) faces.then(() => FM.makeArt(game.R)); // repaint the flag and the stern
       let last = performance.now();
       const loop = now => { const dt = Math.min(.05, (now - last) / 1000); if (dt > 0) { last = now; if (!game.still) game.frame(dt); } requestAnimationFrame(loop); }; // some browsers round their clocks, so two frames can share a time
       game.frame(1 / 60); requestAnimationFrame(loop); document.body.classList.add('ready');
       try { window.claude?.hot?.snapshot(() => game.snapshot()); } catch (e) { /* only there on claude.ai */ }
+      // The lettering comes when it comes, and what has been painted without it is painted again.
+      const face = (font, letters) => Promise.resolve(FM.fonts).then(() => document.fonts.load(font, letters)).catch(() => 0);
+      Promise.all([face(`30px ${FM.JPFONT}`, FM.LETTERS.poster), face('italic 700 12px Jost')]).then(() => { FM.letter(); FM.fillStills(game, true); });
+      face(`900 30px ${FM.MINCHO}`, FM.LETTERS.film).then(() => FM.letter()); face(`30px ${FM.BRUSH}`, FM.LETTERS.brush); face('900 30px Cinzel');
     } catch (e) {
       console.error(e); $('art').classList.add('broken'); $('trouble').textContent = e.name === 'NoWebGL' ? 'This game draws in WebGL, and this browser has it switched off. Turn on hardware acceleration, or try another browser.' : 'Something in the game broke before it could start. Reload the page. If that does not help, try another browser.';
     }

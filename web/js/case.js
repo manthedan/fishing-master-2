@@ -16,8 +16,9 @@
     out.push(take(420, 390, u => { u.rows = []; u.t = .95; u.draw_title(); })[0].canvas); // the evening, behind everything
     w.drops = drops; w.rings = rings; w.t = t; w.flow = [0, 0]; game.size(370, 415); return out;
   };
-  // Once, when the back is first looked at. If the graphics are out just then, it waits until they return.
-  FM.fillStills = game => {
+  // Once, when the back is first looked at, and again if the lettering had not come by then. If the graphics are out just then, it waits until they return.
+  FM.fillStills = (game, again) => {
+    if (again) ready = false;
     if (ready || game.dark || game.R.gl.isContextLost() || !document.body.classList.contains('turned')) return;
     const taken = FM.takeStills(game); if (game.R.gl.isContextLost()) return; ready = true; // if they went out half way, the pictures are blank
     taken.forEach((c, i) => { const old = $('still' + i), g = old.getContext('2d'); old.width = c.width; old.height = c.height; g.drawImage(c, 0, 0); });
