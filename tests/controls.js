@@ -81,6 +81,14 @@ const tests = {
     const g = await game({ blind: 4 }), G = begin(g); G.opening(); let shots = 0, last = -1; for (let i = 0; i < 60 * 40 && G.mode === 'film'; i++) { g.step(); if (G.reel.n !== last) { last = G.reel.n; shots++; } } check('the film stopped', G.mode === 'title' && shots > 11, `${G.mode} ${shots}`); check('something broke in it', !g.faults.size, [...g.faults.keys()].join('; '));
     G.opening(); g.step(500); g.tap('KeyP'); g.step(60); g.tap('KeyP'); g.step(30); check('a pause in the film', G.mode === 'film' && !g.faults.size); g.fire('blur'); check('it plays to an empty room', G.paused);
   },
+  async 'his arms'() { // on the bout card he is drawn two and a half times as large, and once his arms were not
+    const g = await game(), { FM } = g, { M, V } = FM, w = FM.game.world, { R, master: A } = w, { draw } = R, left = [-.16, .27, .2], right = [.16, .31, .22];
+    for (const s of [1, 1.12, 2.5]) {
+      const sizes = []; R.draw = (mesh, o) => { if (mesh === A.arm || mesh === A.fore) sizes.push(V.len(M.dir(o.m, [1, 0, 0]))); return draw.call(R, mesh, o); };
+      const him = FM.drawFree(R, A, M.scale(s), { left, right }); R.draw = draw; check(`his arms are not as large as he is, at ${s}`, sizes.length === 4 && sizes.every(q => Math.abs(q - s) < .001), sizes.join());
+      check(`his hands are not where he puts them, at ${s}`, [[him.left, left], [him.right, right]].every(([is, to]) => V.len(V.sub(is, V.mul(to, s))) < .01), JSON.stringify([him.left, him.right]));
+    }
+  },
   async 'cues in words'() {
     const g = await game(), G = begin(g), said = new Set(); const look = () => said.add(g.parts.cue.textContent); look(); G.enter('strike', { kind: 'marlin' }); g.step(2); look();
     G.enter('fight', { kind: 'marlin', lb: 400 }); g.step(2); look(); G.fight.set('rest', 3); g.step(2); look(); G.fight.set('jump', 3); g.step(2); look(); check('the page says too little', said.size === 5 && !said.has(''), [...said].join(' | '));

@@ -156,9 +156,9 @@
     if (o.lei) R.draw(A.lei, { m: M.mul(body, M.move(0, .475, .055), M.rx(.62), M.scale(.135, .135, .15)) });
     return head;
   };
-  const limb = (R, A, from, to, pole, fwd, o) => {
-    const k = reach(from, to, .30, .325, pole), inner = V.mul(k.p, -1), up = M.bone(from, k.elbow, V.add(inner, V.mul(fwd, .15)));
-    R.draw(A.arm, { m: up, tex: FM.T.skin }); R.draw(A.fore, { m: M.bone(k.elbow, k.hand, V.add(inner, V.mul(fwd, .1))), tex: FM.T.skin });
+  const limb = (R, A, from, to, pole, fwd, o) => { // as large as the rest of him, which fwd is the length of
+    const s = V.len(fwd), k = reach(from, to, .30 * s, .325 * s, pole), inner = V.mul(k.p, -1), bone = (a, b, lean) => M.mul(M.bone(a, b, V.add(inner, V.mul(fwd, lean / s))), M.scale(s)), up = bone(from, k.elbow, .15);
+    R.draw(A.arm, { m: up, tex: FM.T.skin }); R.draw(A.fore, { m: bone(k.elbow, k.hand, .1), tex: FM.T.skin });
     if (o.shirt ?? FM.shirt) R.draw(A.sleeve, { m: up, tex: FM.T.aloha });
     return k.hand;
   };

@@ -81,13 +81,13 @@
 
   H.versus = function (kind, lb, t) { const sp = FM.SPECIES[kind]; this.bout(['名人', 'THE MASTER', ...FM.PROFILE.master, 'ONE MAN'], [sp.jp, sp.title || sp.name, ...FM.PROFILE[kind], `ABOUT ${(Math.round(lb / 10) * 10).toLocaleString('en-US')} LB`], t); };
   H.bout = function (a, b, t) { // each: his name twice, blood type, likes, dislikes, weight
-    const off = calm ? 0 : (1 - clamp(t / .2)) * 160, pop = calm || t > .5 ? 1 : 1 + clamp((.5 - t) * 5) * 1.6;
+    const wide = q => Math.max(...q.slice(2).map(s => s.length)) * 6, dx = clamp((wide(a) - wide(b)) / 2, -6, 6), off = calm ? 0 : (1 - clamp(t / .2)) * 160, pop = calm || t > .5 ? 1 : 1 + clamp((.5 - t) * 5) * 1.6;
     this.big(a[0], 58 - off, 22, 28, { max: 116 }); this.text(a[1], 58 - off, 39, { align: 'center' });
     this.big(b[0], 246 + off, 22, 24, { max: 142, fill: ['#f2fbff', '#8fd3ff', '#2a6fe0'] }); this.text(b[1], 246 + off, 39, { align: 'center' });
     if (t > .28) this.big('VS', 156, 138, 40 * pop);
     this.fill('rgba(10,14,40,.80)', 0, 168, 320, 60);
     ['BLOOD TYPE', 'LIKES', 'DISLIKES', 'WEIGHT'].forEach((k, i) => {
-      if (t < .5 + i * .18 && !calm) return; const y = 174 + i * 13; this.text(k, 160, y, { align: 'center', col: '#ffd84a', edge: null }); this.text(a[2 + i], 122, y, { align: 'right', edge: null }); this.text(b[2 + i], 198, y, { edge: null });
+      if (t < .5 + i * .18 && !calm) return; const y = 174 + i * 13; this.text(k, 160 + dx, y, { align: 'center', col: '#ffd84a', edge: null }); this.text(a[2 + i], 122 + dx, y, { align: 'right', edge: null }); this.text(b[2 + i], 198 + dx, y, { edge: null }); // the longer side gets the room
     });
   };
 
