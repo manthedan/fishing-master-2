@@ -38,12 +38,11 @@
 
     // Browsers only allow sound after a click or key press, so this waits for one.
     start() {
-      if (this.ctx) { this.ctx.resume(); return; }
+      if (this.ctx) return this.wake();
       const C = window.AudioContext || window.webkitAudioContext;
       if (!C) return;
       const c = this.ctx = new C(), press = c.createDynamicsCompressor(); c.resume();
       this.out = c.createGain(); this.out.gain.value = this.muted ? 0 : .8; this.out.connect(press); press.connect(c.destination);
-      this.band = c.createGain(); this.band.gain.value = .55; this.band.connect(this.out);
       this.fx = c.createGain(); this.fx.gain.value = .8; this.fx.connect(this.out);
       const n = this.noise = c.createBuffer(1, c.sampleRate * 2, c.sampleRate), d = n.getChannelData(0);
       for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
@@ -54,6 +53,8 @@
       setInterval(() => this.tick(), 40);
       if (this.wanted) this.music(this.wanted);
     }
+    // A phone call or the lock button can stop the sound. The next key or tap starts it again.
+    wake() { if (this.ctx && this.ctx.state !== 'running') this.ctx.resume()?.catch?.(() => 0); }
     loop(buf, type, hz) {
       const c = this.ctx, s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
       s.buffer = buf; s.loop = true; f.type = type; f.frequency.value = hz; g.gain.value = 0;
@@ -74,7 +75,9 @@
       this.wanted = name;
       if (!this.ctx || this.playing === name) return;
       this.playing = name; this.step = 0; this.next = this.ctx.currentTime + .08; this.last = {};
-      const s = SONGS[name];
+      const s = SONGS[name], old = this.band, t = this.ctx.currentTime; // each song has its own channel, so the last one stops ringing when it is over
+      if (old) { old.gain.setTargetAtTime(0, t, .05); setTimeout(() => old.disconnect(), 600); }
+      this.band = this.ctx.createGain(); this.band.gain.value = .55; this.band.connect(this.out);
       this.score = s && { bar: 30 / s.bpm, shift: 2 ** ((s.shift || 0) / 12), parts: s.parts.map(([inst, str, vol]) => ({ inst, vol, notes: str.split('|').join(' ').split(/\s+/) })) };
     }
     tick() {
@@ -156,7 +159,7 @@
         bow: () => { tone('sine', 1180, 0, .5, .12); this.hiss(t, .25, .14, 'bandpass', 500, this.fx, 1500); }, // one soft chime
         rude: () => tone('sawtooth', 190, 0, .5, .16, 70),
         kiai: () => { this.drum('don', t, 1.1); tone('sawtooth', 110, 0, .7, .2, 440); this.hiss(t, .8, .25, 'bandpass', 400, this.fx, 3600); },
-        slap: () => { this.drum('don', t, 1.1); this.hiss(t, .16, .5, 'bandpass', 1500); }, clap: () => this.drum('ka', t, .7),
+        slap: () => { this.drum('don', t, 1.1); this.hiss(t, .16, .5, 'bandpass', 1500); }, clap: () => this.drum('ka', t, .7), good: () => tone('triangle', [523, 659, 784][size - 1], 0, .2, .16),
         bell: () => [0, .2, .4].forEach(bell), kick: () => { this.hiss(t, .4, .4, 'bandpass', 700, this.fx, 2600); tone('square', 220, 0, .2, .12, 520); },
         snap: () => { tone('triangle', 1900, 0, .3, .3, 180); this.hiss(t, .06, .5, 'highpass', 3500); },
         lost: () => [392, 370, 349, 330].forEach((f, i) => tone('triangle', f, .35 + i * .22, i === 3 ? .7 : .2, .2)),

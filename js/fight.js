@@ -21,7 +21,7 @@
   // reel: metres a second on an easy line. saw: extra load from a sideways pull he
   // does not lean against, in a surge and in a run. mend: how fast a worn line recovers.
   const TUNE = FM.TUNE = { reel: 6, saw: { surge: .62, run: .1 }, mend: .024 };
-  const BOAT_SIDE = 7, SPOOL = 420;
+  const BOAT_SIDE = 7, SPOOL = 420, MANNERS = 1500; // the most that bowing can earn on one fish
 
   // ---------- Trolling ----------
 
@@ -79,7 +79,7 @@
     step(dt, input) {
       if (this.done) return;
       this.t += dt;
-      const press = input.reel && !this.held; this.held = input.reel;
+      const press = input.tap ?? (input.reel && !this.held); this.held = input.reel;
       if (this.state === 'follow' && this.t >= this.at) { this.state = 'bite'; this.events.push({ type: 'bite' }); }
       if (press) {
         if (this.state === 'bite') { this.done = 'hooked'; this.perfect = this.t - this.at < .3; this.events.push({ type: 'hooked', perfect: this.perfect }); }
@@ -176,13 +176,13 @@
       if (!p.leapt && t >= 0) { p.leapt = true; this.events.push({ type: 'leap' }); }
       if (p.judged || t < -.2) return;
       const off = Math.abs(t - APEX);
-      if (input.y < 0 && !(this.y0 < 0)) this.judge(p, off < .17 ? 45 : off < .36 ? 30 : off < .65 ? 15 : 0);
+      if (input.bow ?? (input.y < 0 && !(this.y0 < 0))) this.judge(p, off < .17 ? 45 : off < .36 ? 30 : off < .65 ? 15 : 0);
       else if (t > APEX + .65) this.judge(p, 0);
     }
     judge(p, deg) {
       p.judged = true; p.deg = deg;
       const [stam, kiai, pts] = { 45: [15, 42, 300], 30: [10, 26, 200], 15: [5, 12, 100], 0: [-4, 0, 0] }[deg];
-      this.stam = clamp(this.stam - stam * Math.min(1, 100 / this.sp.stam + .1), 0, 100); this.kiai = clamp(this.kiai + kiai, 0, 100); this.points += pts;
+      this.stam = clamp(this.stam - stam * Math.min(1, 100 / this.sp.stam + .1), 0, 100); this.kiai = clamp(this.kiai + kiai, 0, 100); this.points = Math.min(MANNERS, this.points + pts);
       if (deg) this.bows.push(deg); else { this.rude++; this.wear += .34; this.load = 1.3; }
       this.events.push({ type: 'bow', deg });
     }
@@ -194,23 +194,27 @@
 
   // ---------- The three-count ----------
 
+  /* Two knocks set the time, then the referee slaps the water three times, always
+     on the beat. The player presses along with the slaps. */
   FM.Count = class {
     constructor(kind, kicks = 0) {
-      Object.assign(this, { t: 0, beat: 0, hits: [], done: null, events: [], held: true, iv: FM.SPECIES[kind].iv, slop: .17 + .04 * kicks, lead: 1.5 });
+      Object.assign(this, { t: 0, beat: 0, next: -2, hits: [], done: null, events: [], held: true, iv: FM.SPECIES[kind].iv, slop: .17 + .04 * kicks, lead: 1.5 });
     }
     when(k) { return this.lead + this.iv * (k + 1); }
     step(dt, input) {
       if (this.done) return;
       this.t += dt;
-      const press = input.reel && !this.held, at = this.when(this.beat); this.held = input.reel;
-      if (press && this.t > this.lead * .6) {
+      const press = input.tap ?? (input.reel && !this.held), at = this.when(this.beat); this.held = input.reel;
+      if (this.next < 3 && this.t >= this.when(this.next)) this.sound();
+      if (press && this.t > this.when(-1) + this.iv * .5) { // tapping along with the knocks does no harm
         const off = this.t - at;
         if (Math.abs(off) <= this.slop) {
           this.hits.push(Math.abs(off)); this.beat++; this.events.push({ type: 'count', n: this.beat, just: Math.abs(off) < .06 });
-          if (this.beat === 3) this.done = 'win';
+          if (this.beat === 3) { this.done = 'win'; if (this.next < 3) this.sound(); }
         } else this.kick();
       } else if (this.t > at + this.slop) this.kick();
     }
+    sound() { this.events.push({ type: this.next < 0 ? 'knock' : 'slap' }); this.next++; }
     kick() { this.done = 'kick'; this.events.push({ type: 'kick', at: ['1', '2', '2.9'][this.beat] }); }
   };
 

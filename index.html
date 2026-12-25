@@ -13,7 +13,7 @@
 globalThis.FM = {};
 FM.fonts = Promise.all([
   'https://fonts.googleapis.com/css2?family=Cinzel:wght@900&family=Jost:ital,wght@0,400;0,500;0,600;0,700;1,700&display=swap',
-  'https://fonts.googleapis.com/css2?family=Dela+Gothic+One&display=swap&text=%20%21%2C-.0123456789%3FBIL%E2%80%A6%E3%80%81%E3%80%82%E3%81%84%E3%81%86%E3%81%8A%E3%81%8B%E3%81%8C%E3%81%8D%E3%81%8E%E3%81%8F%E3%81%93%E3%81%95%E3%81%97%E3%81%99%E3%81%9E%E3%81%9F%E3%81%A0%E3%81%A3%E3%81%A7%E3%81%AA%E3%81%AB%E3%81%AE%E3%81%B0%E3%81%B8%E3%81%BE%E3%82%82%E3%82%88%E3%82%89%E3%82%8A%E3%82%8B%E3%82%8C%E3%82%93%E3%82%A2%E3%82%A4%E3%82%A6%E3%82%AB%E3%82%AD%E3%82%AF%E3%82%B0%E3%82%B3%E3%82%B5%E3%82%B7%E3%82%B8%E3%82%B9%E3%83%80%E3%83%83%E3%83%84%E3%83%88%E3%83%8A%E3%83%8F%E3%83%92%E3%83%97%E3%83%9E%E3%83%A9%E3%83%AA%E3%83%AD%E3%83%AF%E3%83%B3%E3%83%BC%E4%B8%AD%E4%B8%B8%E4%BA%BA%E4%BC%91%E4%BC%9A%E5%90%88%E5%90%8D%E5%A0%B4%E5%A4%A7%E5%AE%8C%E6%86%A9%E6%95%AC%E6%97%A9%E6%9C%80%E6%9D%A5%E6%A8%AA%E6%B0%97%E6%BC%81%E6%BD%9C%E7%84%A1%E7%92%A7%E7%96%B2%E7%99%BB%E7%A4%BC%E7%B3%B8%E7%B6%B1%E7%BF%92%E8%80%85%E8%88%B9%E8%A1%8C%E8%A6%8B%E8%A7%A3%E8%AA%AC%E8%BF%94%E9%80%9F%E9%81%85%E9%81%94%E9%87%88%E9%A0%AD%E9%A3%9F',
+  'https://fonts.googleapis.com/css2?family=Dela+Gothic+One&display=swap&text=%20%21%2C-.0123456789%3FBIL%E2%80%A6%E3%80%81%E3%80%82%E3%81%84%E3%81%86%E3%81%8A%E3%81%8B%E3%81%8C%E3%81%8D%E3%81%8E%E3%81%8F%E3%81%93%E3%81%95%E3%81%97%E3%81%99%E3%81%9E%E3%81%9F%E3%81%A0%E3%81%A3%E3%81%A7%E3%81%AA%E3%81%AB%E3%81%AE%E3%81%B0%E3%81%B8%E3%81%BE%E3%82%82%E3%82%88%E3%82%89%E3%82%8A%E3%82%8B%E3%82%8C%E3%82%93%E3%82%A2%E3%82%A4%E3%82%A6%E3%82%AB%E3%82%AD%E3%82%AF%E3%82%B0%E3%82%B3%E3%82%B5%E3%82%B7%E3%82%B8%E3%82%B9%E3%83%80%E3%83%83%E3%83%84%E3%83%88%E3%83%8A%E3%83%8F%E3%83%92%E3%83%97%E3%83%9E%E3%83%A9%E3%83%AA%E3%83%AD%E3%83%AF%E3%83%B3%E3%83%BC%E4%B8%AD%E4%B8%B8%E4%BA%BA%E4%BC%91%E4%BC%9A%E5%81%9C%E5%90%88%E5%90%8D%E5%A0%B4%E5%A4%A7%E5%AE%8C%E6%86%A9%E6%95%AC%E6%97%A9%E6%9C%80%E6%9D%A5%E6%A8%AA%E6%B0%97%E6%BC%81%E6%BD%9C%E7%84%A1%E7%92%A7%E7%96%B2%E7%99%BB%E7%A4%BC%E7%B3%B8%E7%B6%B1%E7%BF%92%E8%80%85%E8%88%B9%E8%A1%8C%E8%A6%8B%E8%A7%A3%E8%AA%AC%E8%BF%94%E9%80%9F%E9%81%85%E9%81%94%E9%87%88%E9%9B%BB%E9%A0%AD%E9%A3%9F',
 ].map(href => new Promise(done => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = href; l.onload = l.onerror = done; document.head.append(l); })));
 </script>
 <style>
@@ -37,7 +37,7 @@ body { background: var(--cloth); color: var(--ink); font: 400 17px/1.45 var(--bo
 button { font: inherit; color: inherit; cursor: pointer; }
 :focus-visible { outline: 3px solid var(--hibiscus); outline-offset: 3px; }
 #screen:focus-visible { outline: none; }
-h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+h1, #cue { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
 .desk { min-height: 100%; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 40px; padding: 32px 24px; }
 
@@ -87,32 +87,41 @@ kbd { display: inline-block; min-width: 27px; padding: 1px 6px; border: 1.5px so
 .small { display: flex; flex-wrap: wrap; gap: 4px 16px; padding-top: 12px; border-top: 1.5px solid var(--ink); font-size: 14px; }
 
 /* Playing */
-#tv { position: fixed; inset: 0; display: none; container-type: size; background: #090d20; color: #dfe6ff; grid-template-rows: minmax(0, 1fr) auto; }
+#tv { position: fixed; inset: 0; display: none; container-type: size; background: #090d20; color: #dfe6ff; grid-template: minmax(0, 1fr) auto / minmax(0, 1fr); }
 .playing #tv { display: grid; } .playing .desk { display: none; } .playing { overflow: hidden; background: #090d20; }
 #tv #screen { position: relative; place-self: center; width: min(100cqw, calc((100cqh - 56px) * 4 / 3)); aspect-ratio: 4 / 3; background: #0c1638; }
 .bar { min-height: 56px; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 18px; padding: 8px 16px; font-size: 15px; }
 .bar button { min-height: 38px; padding: 0 14px; border: 1.5px solid #5d6ba0; background: transparent; } .bar button:hover { background: #1d2850; }
 .bar kbd { border-color: #8593c8; }
 @media (max-width: 860px) { .bar .hint { display: none; } }
-.pads { display: none; }
-.pads button { min-width: 56px; min-height: 56px; border: 2px solid #8593c8; border-radius: 12px; background: #1a2448cc; color: #fff; font-weight: 600; touch-action: none; user-select: none; -webkit-user-select: none; }
+.pads { display: none; --b: clamp(44px, 14.4vw, 56px); --d: clamp(56px, 18.4vw, 72px); }
+.pads button { min-width: 0; min-height: var(--b); padding: 0; border: 2px solid #8593c8; border-radius: 12px; background: #1a2448cc; color: #fff; font-weight: 600; touch-action: none; user-select: none; -webkit-user-select: none; }
 .pads button.down { background: var(--hibiscus); border-color: #fff; }
-.cross { display: grid; grid-template-columns: repeat(3, 56px); gap: 4px; } .cross [data-key=up], .cross [data-key=down] { grid-column: 2; } .cross [data-key=left] { grid-column: 1; } .cross [data-key=right] { grid-column: 3; }
-.deck { display: grid; grid-template-columns: repeat(2, 72px); gap: 8px; justify-items: stretch; } .deck .reel { grid-column: 1 / -1; min-height: 92px; font-size: 22px; background: #8e2414; }
-@media (pointer: coarse) {
+.cross { display: grid; grid-template-columns: repeat(3, var(--b)); gap: 4px; } .cross [data-key=up], .cross [data-key=down] { grid-column: 2; } .cross [data-key=left] { grid-column: 1; } .cross [data-key=right] { grid-column: 3; }
+.deck { display: grid; grid-template-columns: repeat(2, var(--d)); gap: 8px; } .deck .reel { grid-column: 1 / -1; min-height: calc(var(--b) * 1.6); font-size: 22px; background: #8e2414; } .deck [data-key=kiai] { grid-column: 1 / -1; }
+@media (pointer: coarse) { /* pads under the picture */
   .pads { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 14px; } .bar .hint { display: none; }
   #tv { grid-template-rows: auto minmax(0, 1fr) auto; }
-  #tv #screen { width: min(100cqw, calc((100cqh - 270px) * 4 / 3)); }
+  #tv #screen { width: min(100cqw, calc((100cqh - 296px) * 4 / 3)); }
 }
-@media (pointer: coarse) and (orientation: landscape) {
-  #tv { grid-template-rows: minmax(0, 1fr) auto; } #tv #screen { grid-area: 1 / 1; width: min(calc(100cqw - 370px), calc((100cqh - 52px) * 4 / 3)); }
+@media (pointer: coarse) and (min-width: 560px) and (min-aspect-ratio: 5/4) { /* wide: pads on both sides of it */
+  #tv { grid-template-rows: minmax(0, 1fr) auto; } #tv #screen { grid-area: 1 / 1; width: min(calc(100cqw - 370px), calc((100cqh - 56px) * 4 / 3)); }
   .pads { grid-area: 1 / 1; z-index: 1; pointer-events: none; padding: 0 6px; } .pads button { pointer-events: auto; }
+}
+@media (pointer: coarse) and (min-width: 560px) and (max-width: 639px) and (min-aspect-ratio: 5/4) { .pads { --b: 44px; --d: 58px; } #tv #screen { width: min(calc(100cqw - 290px), calc((100cqh - 56px) * 4 / 3)); } }
+@media (pointer: coarse) and (max-width: 559px) and (max-height: 560px) { /* small and short: one low row of pads */
+  #tv #screen { width: min(100cqw, calc((100cqh - 160px) * 4 / 3)); }
+  .pads { --b: 44px; gap: 6px; padding: 4px 8px; } .pads button { font-size: 14px; }
+  .cross { flex: 3 1 0; grid-template-columns: 1fr 1fr 1.15fr; } .cross [data-key=left] { grid-area: 1 / 1 / 3; } .cross [data-key=right] { grid-area: 1 / 2 / 3; } .cross [data-key=up] { grid-area: 1 / 3; } .cross [data-key=down] { grid-area: 2 / 3; }
+  .deck { flex: 4 1 0; gap: 4px; grid-template-columns: 1.1fr 1fr 1.4fr; } .deck [data-key=less] { grid-area: 1 / 1; } .deck [data-key=more] { grid-area: 2 / 1; } .deck [data-key=kiai] { grid-area: 1 / 2 / 3; } .deck .reel { grid-area: 1 / 3 / 3; }
+  .bar { min-height: 48px; padding: 4px 8px; gap: 6px 12px; }
 }
 @media (max-width: 480px) { .desk { padding: 16px; gap: 20px; } .obi { grid-template-columns: 46px minmax(0, 1fr); } .spine { font-size: 23px; line-height: 46px; } .inside { padding: 20px 16px 16px; } }
 </style>
 </head>
 <body>
 <h1>Fishing Master II: The Big Game</h1>
+<p id="cue" role="status"></p>
 <main class="desk">
   <div class="case">
     <div class="hinge"></div>
@@ -132,7 +141,7 @@ kbd { display: inline-block; min-width: 27px; padding: 1px 6px; border: 1.5px so
         </div>
       </div>
       <div id="art">
-        <div id="screen" tabindex="-1"><canvas id="gl"></canvas><canvas id="hud"></canvas></div>
+        <div id="screen" tabindex="-1" role="img" aria-label="The picture of the game"><canvas id="gl"></canvas><canvas id="hud"></canvas></div>
         <svg class="logo" viewBox="0 0 740 830" aria-hidden="true">
           <defs>
             <linearGradient id="metal" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fbfcfe"/><stop offset=".42" stop-color="#b9c0cd"/><stop offset=".52" stop-color="#7d8698"/><stop offset=".8" stop-color="#c3cad6"/><stop offset="1" stop-color="#eef1f6"/></linearGradient>
@@ -180,7 +189,7 @@ kbd { display: inline-block; min-width: 27px; padding: 1px 6px; border: 1.5px so
 <div id="tv">
   <div class="pads" aria-label="Touch controls">
     <div class="cross"><button type="button" data-key="up">Bow</button><button type="button" data-key="left" aria-label="Left">←</button><button type="button" data-key="right" aria-label="Right">→</button><button type="button" data-key="down">Pull</button></div>
-    <div class="deck"><button type="button" class="reel" data-key="reel">Reel</button><button type="button" data-key="less">Drag −</button><button type="button" data-key="more">Drag +</button><button type="button" data-key="kiai" style="grid-column:1/-1">Spirit</button></div>
+    <div class="deck"><button type="button" class="reel" data-key="reel">Reel</button><button type="button" data-key="less">Drag −</button><button type="button" data-key="more">Drag +</button><button type="button" data-key="kiai">Spirit</button></div>
   </div>
   <div class="bar"><span class="hint"><kbd>←</kbd> <kbd>→</kbd> steer or lean</span><span class="hint"><kbd>Space</kbd> reel</span><span class="hint"><kbd>↓</kbd> pull</span><span class="hint"><kbd>↑</kbd> bow</span><button type="button" data-act="pause">Pause</button><button type="button" data-act="mute">Mute</button><button type="button" data-act="eject">Eject disc</button></div>
 </div>
@@ -193,6 +202,7 @@ kbd { display: inline-block; min-width: 27px; padding: 1px 6px; border: 1.5px so
 <script src="js/lines.js"></script>
 <script src="js/hud.js"></script>
 <script src="js/sound.js"></script>
+<script src="js/input.js"></script>
 <script src="js/game.js"></script>
 <script>
 // The aloha shirt under the case: hibiscus over seigaiha, the overlapping waves

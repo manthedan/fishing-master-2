@@ -1,0 +1,82 @@
+/* Presses, lifts, unplugs and interrupts the game in awkward ways, and checks what
+   it does about it. Run: node tests/controls.js */
+'use strict';
+const path = require('path'), { open } = require('./stand-in'), dir = path.join(__dirname, '..');
+let bad = 0;
+const check = (what, ok, saw = '') => { if (!ok) { bad++; console.log('  FAIL', what, saw); } };
+const game = async (o, saved = {}) => { const g = open(dir, o); await g.FM.boot(JSON.parse(JSON.stringify(saved))); g.step(3); return g; };
+const begin = g => { g.click('start'); g.step(3); return g.FM.game; };
+const gamepad = (...on) => ({ buttons: Array.from({ length: 16 }, (_, i) => ({ pressed: on.includes(i) })), axes: [0, 0] });
+
+const tests = {
+  async 'two keys for one action'() {
+    const g = await game(), G = begin(g), was = G.troll.head;
+    g.key('ArrowLeft', true); g.key('KeyA', true); g.key('KeyA', false); g.step(30);
+    check('letting go of A let go of the left arrow too', G.troll.head < was - .2, G.troll.head - was);
+    g.key('ArrowLeft', false); const now = G.troll.head; g.step(30); check('still turning with nothing held', G.troll.head === now);
+  },
+  async 'touch pads'() {
+    const g = await game(), G = begin(g), reel = g.pad('reel'), more = g.pad('more');
+    G.enter('fight', { kind: 'marlin', lb: 400 }); g.step(5);
+    reel.fire('pointerdown', { pointerId: 1 }); reel.fire('pointerdown', { pointerId: 2 }); reel.fire('pointerup', { pointerId: 2 }); const was = G.crank; g.step(10);
+    check('the first finger stopped reeling when the second one lifted', G.crank > was && reel.classes.has('down'));
+    reel.fire('pointerup', { pointerId: 1 }); g.step(2); const now = G.crank; g.step(10); check('reeling with no finger on the pad', G.crank === now && !reel.classes.has('down'));
+    const drag = G.fight.drag; more.fire('pointerdown', { pointerId: 3 }); more.fire('pointerup', { pointerId: 3 }); g.step(2); check('a tap inside one frame was lost', G.fight.drag === drag + 1, G.fight.drag);
+    g.step(20); check('one tap moved the drag more than once', G.fight.drag === drag + 1);
+    G.enter('strike', { kind: 'marlin' }); G.strike.state = 'bite'; G.strike.at = G.strike.t; reel.fire('pointerdown', { pointerId: 4 }); reel.fire('pointerup', { pointerId: 4 }); g.step(2); check('a quick tap did not set the hook', G.strike.done === 'hooked');
+    G.enter('fight', { kind: 'marlin', lb: 400 }); reel.fire('pointerdown', { pointerId: 5 }); g.step(3); g.fire('blur'); g.step(3); check('looking away did not pause', G.paused); check('the pad stayed lit', !reel.classes.has('down'));
+  },
+  async 'a gamepad'() {
+    const g = await game(), G = begin(g);
+    g.pads.push(gamepad(5)); G.enter('fight', { kind: 'marlin', lb: 400 }); const drag = G.fight.drag; g.step(20); check('the shoulder button did not change the drag once', G.fight.drag === drag + 1, G.fight.drag);
+    g.pads.length = 0; g.step(5); g.pads.push(gamepad(5)); g.step(5); check('after unplugging, the shoulder button was dead', G.fight.drag === drag + 2, G.fight.drag);
+    g.pads[0] = gamepad(9); g.step(3); check('Start did not pause', G.paused); g.pads[0] = gamepad(); g.step(3); g.pads[0] = gamepad(9); g.step(3); check('Start did not resume', !G.paused); g.pads[0] = gamepad(); g.step(2);
+    G.enter('strike', { kind: 'marlin' }); g.step(10); g.tap('KeyP'); g.pads[0] = gamepad(0); g.step(5); G.pause(false); g.step(5); check('a button held through the pause cost a chance', G.strike.chances === 2);
+    g.pads[0] = gamepad(); g.step(2); g.pads[0] = gamepad(0); g.step(2); check('the button did nothing after it was let go', G.strike.chances === 1);
+    g.pads[0] = { buttons: [], axes: [.9, 0] }; G.enter('troll'); const was = G.troll.head; g.step(20); check('the stick did not steer', G.troll.head > was + .1);
+  },
+  async pause() {
+    const g = await game(), G = begin(g); G.enter('fight', { kind: 'marlin', lb: 400 }); g.step(30);
+    g.tap('KeyP'); const f = G.fight, was = [f.t, f.line, G.t, G.world.t].join(); g.step(120); check('time went on during the pause', [f.t, f.line, G.t, G.world.t].join() === was); check('the pause was not silent', G.snd.muted);
+    g.sounds[0].state = 'interrupted'; g.tap('KeyP'); g.step(5); check('it did not go on', !G.paused && f.t > +was.split(',')[0] && !G.snd.muted); check('the sound did not come back after an interruption', g.sounds[0].state === 'running');
+    const band = G.snd.band; let faded = false; band.gain.setTargetAtTime = v => { faded = v === 0; }; G.snd.music(null); check('the old song rings on', faded && G.snd.band !== band);
+  },
+  async 'losing the graphics'() {
+    const g = await game(), G = begin(g); G.enter('fight', { kind: 'marlin', lb: 400 }); g.step(30);
+    const f = G.fight, was = f.t, world = G.world, gl = g.parts.gl; let kept = false; gl.fire('webglcontextlost', { preventDefault() { kept = true; } }); const n = g.drawn; g.step(60);
+    check('the browser was not asked to give the picture back', kept); check('it went on drawing into nothing', g.drawn === n); check('the fight went on in the dark', f.t === was && G.paused); check('nobody was told', /picture/i.test(g.parts.cue.textContent), g.parts.cue.textContent);
+    g.tap('KeyP'); check('it resumed in the dark', G.paused); gl.fire('webglcontextrestored'); g.step(3); check('the models were not rebuilt', G.world !== world && g.drawn > n); check('it did not wait for the player', G.paused && f.t === was);
+    g.tap('KeyP'); g.step(30); check('the same fight did not go on', G.fight === f && f.t > was);
+  },
+  async 'a reload in the middle of a day'() {
+    const a = await game(), A = begin(a), run = { points: 900, catches: [{ kind: 'mahi', lb: 30 }], lost: 1 }; A.run = run; A.clock = 12; A.enter('fight', { kind: 'marlin', lb: 400 }); a.step(3);
+    const b = await game({}, A.snapshot()), B = b.FM.game; check('the cover forgot the day it is holding', B.snapshot().run?.points === 900); begin(b); check('the day did not go on', B.mode === 'troll' && B.run.points === 900 && B.clock >= 12);
+    A.clock = 17.5; A.troll.callYokozuna(); A.enter('fight', { kind: 'yokozuna', lb: 1200 }); A.count = { hits: [.03, .05, .1] }; A.enter('photo'); a.step(3);
+    const c = await game({}, A.snapshot()), C = begin(c); check('the last fish has to be caught twice', C.mode === 'pau', C.mode); check('the day was not counted', C.card.days === 1);
+    const d = await game({ memory: c.memory }, C.snapshot()), D = begin(d); check('the day was counted twice', D.mode === 'pau' && D.card.days === 1, D.card.days);
+  },
+  async manners() {
+    const { FM } = open(dir), f = new FM.Fight('yokozuna', 1200); for (let i = 0; i < 100; i++) { f.set('jump', 3); f.judge(f.phase, 45); } check('bowing pays without end', f.points === 1500, f.points);
+  },
+  async 'the three-count'() {
+    const { FM } = open(dir);
+    for (const kind of Object.keys(FM.SPECIES)) for (const off of [-.12, 0, .12]) {
+      const c = new FM.Count(kind), at = []; let old = false; const kinds = [];
+      while (!c.done && c.t < 9) { const near = [0, 1, 2].some(k => Math.abs(c.t - c.when(k) - off) < .009), knock = [-2, -1].some(k => Math.abs(c.t - c.when(k)) < .009), reel = near || knock; c.step(1 / 60, { reel, tap: reel && !old }); old = reel; for (const e of c.events.splice(0)) if (e.type !== 'count') { kinds.push(e.type); at.push(c.t); } }
+      check(`${kind}, pressing ${off} s off the beat`, c.done === 'win' && kinds.join() === 'knock,knock,slap,slap,slap', kinds.join() + ' ' + c.done);
+      for (let i = 1; i < 4; i++) check(`${kind}: the slaps are uneven`, Math.abs(at[i] - at[i - 1] - c.iv) < .02, at.map(x => x.toFixed(2)).join());
+    }
+  },
+  async 'less motion'() {
+    const g = await game({ calm: true }), G = begin(g); let white = 0; const fill = G.hud.g.fillRect; G.hud.g.fillRect = (...a) => { if (/255,255,255/.test(G.hud.g.fillStyle)) white++; return fill(...a); };
+    check('a wipe', G.wipe === 0); G.enter('fight', { kind: 'marlin', lb: 400 }); G.count = { hits: [.1, .1, .1] }; G.enter('photo'); g.step(20); check('a white flash', !white && G.wipe === 0);
+  },
+  async 'cues in words'() {
+    const g = await game(), G = begin(g), said = new Set(); const look = () => said.add(g.parts.cue.textContent); look(); G.enter('strike', { kind: 'marlin' }); g.step(2); look();
+    G.enter('fight', { kind: 'marlin', lb: 400 }); g.step(2); look(); G.fight.set('rest', 3); g.step(2); look(); G.fight.set('jump', 3); g.step(2); look(); check('the page says too little', said.size === 5 && !said.has(''), [...said].join(' | '));
+  },
+};
+(async () => {
+  for (const [name, f] of Object.entries(tests)) { console.log(name); try { await f(); } catch (e) { check('stopped', false, e.stack.split('\n').slice(0, 4).join('\n')); } }
+  console.log(bad ? `FAILED ${bad}` : 'All good'); process.exitCode = bad ? 1 : 0;
+})();
