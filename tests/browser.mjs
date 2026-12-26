@@ -61,8 +61,8 @@ try {
   console.log('the page round it'); await b.run('FM.game.eject()'); for (const side of ['front', 'back']) {
     if (side === 'back') { await b.view(1280, 800); await b.run(`FM.turnCase(FM.game, true)`); await b.pause(1000); }
     for (const [w, h, mobile] of [[1280, 800, false], [1280, 720, false], [900, 640, false], [768, 1024, true], [640, 900, false], [430, 932, true], [390, 844, true], [320, 568, true]]) {
-      await b.view(w, h, mobile); await b.pause(120); const r = await b.run(`const q = document.querySelector('.blurb'), a = q.getBoundingClientRect(); return [document.documentElement.scrollWidth, [...q.querySelectorAll('h2, p, li, .shots, .famituna, .fine')].filter(e => e.getClientRects().length).map(e => { const r = e.getBoundingClientRect(); return [e.textContent.trim().slice(0, 24), Math.round(r.bottom - a.bottom), Math.round(Math.abs(r.right - r.left) - a.width)]; }).filter(k => k[1] > 0 || k[2] > 0)];`);
-      check(`${w} x ${h}: the ${side} scrolls sideways`, r[0] <= w, r[0]); if (side === 'back') check(`${w} x ${h}: cut off on the back`, !r[1].length, JSON.stringify(r[1]));
+      await b.view(w, h, mobile); await b.pause(120); const r = await b.run(`const q = document.querySelector('.blurb'), a = q.getBoundingClientRect(); return [document.documentElement.scrollWidth, [...q.querySelectorAll('h2, p, li, .shots, .famituna, .fine')].filter(e => e.getClientRects().length).map(e => { const r = e.getBoundingClientRect(); return [e.textContent.trim().slice(0, 24), Math.round(r.bottom - a.bottom), Math.round(Math.abs(r.right - r.left) - a.width)]; }).filter(k => k[1] > 0 || k[2] > 0), (scrollTo(0, 0), document.querySelector('.stand').getBoundingClientRect().bottom)];`);
+      check(`${w} x ${h}: the ${side} scrolls sideways`, r[0] <= w, r[0]); if (w > 1200) check(`${w} x ${h}: the case is pushed out of the window`, r[2] <= h, r[2]); if (side === 'back') check(`${w} x ${h}: cut off on the back`, !r[1].length, JSON.stringify(r[1]));
     }
   }
   check('errors in the console', !b.log.length, [...new Set(b.log)].slice(0, 8).join('\n'));

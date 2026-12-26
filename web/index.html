@@ -60,6 +60,7 @@ h1, #cue { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-p
 
 /* The case */
 .stand { flex: 0 1 auto; width: min(100%, 700px, calc((100vh - 118px) * 1.096)); min-width: min(100%, 340px); display: grid; justify-items: center; gap: 10px; }
+@media (min-width: 1188px) { .stand { position: sticky; top: 32px; bottom: 32px; } } /* the sheet beside it grows with every fish, and the case stays in the window */
 .case { position: relative; width: 100%; aspect-ratio: 956 / 872; container-type: inline-size; perspective: 1900px; }
 .turn { position: absolute; inset: 0; transform-style: preserve-3d; transition: transform .8s cubic-bezier(.45, .05, .2, 1); } .turned .turn { transform: rotateY(-180deg); }
 @media (prefers-reduced-motion: reduce) { .turn { transition: none; } }
