@@ -162,8 +162,10 @@ void main(){
     ['aP', 'aN', 'aU', 'aC'].forEach((n, i) => gl.bindAttribLocation(p, i, n));
     gl.linkProgram(p); gl.flush(); return p;
   };
-  const open = canvas => canvas.getContext('webgl', { alpha: false, antialias: false, depth: true, preserveDrawingBuffer: true }), early = open(document.getElementById('gl'));
+  const open = canvas => canvas.getContext('webgl', { alpha: false, antialias: false, depth: true, preserveDrawingBuffer: true }), glass = document.getElementById('gl'), early = open(glass);
   let begun = early && compile(early);
+  // The graphics can fail from here on, also before the game has begun. They come back only if somebody asks for it, and then everything is made again.
+  glass.addEventListener('webglcontextlost', e => { e.preventDefault(); begun = null; });
 
   const STRIDE = 11; // position 3, normal 3, uv 2, colour 3
   const LAID = [[3, 0], [3, 12], [2, 24], [3, 32]], SEND = ['', '', 'uniform2fv', 'uniform3fv', 'uniform4fv'], ID = M.id(), ONE = [1, 1, 1], NIL = [0, 0, 0, 0], UP = [0, 1, 0];
@@ -172,18 +174,16 @@ void main(){
      it has at hand: most of what one piece of a frame needs, the piece before it needed too. */
   FM.Renderer = class {
     constructor(canvas) {
-      const gl = this.gl = open(canvas);
-      if (!gl) throw Object.assign(new Error('WebGL is not available'), { name: 'NoWebGL' });
-      this.canvas = canvas; this.prog = begun || compile(gl); begun = null; // after the graphics have failed they are made again
-      gl.useProgram(this.prog); gl.depthFunc(gl.LEQUAL);
-      this.sent = {}; this.layouts = gl.getExtension('OES_vertex_array_object'); this.loose = { vbo: gl.createBuffer(), ibo: gl.createBuffer() };
-      this.textures = new Map(); this.snap = 1;
+      this.gl = open(canvas); if (!this.gl) throw Object.assign(new Error('WebGL is not available'), { name: 'NoWebGL' });
+      this.canvas = canvas; this.sent = {}; this.textures = new WeakMap(); this.snap = 1;
     }
 
-    // The last thing before the first picture: are the shaders all right, and where do the numbers go?
+    // The last thing before the first picture: are the shaders all right, and where do the numbers go? No, if the graphics are out.
     ready() {
-      const { gl, prog: p } = this; if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(['Program', gl.getProgramInfoLog(p), ...gl.getAttachedShaders(p).map(s => gl.getShaderInfoLog(s))].join(': '));
+      const { gl } = this; if (gl.isContextLost()) return false; const p = begun || compile(gl); begun = null;
+      if (!gl.getProgramParameter(p, gl.LINK_STATUS)) { if (gl.isContextLost()) return false; throw new Error(['Program', gl.getProgramInfoLog(p), ...gl.getAttachedShaders(p).map(s => gl.getShaderInfoLog(s))].join(': ')); }
       this.u = {}; for (let i = 0, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i < n; i++) { const { name } = gl.getActiveUniform(p, i); this.u[name] = gl.getUniformLocation(p, name); }
+      this.layouts = gl.getExtension('OES_vertex_array_object'); this.loose = { vbo: gl.createBuffer(), ibo: gl.createBuffer() }; gl.useProgram(p); gl.depthFunc(gl.LEQUAL); return true;
     }
 
     size(w, h) { if (this.canvas.width !== w || this.canvas.height !== h) { this.canvas.width = w; this.canvas.height = h; } }

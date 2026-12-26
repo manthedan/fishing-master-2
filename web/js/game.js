@@ -19,12 +19,13 @@
     constructor(saved = {}) {
       this.hud = new FM.HUD($('hud')); this.snd = new FM.Sound(); this.input = new FM.Input(); this.build();
       this.paused = false; this.wipe = 0; this.cur = 0; this.cup = this.run = this.deep = null; this.saved = FM.readDay(saved); this.card = FM.openCard();
-      this.dress(); this.listen(); this.showCard(); this.enter('cover');
+      this.dress(); this.listen(); this.showCard(); this.enter('cover'); if (this.dark) this.outage();
       if (this.saved) $('start').textContent = this.saved.deep ? 'Continue Disc 2' : 'Continue the day';
     }
 
     // The renderer and every model in it. Done again if the graphics are lost and come back.
-    build() { const t = this.world?.t || 0; this.R = new FM.Renderer($('gl')); this.R.snap = calm ? 0 : 1; this.world = new FM.World(this.R); this.world.t = t; this.R.ready(); this.dark = false; }
+    build() { const t = this.world?.t || 0; this.R = new FM.Renderer($('gl')); this.R.snap = calm ? 0 : 1; this.world = new FM.World(this.R); this.world.t = t; this.dark = !this.R.ready(); }
+    outage() { this.pause(true); this.dark = true; this.tell('The picture went out. The game is paused.'); }
     enter(mode, o = {}) { this.mode = mode; this.t = 0; this.done = false; this.wipe = calm || CUT.includes(mode) ? 0 : 1; $('swap').hidden = mode !== 'insert'; (this['enter_' + mode] || (() => {})).call(this, o); }
     fx(name, size) { this.snd.fxPlay(name, size); }
     hush() { this.hud.quiet(); this.snd.sing(null); this.snd.music(null, { sea: 0, reel: 0, engine: 0 }); }
@@ -420,7 +421,7 @@
       addEventListener('blur', () => away(false)); document.addEventListener('visibilitychange', () => { if (document.hidden) away(true); }); addEventListener('pagehide', () => away(true)); // older Safaris only say the second
       addEventListener('storage', () => this.look());
       // Without its graphics the game stands still, and it waits for the player before it goes on.
-      $('gl').addEventListener('webglcontextlost', e => { e.preventDefault(); this.pause(true); this.dark = true; this.tell('The picture went out. The game is paused.'); });
+      $('gl').addEventListener('webglcontextlost', () => this.outage());
       $('gl').addEventListener('webglcontextrestored', () => { this.build(); FM.fillStills(this); if (this.mode === 'cover') this.showCard(); this.tell('The picture is back. The game is paused.'); });
     }
   };

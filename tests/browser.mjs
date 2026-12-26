@@ -44,6 +44,21 @@ try {
   await b.run('lose.restoreContext()'); check('the picture did not come back', await until(`!G.dark && ${seen()} > 150`));
   await key('KeyP'); check('the fight did not go on', await until(`G.fight.t > ${at[2]}`));
 
+  // claude.ai says when to begin, and until then the graphics are already open.
+  const early = async (source, then) => { const { identifier } = await b.cdp('Page.addScriptToEvaluateOnNewDocument', { source }); await then(); await b.cdp('Page.removeScriptToEvaluateOnNewDocument', { identifier }); };
+  await early('window.claude = { hot: { ready: f => { window.go = f; } } };', async () => {
+    for (const [when, before, after] of [['as it begins', '', 'lose.restoreContext();'], ['for longer than that', 'await nap(150);', 'lose.restoreContext();'], ['for a moment', 'await nap(150); lose.restoreContext(); await nap(150);', '']]) {
+      console.log('losing them before it begins,', when); await b.cdp('Page.navigate', { url: 'file://' + page }); await b.run(`window.nap = ms => new Promise(r => setTimeout(r, ms)); for (let i = 0; i < 300 && !window.go; i++) await nap(20); window.lose = document.getElementById('gl').getContext('webgl').getExtension('WEBGL_lose_context'); lose.loseContext(); ${before} go({}); await nap(150);`);
+      check('it did not begin', await until('G')); if (after) { check('it says nothing about the dark', await until(`G && G.dark && document.getElementById('cue').textContent.includes('went out')`)); await b.run(after); } check('there is no picture on the cover', await until(`G && !G.dark && ${seen()} > 200`));
+    }
+  });
+
+  console.log('a brush that comes late'); await early(`{ const { load } = FontFaceSet.prototype, all = []; FontFaceSet.prototype.load = function (font, ...a) { return /Yuji/.test(font) ? new Promise(r => { all.push(r); }) : load.call(this, font, ...a); }; window.arrive = () => all.forEach(r => r([])); }`, async () => {
+    await b.load(page); await b.run(`const c = FM.game.card; c.fish = { ahi: 188, marlin: 520 }; FM.game.showCard(); document.querySelectorAll('#prints button')[1].click(); window.sheets = () => [...document.querySelectorAll('#sheet canvas, #prints canvas')].map(c => c.getContext('2d')); window.dots = () => sheets().map(g => [...g.getImageData(g.canvas.width >> 1, 3, 1, 1).data].join());`);
+    check('the album waits for the brush for ever', await until(`dots().every(d => d.endsWith('255'))`)); await b.run(`for (const g of sheets()) { g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#0f0'; g.fillRect(0, 0, g.canvas.width, g.canvas.height); }`); await b.pause(200); check('they are painted again without a reason', await b.run(`return dots().every(d => d === '0,255,0,255')`), await b.run('return dots()'));
+    await b.run('arrive()'); check('what was painted without the brush stays like that', await until(`dots().every(d => d !== '0,255,0,255')`), await b.run('return dots()')); check('the picture without the brush is the one that is saved', await b.run(`let got; const { toBlob } = HTMLCanvasElement.prototype; HTMLCanvasElement.prototype.toBlob = function (...a) { got = this; HTMLCanvasElement.prototype.toBlob = toBlob; }; FM.savePrint(); return got === document.querySelector('#sheet canvas')`));
+  });
+
   console.log('two real fingers'); await b.view(390, 844, true); await b.load(page); const touch = async at => { await b.touch('touchStart', at); await b.touch('touchEnd'); }, row = name => b.run(`const r = document.getElementById('screen').getBoundingClientRect(), k = FM.game.rows.findIndex(q => q[0] === '${name}'); [y, gap] = FM.game.spread(); return [r.left + r.width * .75, r.top + r.height * (y + 4 + k * gap) / 240];`);
   await touch(await middle('#start')); check('a tap did not start it', await until(`G.mode === 'boot' && G.t > .6`), await mode()); await touch(await middle('#screen')); check('a tap does not go on, or the film was shown twice', await until(`G.mode === 'title' && G.t > .5`), await mode()); await touch(await row('NEW DAY OFF')); check('it does not ask before the day off in the dark is thrown back', await until(`G.sure`) && await mode() === 'title', await mode());
   await until('G.t > G.sure + .5'); await touch(await row('THROW THE OLD ONE BACK?')); check('a finger cannot pick', await until(`G.mode === 'card' && !G.cup`), await mode()); await b.run(`FM.game.enter('troll')`);

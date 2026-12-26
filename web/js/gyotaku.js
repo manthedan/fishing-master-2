@@ -83,7 +83,9 @@
 
   // ---------- The album, on the sheet beside the case ----------
 
-  let shown = '', open = null;
+  // What is painted before the brush has arrived does without its letters, and is painted again.
+  let shown = '', open = null, brush = null, here = false;
+  const send = () => brush ||= Promise.resolve(FM.fonts).then(() => document.fonts.load(`900 30px ${FM.BRUSH}`, FM.LETTERS.brush)).catch(() => 0).then(() => { here = true; });
   const name = kind => kind === 'man' ? 'The Master, with chair' : FM.NAMES[kind], sits = kind => kind !== 'man' || FM.inkMan(FM.game); // a fish always does
   FM.showPrints = (all, when = {}, he = 0) => { // he: what the Master weighed, once he has been caught himself
     const fish = { ...all, man: he }, kinds = [...Object.keys(FM.SPECIES), 'man'].filter(k => fish[k]), key = kinds.map(k => k + fish[k]).join(); $('album').hidden = !kinds.length; if (key === shown) return; shown = key;
@@ -91,13 +93,14 @@
       const li = document.createElement('li'), b = document.createElement('button'), c = FM.canvas(160, 110); b.type = 'button'; b.setAttribute('aria-label', `${name(k)}, ${fish[k]} lb. Open the print`); b.append(c); b.onclick = () => { if (sits(k)) show(k, fish[k], when[k]); }; li.append(b); list.append(li);
       return () => { if (key !== shown) return; if (sits(k)) c.getContext('2d').drawImage(FM.gyotaku(k, fish[k], when[k]), 0, 0, 160, 110); else shown = ''; }; // without him the album is not finished
     });
-    // The pictures follow one by one, once the brush has arrived. If it is late they do without it, and are done again.
-    const paint = () => jobs.forEach(FM.soon), brush = Promise.resolve(FM.fonts).then(() => document.fonts.load(`900 30px ${FM.BRUSH}`, FM.LETTERS.brush)).catch(() => 0);
-    let late = false; Promise.race([brush, new Promise(r => setTimeout(() => { late = true; r(); }, 2500))]).then(paint); brush.then(() => { if (late) paint(); });
+    // The pictures follow one by one. They wait for the brush, but not for ever.
+    const paint = () => jobs.forEach(FM.soon); Promise.race([send(), new Promise(r => setTimeout(r, 2500))]).then(() => { paint(); if (!here) brush.then(paint); });
   };
   function show(kind, lb, date) {
-    open = { kind, lb, canvas: FM.gyotaku(kind, lb, date, 2) }; $('saved').textContent = ''; const d = $('print'), box = $('sheet'), he = kind === 'man', boss = !he && FM.SPECIES[kind].boss; box.textContent = ''; open.canvas.setAttribute('role', 'img'); open.canvas.setAttribute('aria-label', `An ink print of ${name(kind)}, ${lb} pounds, with the date, the place and two red seals`); box.append(open.canvas);
-    $('about').textContent = `${name(kind)}, ${lb.toLocaleString('en-US')} lb, ${(he ? MAN.m : FM.fishLength(kind, lb)).toFixed(2)} m. ${he ? 'He held still for the print, then he was put back.' : boss || kind === 'marlin' ? 'He held still for the print, then swam home.' : kind === 'vend' ? 'It is still in working order.' : kind === 'mola' ? 'He has not noticed the ink.' : 'Washed, then eaten.'}`; d.showModal();
+    const mine = open = { kind, lb }, he = kind === 'man', boss = !he && FM.SPECIES[kind].boss;
+    const paint = () => { const c = mine.canvas = FM.gyotaku(kind, lb, date, 2), box = $('sheet'); c.setAttribute('role', 'img'); c.setAttribute('aria-label', `An ink print of ${name(kind)}, ${lb} pounds, with the date, the place and two red seals`); box.textContent = ''; box.append(c); };
+    paint(); if (!here) brush.then(() => { if (open === mine) paint(); });
+    $('saved').textContent = ''; $('about').textContent = `${name(kind)}, ${lb.toLocaleString('en-US')} lb, ${(he ? MAN.m : FM.fishLength(kind, lb)).toFixed(2)} m. ${he ? 'He held still for the print, then he was put back.' : boss || kind === 'marlin' ? 'He held still for the print, then swam home.' : kind === 'vend' ? 'It is still in working order.' : kind === 'mola' ? 'He has not noticed the ink.' : 'Washed, then eaten.'}`; $('print').showModal();
   }
   FM.savePrint = async () => {
     const mine = open, { canvas, kind, lb } = mine, filename = `gyotaku-${kind}-${lb}lb.png`, note = words => { if (open === mine) $('saved').textContent = words; }; note(''); // by the time it is saved, he may be looking at another one
